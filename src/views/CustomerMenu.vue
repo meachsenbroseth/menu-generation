@@ -1,124 +1,121 @@
 <template>
-  <div class="min-h-screen bg-gradient-to-b from-[#faf8f5] to-[#f0ece6] pb-8">
+  <div class="min-h-screen bg-[#f9f9f7] pb-12 antialiased">
     <!-- Restaurant banner -->
-    <div class="relative w-full h-48 xs:h-56 md:h-64 overflow-hidden">
+    <div class="relative w-full h-40 sm:h-56 md:h-72 overflow-hidden">
       <img :src="restaurant.bannerImage" :alt="restaurant.name" class="size-full object-cover" />
       <!-- Gradient scrim for text legibility -->
-      <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/10"></div>
-      <!-- Primary color wash -->
-      <div class="absolute inset-0 bg-gradient-to-br from-[var(--primary)]/25 via-transparent to-transparent"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent"></div>
 
       <!-- Restaurant identity -->
-      <div class="absolute inset-x-0 bottom-0 px-4 pb-4 flex items-end gap-3">
-        <div
-          class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--primary)] to-[var(--primary-hover)] text-white shadow-lg ring-2 ring-white/30">
-          <MapPin class="size-5" />
+      <div class="absolute inset-x-0 bottom-0 px-4 sm:px-6 pb-4 sm:pb-6 flex items-end gap-3 sm:gap-4">
+        <div class="flex size-11 sm:size-14 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-[var(--primary)] text-white shadow-xl ring-4 ring-[#f9f9f7]/20 backdrop-blur-sm">
+          <MapPin class="size-5 sm:size-7" />
         </div>
         <div class="min-w-0 flex-1">
-          <h1 class="truncate text-xl xs:text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-sm">
+          <h1 class="text-lg sm:text-2xl md:text-3xl font-extrabold leading-tight tracking-tight text-white drop-shadow-lg truncate">
             {{ restaurant.name }}
           </h1>
-          <p class="truncate text-[0.7rem] font-medium text-white/80 uppercase tracking-wide flex items-center gap-1">
-            <span class="inline-block size-1.5 rounded-full bg-[#c8f0c2]"></span>
+          <p class="mt-1 flex items-center gap-2 text-[10px] sm:text-xs font-medium uppercase tracking-widest text-white/80">
+            <span class="inline-block size-1.5 sm:size-2 rounded-full bg-emerald-400 animate-pulse"></span>
             {{ restaurant.tagline }}
           </p>
         </div>
       </div>
     </div>
 
-    <!-- Category tabs -->
-    <div class="sticky top-0 z-20 flex gap-4 xs:gap-6 overflow-x-auto border-b border-[#e8e0d6] px-4 no-scrollbar bg-white/90 backdrop-blur-md shadow-sm">
-      <button v-for="cat in categories" :key="cat.id"
-        class="category-tab flex shrink-0 items-center gap-1.5 py-3 text-xs xs:text-sm font-medium transition-colors relative focus:outline-none"
-        :class="activeCategory === cat.id
-            ? 'text-[var(--primary)] active'
-            : 'text-[#8a7e6e] hover:text-[#3d352a]'
-          " @click="activeCategory = cat.id">
-        <component :is="cat.icon" class="size-4 transition-transform"
-          :class="activeCategory === cat.id ? 'scale-110' : cat.accent" />
-        {{ cat.label }}
-        <span v-if="activeCategory === cat.id" class="active-dot"></span>
-      </button>
+    <!-- Category tabs (Sticky Pills) -->
+    <div class="sticky top-0 z-20 bg-[#f9f9f7]/90 backdrop-blur-xl border-b border-slate-200/80 shadow-sm">
+      <div class="flex gap-2 overflow-x-auto px-3 sm:px-4 py-2.5 sm:py-3 no-scrollbar scroll-pl-4">
+        <button v-for="cat in categories" :key="cat.id"
+          class="flex shrink-0 items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium transition-colors duration-200 focus:outline-none"
+          :class="activeCategory === cat.id
+              ? 'bg-[var(--primary)] text-white shadow-md shadow-[var(--primary)]/20'
+              : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'"
+          @click="activeCategory = cat.id">
+          <component :is="cat.icon" class="size-3.5 sm:size-4" />
+          {{ cat.label }}
+        </button>
+      </div>
     </div>
 
     <!-- Section heading -->
-    <div class="px-4 py-6">
-      <div class="flex items-center gap-2 mb-4">
-        <component :is="activeConfig.icon" class="size-5 text-[var(--primary)]" />
-        <h2 class="text-xl font-bold tracking-tight">
-          {{ activeHeading.title }}
-          <span class="font-normal text-[#9b8b78] text-base">/ {{ activeHeading.titleKh }}</span>
-        </h2>
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-8">
+      <div class="flex items-center gap-2.5 sm:gap-3 mb-4 sm:mb-6">
+        <div class="flex items-center justify-center size-9 sm:size-10 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] shrink-0">
+          <component :is="activeConfig.icon" class="size-4 sm:size-5" />
+        </div>
+        <div class="min-w-0">
+          <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate">
+            {{ activeHeading.title }}
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 font-medium truncate">{{ activeHeading.titleKh }}</p>
+        </div>
       </div>
 
       <!-- Responsive grid -->
-      <TransitionGroup name="fade-scale" tag="div"
-        class="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
         <div v-for="item in filteredItems" :key="item.id"
-          class="menu-card group bg-white rounded-2xl border border-[#e8e0d6] shadow-sm hover:shadow-2xl hover:ring-2 hover:ring-[var(--primary)]/20 transition-all duration-200 overflow-hidden flex flex-col">
-          <!-- Image -->
-          <div class="relative overflow-hidden bg-[#ece5db] aspect-[4/3]">
-            <img :src="item.image" :alt="item.nameEn"
-              class="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          class="menu-card group bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-xl hover:ring-2 hover:ring-[var(--primary)]/10 overflow-hidden flex flex-col">
 
-            <!-- Category ribbon (top-left) -->
-            <div
-              class="absolute top-2 left-2 bg-[var(--primary)]/90 backdrop-blur-sm text-white text-[10px] font-semibold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
-              <component :is="activeConfig.icon" class="size-3" />
-              {{ activeConfig.label }}
+          <!-- Image Container -->
+          <div class="relative overflow-hidden bg-slate-100 aspect-[4/3]">
+            <img :src="item.image" :alt="item.nameEn" class="size-full object-cover" />
+
+            <!-- Tags (top-left) -->
+            <div v-if="item.tags?.length" class="absolute top-2 sm:top-3 left-2 sm:left-3 flex flex-col gap-1 sm:gap-1.5 items-start">
+              <span v-for="tag in item.tags" :key="tag"
+                class="px-2 sm:px-2.5 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide rounded-full shadow-sm backdrop-blur-md"
+                :class="tagStyle(tag)">
+                {{ tag }}
+              </span>
             </div>
 
-            <!-- Price pill (glassmorphism) -->
-            <div
-              class="absolute bottom-2 right-2 bg-[var(--primary)]/90 backdrop-blur-md text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1 shadow-md">
-              <span>{{ formatUsd(item.priceUsd) }}</span>
-              <span class="text-[10px] opacity-80">·</span>
-              <span class="text-[10px] font-normal opacity-90">{{ formatKhrShort(item.priceKhr) }}</span>
+            <!-- Price pill (bottom-right) -->
+            <div class="absolute bottom-2 sm:bottom-3 right-2 sm:right-3 bg-black/40 backdrop-blur-md text-white text-sm sm:text-base font-extrabold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl shadow-lg ring-1 ring-white/10">
+              {{ formatUsd(item.priceUsd) }}
             </div>
           </div>
 
           <!-- Content -->
-          <div class="flex flex-col flex-1 p-4 gap-1.5">
-            <div class="flex items-start justify-between">
-              <div class="min-w-0 flex-1">
-                <h3 class="text-sm font-bold leading-tight text-[#1e1b16]">
-                  {{ item.nameEn }}
-                  <span class="font-normal text-[#9b8b78] text-xs">/ {{ item.nameKh }}</span>
-                </h3>
+          <div class="flex flex-col flex-1 p-4 sm:p-5">
+            <div class="flex items-baseline justify-between gap-2 mb-1">
+              <h3 class="text-sm sm:text-base font-bold leading-tight text-slate-900 truncate">
+                {{ item.nameEn }}
+              </h3>
+              <span class="text-xs text-slate-400 font-medium shrink-0">{{ item.nameKh }}</span>
+            </div>
+
+            <p class="text-xs sm:text-sm text-slate-500 leading-relaxed line-clamp-2 mb-3 sm:mb-4">{{ item.description }}</p>
+
+            <!-- Footer -->
+            <div class="mt-auto flex items-center justify-between pt-3 sm:pt-4 border-t border-slate-100">
+              <div class="flex flex-col">
+                <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400">Price</span>
+                <span class="text-xs sm:text-sm font-semibold text-slate-700">{{ formatKhr(item.priceKhr) }}</span>
               </div>
-            </div>
 
-            <p class="text-xs text-[#6b5f4e] leading-relaxed line-clamp-2">{{ item.description }}</p>
-
-            <!-- Tags -->
-            <div v-if="item.tags?.length" class="mt-1 flex flex-wrap gap-1.5">
-              <Badge v-for="tag in item.tags" :key="tag" variant="outline" :class="tagVariant(tag)"
-                class="text-[10px] font-medium px-2 py-0.5 rounded-full">
-                {{ tag }}
-              </Badge>
-            </div>
-
-            <!-- Price -->
-            <div
-              class="mt-2 flex items-center justify-between text-[10px] text-[#9b8b78] border-t border-[#f0ece6] pt-2">
-              <span class="font-medium text-[var(--primary)]">{{ formatUsd(item.priceUsd) }}</span>
-              <span>{{ formatKhr(item.priceKhr) }}</span>
+              <!-- Decorative Add Button -->
+              <button class="flex items-center justify-center size-8 sm:size-9 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--primary)]/50">
+                <Plus class="size-4 sm:size-5" />
+              </button>
             </div>
           </div>
         </div>
-      </TransitionGroup>
+      </div>
 
       <!-- Empty state -->
-      <p v-if="!filteredItems.length" class="text-center text-[#9b8b78] py-10">
-        No items in this category yet.
-      </p>
+      <div v-if="!filteredItems.length" class="text-center py-16 sm:py-20 flex flex-col items-center gap-4">
+        <div class="size-14 sm:size-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-300">
+          <Search class="size-7 sm:size-8" />
+        </div>
+        <p class="text-sm sm:text-base text-slate-500 font-medium">No items in this category yet.</p>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { Badge } from '@/components/ui/badge'
 import {
   Search,
   MapPin,
@@ -126,6 +123,7 @@ import {
   Utensils,
   IceCreamCone,
   Cookie,
+  Plus,
 } from '@lucide/vue'
 
 // ---------- Types ----------
@@ -146,7 +144,7 @@ interface CategoryConfig {
   label: string
   labelKh: string
   icon: any
-  accent: string // tailwind text color, used for inactive icon tint
+  accent: string
 }
 
 // ---------- Dummy Data ----------
@@ -157,10 +155,10 @@ const restaurant = {
 }
 
 const categories: CategoryConfig[] = [
-  { id: 'drinks', label: 'Drinks', labelKh: '', icon: Wine, accent: 'text-orange-400' },
-  { id: 'main-dishes', label: 'Main Dishes', labelKh: '', icon: Utensils, accent: 'text-amber-500' },
-  { id: 'desserts', label: 'Desserts', labelKh: '', icon: IceCreamCone, accent: 'text-pink-400' },
-  { id: 'side-snacks', label: 'Side Snacks', labelKh: '', icon: Cookie, accent: 'text-lime-500' },
+  { id: 'drinks', label: 'Drinks', labelKh: 'ភេសជ្ជៈ', icon: Wine, accent: 'text-orange-400' },
+  { id: 'main-dishes', label: 'Main Dishes', labelKh: 'ម្ហូបពិសេស', icon: Utensils, accent: 'text-amber-500' },
+  { id: 'desserts', label: 'Desserts', labelKh: 'បង្អែម', icon: IceCreamCone, accent: 'text-pink-400' },
+  { id: 'side-snacks', label: 'Side Snacks', labelKh: 'ចំណីម្ហូបចំហៀង', icon: Cookie, accent: 'text-lime-500' },
 ]
 
 const sectionHeadings: Record<string, { title: string; titleKh: string }> = {
@@ -246,7 +244,7 @@ const menuItems: MenuItem[] = [
 ]
 
 // ---------- State ----------
-const activeCategory = ref('desserts')
+const activeCategory = ref('main-dishes')
 
 const filteredItems = computed(() =>
   menuItems.filter((item) => item.category === activeCategory.value)
@@ -258,16 +256,16 @@ const activeConfig = computed(() =>
 )
 
 // ---------- Helpers ----------
-function tagVariant(tag: string) {
+function tagStyle(tag: string) {
   switch (tag) {
     case 'Best Seller':
-      return 'bg-[var(--primary-light)] text-[var(--primary)] border-[var(--primary)]/30'
+      return 'bg-amber-400/90 text-amber-950'
     case 'Spicy':
-      return 'bg-red-50 text-red-700 border-red-200'
+      return 'bg-red-500/90 text-white'
     case "Chef's Choice":
-      return 'bg-blue-50 text-blue-700 border-blue-200'
+      return 'bg-sky-500/90 text-white'
     default:
-      return 'bg-gray-50 text-gray-600 border-gray-200'
+      return 'bg-slate-700/80 text-white'
   }
 }
 
@@ -278,21 +276,15 @@ function formatUsd(value: number) {
 function formatKhr(value: number) {
   return `${value.toLocaleString('en-US')} KHR`
 }
-
-function formatKhrShort(value: number) {
-  if (value >= 1000) {
-    return `${(value / 1000).toFixed(0)}k`
-  }
-  return `${value}`
-}
 </script>
 
 <style scoped>
+/* Premium Earthy Color Palette */
 :host,
 * {
-  --primary: #0a400c;
-  --primary-hover: #082f09;
-  --primary-light: #e8f0e6;
+  --primary: #1B4332; /* Deep Forest Green */
+  --primary-hover: #14352a;
+  --primary-light: #E6EDE9;
   --primary-foreground: #ffffff;
 }
 
@@ -306,85 +298,13 @@ function formatKhrShort(value: number) {
   scrollbar-width: none;
 }
 
-/* Category tab active underline */
-.category-tab::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  width: 100%;
-  height: 2.5px;
-  background: var(--primary);
-  border-radius: 4px;
-  transform: scaleX(0);
-  transition: transform 0.2s ease;
+/* Scroll padding for sticky tabs */
+.scroll-pl-4 {
+  scroll-padding-left: 1rem;
 }
 
-.category-tab.active::after {
-  transform: scaleX(1);
-}
-
-.category-tab:hover::after {
-  transform: scaleX(0.5);
-  background: var(--primary);
-}
-
-
-/* Card hover lift */
-.menu-card {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
+/* Simple card hover, no motion animation */
 .menu-card:hover {
-  transform: translateY(-4px);
-}
-
-.menu-card:hover img {
-  transform: scale(1.03);
-}
-
-/* Card entrance animation (category switch) */
-.fade-scale-enter-active {
-  transition: opacity 0.35s ease, transform 0.35s ease;
-}
-
-.fade-scale-leave-active {
-  transition: opacity 0.15s ease, transform 0.15s ease;
-  position: absolute;
-}
-
-.fade-scale-enter-from {
-  opacity: 0;
-  transform: translateY(8px) scale(0.97);
-}
-
-.fade-scale-leave-to {
-  opacity: 0;
-  transform: scale(0.97);
-}
-
-.fade-scale-move {
-  transition: transform 0.3s ease;
-}
-
-/* Respect reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  .fade-scale-enter-active,
-  .fade-scale-leave-active,
-  .fade-scale-move,
-  .active-dot,
-  .menu-card,
-  .menu-card img {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-/* Extra small breakpoint helper (Tailwind doesn't ship xs by default) */
-@media (max-width: 359px) {
-  .category-tab {
-    gap: 0.25rem;
-    font-size: 0.7rem;
-  }
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.08), 0 8px 10px -6px rgb(0 0 0 / 0.05);
 }
 </style>
