@@ -72,13 +72,14 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
-import { LayoutDashboard, UtensilsCrossed, Store } from '@lucide/vue'
+import { LayoutDashboard, UtensilsCrossed, Store, ReceiptText } from '@lucide/vue'
 
 const route = useRoute()
 
 const navItems = [
   { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
   { title: 'Menu', url: '/menu', icon: UtensilsCrossed },
+  { title: 'Invoice', url: '/invoice', icon: ReceiptText },
   // add more as you build them out, e.g.:
   // { title: 'QR Codes', url: '/qr-codes', icon: QrCode },
 ]
