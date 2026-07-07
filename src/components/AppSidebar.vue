@@ -89,12 +89,6 @@
                       Billing
                     </router-link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem as-child>
-                    <router-link to="/settings">
-                      <Settings class="mr-2 size-4" />
-                      Settings
-                    </router-link>
-                  </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem @click="handleLogout">
