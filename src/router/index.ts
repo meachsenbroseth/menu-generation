@@ -1,5 +1,6 @@
 import CustomerMenuLayout from "@/layouts/CustomerMenuLayout.vue";
 import DashboardLayout from "@/layouts/DashboardLayout.vue";
+import AccountView from "@/views/AccountView.vue";
 import Dashboard from "@/views/dashboard.vue";
 import Invoice from "@/views/invoice.vue";
 import Menu from "@/views/menu.vue";
@@ -23,6 +24,10 @@ const router = createRouter({
                 {
                     path: 'invoice',
                     component: Invoice
+                },
+                {
+                    path:'account',
+                    component: AccountView
                 }
             ]
         },

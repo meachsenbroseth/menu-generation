@@ -37,7 +37,75 @@
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter />
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger as-child>
+                <SidebarMenuButton
+                  size="lg"
+                  class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                >
+                  <Avatar class="size-8 rounded-lg">
+                    <AvatarImage :src="user.avatar" :alt="user.name" />
+                    <AvatarFallback class="rounded-lg">{{ userInitials }}</AvatarFallback>
+                  </Avatar>
+                  <div class="grid flex-1 text-left text-sm leading-tight">
+                    <span class="truncate font-semibold">{{ user.name }}</span>
+                    <span class="truncate text-xs text-muted-foreground">{{ user.email }}</span>
+                  </div>
+                  <ChevronsUpDown class="ml-auto size-4" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                class="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
+                side="top"
+                align="end"
+                :side-offset="4"
+              >
+                <DropdownMenuLabel class="p-0 font-normal">
+                  <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                    <Avatar class="size-8 rounded-lg">
+                      <AvatarImage :src="user.avatar" :alt="user.name" />
+                      <AvatarFallback class="rounded-lg">{{ userInitials }}</AvatarFallback>
+                    </Avatar>
+                    <div class="grid flex-1 text-left text-sm leading-tight">
+                      <span class="truncate font-semibold">{{ user.name }}</span>
+                      <span class="truncate text-xs text-muted-foreground">{{ user.email }}</span>
+                    </div>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem as-child>
+                    <router-link to="/account">
+                      <BadgeCheck class="mr-2 size-4" />
+                      Account
+                    </router-link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem as-child>
+                    <router-link to="/billing">
+                      <CreditCard class="mr-2 size-4" />
+                      Billing
+                    </router-link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem as-child>
+                    <router-link to="/settings">
+                      <Settings class="mr-2 size-4" />
+                      Settings
+                    </router-link>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem @click="handleLogout">
+                  <LogOut class="mr-2 size-4" />
+                  Log out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
 
@@ -53,9 +121,10 @@
     </SidebarInset>
   </SidebarProvider>
 </template>
+
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Sidebar,
   SidebarContent,
@@ -72,17 +141,57 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
-import { LayoutDashboard, UtensilsCrossed, Store, ReceiptText } from '@lucide/vue'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import {
+  LayoutDashboard,
+  UtensilsCrossed,
+  Store,
+  ReceiptText,
+  ChevronsUpDown,
+  BadgeCheck,
+  CreditCard,
+  Settings,
+  LogOut,
+} from '@lucide/vue'
 
 const route = useRoute()
+const router = useRouter()
 
 const navItems = [
   { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
   { title: 'Menu', url: '/menu', icon: UtensilsCrossed },
   { title: 'Invoice', url: '/invoice', icon: ReceiptText },
-  // add more as you build them out, e.g.:
-  // { title: 'QR Codes', url: '/qr-codes', icon: QrCode },
 ]
 
 const isActive = (url: string) => computed(() => route.path === url).value
+
+// TODO: replace with your auth store (Pinia) once wired up
+const user = {
+  name: 'Meach Senbroseth',
+  email: 'seth@msbseth.site',
+  avatar: '',
+}
+
+const userInitials = computed(() =>
+  user.name
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+)
+
+function handleLogout() {
+  // TODO: call your auth store's logout action, then redirect
+  router.push('/login')
+}
 </script>
