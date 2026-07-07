@@ -8,6 +8,23 @@
       </div>
 
       <div class="flex flex-col gap-1">
+        <!-- All Categories Default Filter -->
+        <button
+          class="flex items-center gap-2 rounded-md border-l-2 px-3 py-2 text-left text-sm transition-colors"
+          :class="
+            activeCategory === 'all'
+              ? 'border-l-primary bg-accent font-medium text-accent-foreground'
+              : 'border-l-transparent text-foreground hover:bg-accent/50'
+          "
+          @click="activeCategory = 'all'"
+        >
+          <LayoutGrid class="size-4 shrink-0 text-muted-foreground" />
+          <span class="flex-1 truncate">All Categories</span>
+          <Badge variant="outline" class="text-xs font-normal text-muted-foreground">
+            {{ items.length }} items
+          </Badge>
+        </button>
+
         <button
           v-for="cat in categories"
           :key="cat.id"
@@ -59,7 +76,7 @@
     </aside>
 
     <!-- Main: Items for active category -->
-    <section class="flex flex-1 flex-col gap-4">
+    <section class="flex flex-1 flex-col gap-4 overflow-y-auto pr-2">
       <div class="flex items-start justify-between">
         <div>
           <h1 class="text-2xl font-semibold">{{ activeCategoryData?.name }}</h1>
@@ -88,13 +105,10 @@
             <p class="truncate font-medium text-primary">{{ item.name }}</p>
           </div>
 
-          <div class="w-32 shrink-0">
+          <div class="w-36 shrink-0">
             <p class="text-xs text-muted-foreground">Price</p>
-            <div class="mt-1 flex gap-1.5">
-              <Badge variant="secondary">${{ item.priceUsd }}</Badge>
-              <Badge variant="outline" class="text-muted-foreground">
-                {{ item.priceKhr }} KHR
-              </Badge>
+            <div class="mt-1 flex flex-col gap-1.5">
+              <Badge variant="secondary">{{ formatKhr(item.priceKhr) }} KHR</Badge>
             </div>
           </div>
 
@@ -124,7 +138,7 @@
           <Utensils class="mb-1 size-5 text-muted-foreground" />
           <p class="text-sm text-primary">Ready to add more flavor?</p>
           <p class="text-sm font-semibold">
-            Click here to add a new {{ activeCategoryData?.name.replace(/s$/, '').toLowerCase() }}
+            Click here to add a new item
           </p>
         </button>
       </div>
@@ -132,7 +146,7 @@
 
     <!-- Add / Edit Item Dialog -->
     <Dialog v-model:open="itemDialogOpen">
-      <DialogContent>
+      <DialogContent class="sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle>{{ editingItemId ? 'Edit item' : 'Add menu item' }}</DialogTitle>
           <DialogDescription>Fill in the details for this menu item.</DialogDescription>
@@ -154,20 +168,28 @@
             />
           </div>
 
-          <div class="grid grid-cols-2 gap-4">
-            <div class="grid gap-2">
-              <Label for="item-price-usd">Price (USD)</Label>
-              <Input id="item-price-usd" v-model="itemForm.priceUsd" type="number" step="0.01" placeholder="0.00" />
-            </div>
-            <div class="grid gap-2">
-              <Label for="item-price-khr">Price (KHR)</Label>
-              <Input id="item-price-khr" v-model="itemForm.priceKhr" placeholder="0" />
-            </div>
+          <div class="grid gap-2">
+            <Label for="item-price-khr">Price (KHR)</Label>
+            <Input id="item-price-khr" v-model.number="itemForm.priceKhr" type="number" placeholder="0" />
           </div>
 
+          <!-- File Upload for Image -->
           <div class="grid gap-2">
-            <Label for="item-image">Image URL</Label>
-            <Input id="item-image" v-model="itemForm.image" placeholder="https://..." />
+            <Label>Item Image</Label>
+            <div class="flex items-center gap-4">
+              <div class="relative size-20 shrink-0 overflow-hidden rounded-md border bg-muted">
+                <img v-if="itemForm.image" :src="itemForm.image" alt="Preview" class="size-full object-cover" />
+                <div v-else class="flex size-full items-center justify-center text-muted-foreground">
+                  <ImageIcon class="size-6" />
+                </div>
+              </div>
+              <Label for="item-image" class="flex h-20 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed text-sm text-muted-foreground transition-colors hover:bg-accent/50 hover:text-primary">
+                <Upload class="size-4" />
+                <span>Click to upload image</span>
+                <span class="text-xs">(JPG, PNG, WEBP)</span>
+                <Input id="item-image" type="file" accept="image/*" class="hidden" @change="handleImageUpload" />
+              </Label>
+            </div>
           </div>
         </div>
 
@@ -179,6 +201,7 @@
     </Dialog>
   </div>
 </template>
+
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { Button } from '@/components/ui/button'
@@ -202,16 +225,19 @@ import {
   GripVertical,
   Utensils,
   FolderPlus,
+  Upload,
+  Image as ImageIcon,
+  LayoutGrid,
 } from '@lucide/vue'
 
 interface MenuItem {
   id: string
   name: string
   description: string
-  priceUsd: string
-  priceKhr: string
+  priceKhr: number
   image: string
   category: string
+  tags?: string[]
 }
 
 interface Category {
@@ -233,17 +259,16 @@ const items = ref<MenuItem[]>([
     id: '1',
     name: 'Khmer Spring Rolls',
     description: 'Rice paper rolls with shrimp, herbs, and vermicelli, served with peanut dip',
-    priceUsd: '6.50',
-    priceKhr: '26,000',
+    priceKhr: 26000,
     image: 'https://picsum.photos/seed/spring-rolls/200/200',
     category: 'appetizers',
+    tags: ['Best Seller']
   },
   {
     id: '2',
     name: 'Crispy Fried Calamari',
     description: 'Lightly battered squid rings served with lime-chili dip',
-    priceUsd: '8.00',
-    priceKhr: '32,000',
+    priceKhr: 32000,
     image: 'https://picsum.photos/seed/calamari/200/200',
     category: 'appetizers',
   },
@@ -251,17 +276,16 @@ const items = ref<MenuItem[]>([
     id: '3',
     name: 'Lok Lak',
     description: 'Stir-fried beef cubes with pepper sauce, served over rice and salad',
-    priceUsd: '7.50',
-    priceKhr: '30,000',
+    priceKhr: 30000,
     image: 'https://picsum.photos/seed/lok-lak/200/200',
     category: 'main-course',
+    tags: ["Chef's Choice"]
   },
   {
     id: '4',
     name: 'Amok Trey',
     description: 'Steamed fish curry with coconut milk and kroeung, wrapped in banana leaf',
-    priceUsd: '8.50',
-    priceKhr: '34,000',
+    priceKhr: 34000,
     image: 'https://picsum.photos/seed/amok-trey/200/200',
     category: 'main-course',
   },
@@ -269,8 +293,7 @@ const items = ref<MenuItem[]>([
     id: '5',
     name: 'Sticky Rice with Mango',
     description: 'Sweet sticky rice served with fresh mango and coconut cream',
-    priceUsd: '3.50',
-    priceKhr: '14,000',
+    priceKhr: 14000,
     image: 'https://picsum.photos/seed/sticky-rice/200/200',
     category: 'desserts',
   },
@@ -278,18 +301,18 @@ const items = ref<MenuItem[]>([
     id: '6',
     name: 'Iced Coffee',
     description: 'Cambodian-style coffee with condensed milk over ice',
-    priceUsd: '2.00',
-    priceKhr: '8,000',
+    priceKhr: 8000,
     image: 'https://picsum.photos/seed/iced-coffee/200/200',
     category: 'drinks',
   },
 ])
 
-const activeCategory = ref<string>('appetizers')
+const activeCategory = ref<string>('all')
 
-const activeCategoryData = computed(
-  () => categories.value.find((c) => c.id === activeCategory.value) ?? categories.value[0]
-)
+const activeCategoryData = computed(() => {
+  if (activeCategory.value === 'all') return { id: 'all', name: 'All Items' }
+  return categories.value.find((c) => c.id === activeCategory.value) ?? categories.value[0]
+})
 
 const itemCountByCategory = computed<Record<string, number>>(() => {
   const counts: Record<string, number> = {}
@@ -301,17 +324,22 @@ const itemCountByCategory = computed<Record<string, number>>(() => {
 
 const totalCategories = computed(() => categories.value.length)
 
-const filteredItems = computed(() =>
-  items.value.filter((i) => i.category === activeCategory.value)
-)
+const filteredItems = computed(() => {
+  if (activeCategory.value === 'all') return items.value
+  return items.value.filter((i) => i.category === activeCategory.value)
+})
 
 const categoryDescriptions: Record<string, string> = {
+  all: 'Managing all items across the entire menu',
   appetizers: 'Managing items for the starting course of the menu',
   'main-course': 'Managing items for the main course of the menu',
   desserts: 'Managing items for the sweet finish of the menu',
   drinks: 'Managing items for beverages, hot and cold',
   'wine-list': 'Managing items for the wine selection',
 }
+
+// --- Helper Functions ---
+const formatKhr = (value: number) => value.toLocaleString('en-US')
 
 // --- Add / Edit Item dialog ---
 const itemDialogOpen = ref(false)
@@ -320,10 +348,10 @@ const editingItemId = ref<string | null>(null)
 const emptyItemForm = (): Omit<MenuItem, 'id'> => ({
   name: '',
   description: '',
-  priceUsd: '',
-  priceKhr: '',
+  priceKhr: 0,
   image: '',
-  category: activeCategory.value,
+  category: activeCategory.value === 'all' ? '' : activeCategory.value,
+  tags: []
 })
 
 const itemForm = ref<Omit<MenuItem, 'id'>>(emptyItemForm())
@@ -340,8 +368,28 @@ function openEditItem(item: MenuItem) {
   itemDialogOpen.value = true
 }
 
+function handleImageUpload(event: Event) {
+  const target = event.target as HTMLInputElement
+  if (target.files && target.files[0]) {
+    const file = target.files[0]
+    
+    // Clean up previous blob URL to avoid memory leaks
+    if (itemForm.value.image && itemForm.value.image.startsWith('blob:')) {
+      URL.revokeObjectURL(itemForm.value.image)
+    }
+    
+    // Create a local URL for the uploaded file
+    itemForm.value.image = URL.createObjectURL(file)
+  }
+}
+
 function saveItem() {
-  if (!itemForm.value.name.trim() || !itemForm.value.priceUsd.trim()) return
+  if (!itemForm.value.name.trim() || !itemForm.value.priceKhr) return
+
+  // Default to currently selected category if adding from a specific category, or first category if on 'all'
+  if (!itemForm.value.category) {
+    itemForm.value.category = categories.value[0].id
+  }
 
   if (editingItemId.value) {
     const idx = items.value.findIndex((i) => i.id === editingItemId.value)
