@@ -113,6 +113,20 @@
       <header class="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
         <div class="flex items-center gap-2 px-4">
           <SidebarTrigger class="-ml-1" />
+          <Separator orientation="vertical" class="mr-2 h-4" />
+          <Breadcrumb>
+            <BreadcrumbList>
+              <template v-for="(crumb, index) in breadcrumbs" :key="crumb.label">
+                <BreadcrumbItem>
+                  <BreadcrumbLink v-if="crumb.to && index !== breadcrumbs.length - 1" as-child>
+                    <router-link :to="crumb.to">{{ crumb.label }}</router-link>
+                  </BreadcrumbLink>
+                  <BreadcrumbPage v-else>{{ crumb.label }}</BreadcrumbPage>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator v-if="index !== breadcrumbs.length - 1" />
+              </template>
+            </BreadcrumbList>
+          </Breadcrumb>
         </div>
       </header>
       <div class="flex flex-1 flex-col gap-4 p-4 pt-0">
@@ -150,6 +164,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
+import { Separator } from '@/components/ui/separator'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   LayoutDashboard,
@@ -173,6 +196,29 @@ const navItems = [
 ]
 
 const isActive = (url: string) => computed(() => route.path === url).value
+
+// --- Breadcrumbs: driven by route.meta, falls back to the nav items above ---
+// Set `meta: { breadcrumb: ['Platform', 'Account'] }` per-route in your router
+// for pages not in the sidebar (e.g. /account, /billing).
+interface Crumb { label: string; to: string | null }
+
+const breadcrumbs = computed<Crumb[]>(() => {
+  const metaCrumbs = route.meta?.breadcrumb as string[] | undefined
+
+  if (metaCrumbs?.length) {
+    return metaCrumbs.map((label, index) => ({
+      label,
+      to: index === metaCrumbs.length - 1 ? null : null, // group label never links; adjust if you add section routes
+    }))
+  }
+
+  // Fallback: derive from the matching sidebar nav item
+  const matched = navItems.find((item) => item.url === route.path)
+  return [
+    { label: 'Platform', to: null },
+    { label: matched?.title ?? route.name?.toString() ?? 'Page', to: null },
+  ]
+})
 
 // TODO: replace with your auth store (Pinia) once wired up
 const user = {

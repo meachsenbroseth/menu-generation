@@ -15,19 +15,23 @@ const router = createRouter({
             children: [
                 {
                     path: 'dashboard',
-                    component: Dashboard
+                    component: Dashboard,
+                    meta: { breadcrumb: ['Platform', 'Dashboard'] },
                 },
                 {
                     path: 'menu',
-                    component: Menu
+                    component: Menu,
+                    meta: { breadcrumb: ['Platform', 'Menu'] },
                 },
                 {
                     path: 'invoice',
-                    component: Invoice
+                    component: Invoice,
+                    meta: { breadcrumb: ['Platform', 'Invoice'] },
                 },
                 {
                     path:'account',
-                    component: AccountView
+                    component: AccountView,
+                    meta: { breadcrumb: ['Settings', 'Account'] },
                 }
             ]
         },
