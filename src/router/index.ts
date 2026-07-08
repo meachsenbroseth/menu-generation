@@ -1,9 +1,13 @@
 import CustomerMenuLayout from "@/layouts/CustomerMenuLayout.vue";
 import DashboardLayout from "@/layouts/DashboardLayout.vue";
 import AccountView from "@/views/AccountView.vue";
+import CustomerMenu from "@/views/CustomerMenu.vue";
 import Dashboard from "@/views/dashboard.vue";
 import Invoice from "@/views/invoice.vue";
+import LoginView from "@/views/LoginView.vue";
 import Menu from "@/views/menu.vue";
+import QrGeneratorView from "@/views/QrGeneratorView.vue";
+import RegisterView from "@/views/RegisterView.vue";
 import { createRouter, createWebHistory } from "vue-router";
 
 const router = createRouter({
@@ -32,6 +36,11 @@ const router = createRouter({
                     path:'account',
                     component: AccountView,
                     meta: { breadcrumb: ['Account'] },
+                },
+                {
+                    path: '/qr-codes',
+                    component: QrGeneratorView,
+                    meta: { breadcrumb: ['Platform', 'QR Codes'] },
                 }
             ]
         },
@@ -39,9 +48,21 @@ const router = createRouter({
             path: '/m/:restaurantSlug',
             component: CustomerMenuLayout,
             children: [
-                { path: '', component: () => import('@/views/CustomerMenu.vue') }
+                { path: '', component: () => CustomerMenu }
             ]
-        }
+        },
+        {
+            path: '/login',
+            name: 'login',
+            component: LoginView,
+            meta: { guestOnly: true },
+        },
+        {
+            path: '/register',
+            name: 'register',
+            component: RegisterView,
+            meta: { guestOnly: true },
+        },
     ]
 })
 

@@ -176,8 +176,8 @@ import {
   ChevronsUpDown,
   BadgeCheck,
   CreditCard,
-  Settings,
   LogOut,
+  QrCodeIcon,
 } from '@lucide/vue'
 
 const route = useRoute()
@@ -187,6 +187,8 @@ const navItems = [
   { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
   { title: 'Menu', url: '/menu', icon: UtensilsCrossed },
   { title: 'Invoice', url: '/invoice', icon: ReceiptText },
+  { title: 'Generate QRCode', url: '/qr-codes', icon: QrCodeIcon },
+
 ]
 
 const isActive = (url: string) => computed(() => route.path === url).value
