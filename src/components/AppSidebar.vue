@@ -84,9 +84,9 @@
                     </router-link>
                   </DropdownMenuItem>
                   <DropdownMenuItem as-child>
-                    <router-link to="/setting">
+                    <router-link to="/settings">
                       <SettingsIcon class="mr-2 size-4" />
-                      Setting
+                      Settings
                     </router-link>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>

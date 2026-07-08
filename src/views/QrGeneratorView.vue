@@ -13,40 +13,58 @@
         <Card>
           <CardHeader>
             <CardTitle>Destination</CardTitle>
-            <CardDescription>Your menu URL is automatically generated based on your restaurant slug.</CardDescription>
+            <CardDescription>Your menu URL is generated automatically from your restaurant slug.</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4">
             <div class="grid gap-1.5">
-              <Label for="menu-url">Auto-generated Menu URL</Label>
-              <div class="flex gap-2">
-                <Input id="menu-url" :model-value="fullMenuUrl" readonly class="bg-muted/50 font-medium text-muted-foreground" />
-                <Button variant="outline" size="icon" @click="copyUrl(fullMenuUrl)">
-                  <Copy class="size-4" />
-                </Button>
+              <Label for="restaurant-slug">Restaurant slug</Label>
+              <div class="flex items-center gap-2">
+                <span class="shrink-0 text-sm text-muted-foreground">{{ MENU_BASE_URL }}</span>
+                <Input id="restaurant-slug" v-model="slugInput" placeholder="mekong-table" @blur="normalizeSlug" />
               </div>
+              <p class="text-xs text-muted-foreground">
+                Auto-generated from your restaurant name in
+                <router-link to="/settings" class="underline">Settings</router-link>. Edit here to override.
+              </p>
             </div>
 
-            <Separator class="my-2" />
+            <div class="flex items-center gap-2 rounded-md border bg-muted/40 p-3">
+              <code class="flex-1 truncate text-sm">{{ config.menuUrl }}</code>
+              <Button variant="outline" size="icon" class="shrink-0" @click="copyUrl" :disabled="!config.menuUrl">
+                <Copy class="size-4" />
+              </Button>
+            </div>
 
-            <div class="flex items-center justify-between rounded-md border p-3 bg-muted/20">
+            <Separator />
+
+            <div class="flex items-center justify-between rounded-md border p-3">
               <div>
                 <p class="text-sm font-medium">Table-specific QR codes</p>
-                <p class="text-xs text-muted-foreground">Generate a unique QR code for each table.</p>
+                <p class="text-xs text-muted-foreground">Generate a batch of codes, one per table.</p>
               </div>
               <Switch v-model:checked="batchMode" />
             </div>
 
-            <div v-if="batchMode" class="grid grid-cols-2 gap-4 rounded-md border p-4">
-              <div class="grid gap-1.5">
-                <Label for="table-from">From table</Label>
-                <Input id="table-from" v-model.number="tableRange.from" type="number" min="1" />
+            <div v-if="batchMode" class="grid gap-1.5">
+              <Label for="table-numbers">Table numbers</Label>
+              <Input
+                id="table-numbers"
+                v-model="tableNumbersInput"
+                placeholder="e.g. 1-10, 12, 15-18"
+              />
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="preset in tablePresets"
+                  :key="preset.label"
+                  type="button"
+                  class="rounded-full border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  @click="tableNumbersInput = preset.value"
+                >
+                  {{ preset.label }}
+                </button>
               </div>
-              <div class="grid gap-1.5">
-                <Label for="table-to">To table</Label>
-                <Input id="table-to" v-model.number="tableRange.to" type="number" min="1" />
-              </div>
-              <p class="col-span-2 text-xs text-muted-foreground">
-                URL Example: {{ fullMenuUrl }}?table=1
+              <p class="text-xs" :class="tableParseError ? 'text-destructive' : 'text-muted-foreground'">
+                {{ tableParseError || `${parsedTables.length} table(s) will be generated.` }}
               </p>
             </div>
           </CardContent>
@@ -56,7 +74,7 @@
         <Card>
           <CardHeader>
             <CardTitle>Style & Label</CardTitle>
-            <CardDescription>Customize colors, size, and text overlays for printing.</CardDescription>
+            <CardDescription>Colors, size, and text overlays for printing.</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4">
             <div class="grid grid-cols-2 gap-4">
@@ -95,6 +113,9 @@
               <Label for="label-text">Label Text</Label>
               <Input id="label-text" v-model="config.labelText" placeholder="e.g. Scan for Menu" />
             </div>
+            <p v-if="config.includeLabel && batchMode" class="text-xs text-muted-foreground">
+              Batch mode automatically labels each code "Table [Number]".
+            </p>
 
             <div class="grid gap-1.5">
               <Label for="ecl">Error correction</Label>
@@ -107,6 +128,9 @@
                   <SelectItem value="H">High (30%) — recommended with a logo</SelectItem>
                 </SelectContent>
               </Select>
+              <p v-if="hasLogo && config.errorCorrectionLevel !== 'H'" class="text-xs text-amber-600">
+                A logo covers part of the code — "High" is recommended so it still scans reliably.
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -162,11 +186,14 @@
             <CardDescription v-else>{{ tableCanvases.length }} table code(s) ready to print.</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col items-center gap-4">
+            <div v-if="!config.menuUrl" class="flex h-64 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center">
+              <QrCode class="size-8 text-muted-foreground/50" />
+              <p class="text-sm text-muted-foreground">Enter a restaurant slug to generate a QR code</p>
+            </div>
+
             <!-- Single Mode -->
-            <template v-if="!batchMode">
-              <div class="flex h-64 w-full items-center justify-center rounded-md border border-dashed bg-muted/20">
-                <canvas ref="previewCanvas" class="max-w-full rounded-md" />
-              </div>
+            <template v-else-if="!batchMode">
+              <canvas ref="previewCanvas" class="max-w-full rounded-md border" />
               <Button class="w-full" @click="downloadSingle">
                 <Download class="mr-1 size-4" /> Download PNG
               </Button>
@@ -174,28 +201,34 @@
 
             <!-- Batch Mode -->
             <template v-else>
-              <div class="flex w-full gap-2">
-                <Button class="flex-1" @click="downloadAllBatch" :disabled="isGenerating || tableCanvases.length === 0">
-                  <Download class="mr-1 size-4" /> Download All
-                </Button>
-                <Button variant="outline" class="flex-1" @click="printBatch" :disabled="isGenerating || tableCanvases.length === 0">
-                  <Printer class="mr-1 size-4" /> Print All
-                </Button>
-              </div>
-              
-              <div v-if="isGenerating" class="flex w-full flex-col items-center justify-center gap-2 py-10">
-                <Loader2 class="size-6 animate-spin text-muted-foreground" />
-                <p class="text-sm text-muted-foreground">Generating {{ tableRange.to - tableRange.from + 1 }} codes...</p>
+              <div v-if="tableParseError" class="flex h-64 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center">
+                <TriangleAlert class="size-8 text-muted-foreground/50" />
+                <p class="text-sm text-muted-foreground">Fix the table numbers to see a preview</p>
               </div>
 
-              <div v-else class="grid w-full grid-cols-2 gap-3 max-h-[500px] overflow-y-auto pr-2">
-                <div v-for="item in tableCanvases" :key="item.table" class="flex flex-col items-center gap-2 rounded-md border p-2 bg-muted/30">
-                  <img :src="item.dataUrl" :alt="`Table ${item.table} QR`" class="w-full rounded bg-white p-1" />
-                  <Button variant="outline" size="sm" class="w-full" @click="downloadTable(item)">
-                    <Download class="mr-1 size-3.5" /> Table {{ item.table }}
+              <template v-else>
+                <div class="flex w-full gap-2">
+                  <Button class="flex-1" @click="downloadAllBatch" :disabled="isGenerating || !tableCanvases.length">
+                    <Download class="mr-1 size-4" /> Download All
+                  </Button>
+                  <Button variant="outline" class="flex-1" @click="printBatch" :disabled="isGenerating || !tableCanvases.length">
+                    <Printer class="mr-1 size-4" /> Print All
                   </Button>
                 </div>
-              </div>
+
+                <div v-if="isGenerating" class="flex w-full justify-center py-10">
+                  <Loader2 class="size-6 animate-spin text-muted-foreground" />
+                </div>
+
+                <div v-else class="grid w-full grid-cols-2 gap-3 max-h-[500px] overflow-y-auto pr-2">
+                  <div v-for="item in tableCanvases" :key="item.table" class="flex flex-col items-center gap-2 rounded-md border p-2 bg-muted/30">
+                    <img :src="item.dataUrl" :alt="`Table ${item.table} QR`" class="w-full rounded bg-white" />
+                    <Button variant="outline" size="sm" class="w-full" @click="downloadTable(item)">
+                      <Download class="mr-1 size-3.5" /> Table {{ item.table }}
+                    </Button>
+                  </div>
+                </div>
+              </template>
             </template>
           </CardContent>
         </Card>
@@ -215,17 +248,34 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Upload, Download, Copy, Printer, Loader2 } from '@lucide/vue'
+import { Upload, Download, QrCode, Copy, Printer, Loader2, TriangleAlert } from '@lucide/vue'
+
+// --- Base URL: your app's public menu domain. Adjust to your actual deployment. ---
+const MENU_BASE_URL = 'https://msbseth.site/menu/'
+
+// TODO: replace with the real value from your restaurant/settings store once wired up
+const restaurantName = ref('Mekong Table')
+
+function slugify(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+// Slug auto-derives from restaurant name, but stays editable/overridable
+const slugInput = ref(slugify(restaurantName.value))
+
+function normalizeSlug() {
+  slugInput.value = slugify(slugInput.value)
+}
 
 // --- Config ---
 type ErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H'
 
-// Simulating fetching the restaurant slug from your database/store
-const restaurantSlug = ref('mekong-table') 
-const appDomain = 'https://menugen.pro'
-const fullMenuUrl = computed(() => `${appDomain}/m/${restaurantSlug.value}`)
-
 const config = reactive({
+  menuUrl: '', // derived below, kept in config so the render fn can read it in one place
   fgColor: '#0A400C',
   bgColor: '#FFFFFF',
   size: 600,
@@ -236,9 +286,63 @@ const config = reactive({
   labelText: 'Scan for Menu',
 })
 
-const batchMode = ref(true) // Defaulted to true based on your request
-const tableRange = reactive({ from: 1, to: 5 })
+watch(
+  slugInput,
+  (slug) => {
+    config.menuUrl = slug ? `${MENU_BASE_URL}${slug}` : ''
+  },
+  { immediate: true }
+)
+
+const batchMode = ref(false)
 const isGenerating = ref(false)
+
+// --- Table numbers: flexible "1-10, 12, 15-18" style input ---
+const tableNumbersInput = ref('1-10')
+
+const tablePresets = [
+  { label: '1–10', value: '1-10' },
+  { label: '1–20', value: '1-20' },
+  { label: '1–50', value: '1-50' },
+]
+
+function parseTableNumbers(input: string): { tables: number[]; error: string } {
+  const trimmed = input.trim()
+  if (!trimmed) return { tables: [], error: 'Enter at least one table number.' }
+
+  const set = new Set<number>()
+  const parts = trimmed.split(',').map((p) => p.trim()).filter(Boolean)
+
+  for (const part of parts) {
+    const rangeMatch = part.match(/^(\d+)\s*-\s*(\d+)$/)
+    if (rangeMatch) {
+      const from = parseInt(rangeMatch[1], 10)
+      const to = parseInt(rangeMatch[2], 10)
+      if (from < 1 || to < from) return { tables: [], error: `Invalid range "${part}".` }
+      if (to - from > 200) return { tables: [], error: `Range "${part}" is too large (max 200 at a time).` }
+      for (let n = from; n <= to; n++) set.add(n)
+      continue
+    }
+
+    const singleMatch = part.match(/^(\d+)$/)
+    if (singleMatch) {
+      const n = parseInt(singleMatch[1], 10)
+      if (n < 1) return { tables: [], error: `Invalid table number "${part}".` }
+      set.add(n)
+      continue
+    }
+
+    return { tables: [], error: `Couldn't understand "${part}". Use numbers or ranges like 1-10.` }
+  }
+
+  if (set.size > 200) return { tables: [], error: 'Too many tables at once (max 200).' }
+
+  return { tables: [...set].sort((a, b) => a - b), error: '' }
+}
+
+const parsedResult = computed(() => parseTableNumbers(tableNumbersInput.value))
+const parsedTables = computed(() => parsedResult.value.tables)
+const tableParseError = computed(() => parsedResult.value.error)
 
 // --- Logo upload ---
 const logoInput = ref<HTMLInputElement | null>(null)
@@ -323,9 +427,9 @@ async function renderQrToCanvas(canvas: HTMLCanvasElement, text: string, label?:
 const previewCanvas = ref<HTMLCanvasElement | null>(null)
 
 async function updateSinglePreview() {
-  if (!previewCanvas.value) return
+  if (!config.menuUrl || !previewCanvas.value) return
   const label = config.includeLabel ? config.labelText : undefined
-  await renderQrToCanvas(previewCanvas.value, fullMenuUrl.value, label)
+  await renderQrToCanvas(previewCanvas.value, config.menuUrl, label)
 }
 
 function downloadSingle() {
@@ -342,20 +446,21 @@ interface TableQr { table: number; dataUrl: string }
 const tableCanvases = ref<TableQr[]>([])
 
 function tableUrl(table: number) {
-  return `${fullMenuUrl.value}?table=${table}`
+  const separator = config.menuUrl.includes('?') ? '&' : '?'
+  return `${config.menuUrl}${separator}table=${table}`
 }
 
 async function updateBatchPreview() {
+  if (!config.menuUrl || tableParseError.value) {
+    tableCanvases.value = []
+    return
+  }
+
   isGenerating.value = true
-  await nextTick() // Let UI update to show loading spinner
+  await nextTick()
 
-  const from = Math.max(1, tableRange.from || 1)
-  const to = Math.max(from, tableRange.to || from)
   const results: TableQr[] = []
-
-  const safeTo = Math.min(to, from + 49) // Limit to 50 tables to prevent browser crashes
-
-  for (let table = from; table <= safeTo; table++) {
+  for (const table of parsedTables.value) {
     const canvas = document.createElement('canvas')
     const label = config.includeLabel ? `Table ${table}` : undefined
     await renderQrToCanvas(canvas, tableUrl(table), label)
@@ -378,37 +483,38 @@ async function downloadAllBatch() {
   toast.info(`Downloading ${tableCanvases.value.length} QR codes...`)
   for (const item of tableCanvases.value) {
     downloadTable(item)
-    await new Promise(resolve => setTimeout(resolve, 200))
+    await new Promise((resolve) => setTimeout(resolve, 200))
   }
 }
 
 function printBatch() {
   if (tableCanvases.value.length === 0) return
-  
+
   const printWindow = window.open('', '_blank')
   if (!printWindow) {
     toast.error('Please allow popups to print QR codes.')
     return
   }
 
-  const imagesHtml = tableCanvases.value.map(item => `
+  const imagesHtml = tableCanvases.value
+    .map(
+      (item) => `
     <div class="qr-card">
       <img src="${item.dataUrl}" alt="Table ${item.table} QR" />
     </div>
-  `).join('')
+  `
+    )
+    .join('')
 
   printWindow.document.write(`
     <html>
       <head>
-        <title>Print QR Codes - ${restaurantSlug.value}</title>
+        <title>Print QR Codes</title>
         <style>
-          body { font-family: sans-serif; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; padding: 20px; margin: 0; }
+          body { font-family: sans-serif; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; padding: 20px; }
           .qr-card { width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; border: 1px dashed #ccc; }
           img { max-width: 90%; max-height: 90%; }
-          @media print { 
-            .qr-card { border: none; page-break-inside: avoid; } 
-            body { padding: 0; gap: 0; }
-          }
+          @media print { .qr-card { border: none; page-break-inside: avoid; } }
         </style>
       </head>
       <body>${imagesHtml}</body>
@@ -416,16 +522,17 @@ function printBatch() {
   `)
   printWindow.document.close()
   printWindow.focus()
-  
+
   setTimeout(() => {
     printWindow.print()
   }, 500)
 }
 
 // --- Utilities ---
-async function copyUrl(url: string) {
+async function copyUrl() {
+  if (!config.menuUrl) return
   try {
-    await navigator.clipboard.writeText(url)
+    await navigator.clipboard.writeText(config.menuUrl)
     toast.success('URL copied to clipboard.')
   } catch {
     toast.error('Failed to copy URL.')
@@ -435,6 +542,7 @@ async function copyUrl(url: string) {
 // --- Reactivity: regenerate whenever relevant config changes ---
 watch(
   () => [
+    config.menuUrl,
     config.fgColor,
     config.bgColor,
     config.size,
@@ -445,9 +553,7 @@ watch(
     config.labelText,
     logoImage.value,
     batchMode.value,
-    tableRange.from,
-    tableRange.to,
-    fullMenuUrl.value
+    tableNumbersInput.value,
   ],
   async () => {
     await nextTick()
@@ -461,10 +567,6 @@ watch(
 )
 
 onMounted(() => {
-  if (batchMode.value) {
-    updateBatchPreview()
-  } else {
-    updateSinglePreview()
-  }
+  updateSinglePreview()
 })
 </script>

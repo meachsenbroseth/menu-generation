@@ -39,7 +39,7 @@ const router = createRouter({
                     meta: { breadcrumb: ['Account'] },
                 },
                 {
-                    path: 'setting',
+                    path: 'settings',
                     component: SettingsView,
                     meta: { breadcrumb: ['Setting'] },
                 },
