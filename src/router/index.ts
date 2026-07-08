@@ -33,7 +33,7 @@ const router = createRouter({
                     meta: { breadcrumb: ['Platform', 'Invoice'] },
                 },
                 {
-                    path:'account',
+                    path: 'account',
                     component: AccountView,
                     meta: { breadcrumb: ['Account'] },
                 },
