@@ -8,6 +8,7 @@ import LoginView from "@/views/LoginView.vue";
 import Menu from "@/views/menu.vue";
 import QrGeneratorView from "@/views/QrGeneratorView.vue";
 import RegisterView from "@/views/RegisterView.vue";
+import SettingsView from "@/views/SettingsView.vue";
 import { createRouter, createWebHistory } from "vue-router";
 
 const router = createRouter({
@@ -36,6 +37,11 @@ const router = createRouter({
                     path: 'account',
                     component: AccountView,
                     meta: { breadcrumb: ['Account'] },
+                },
+                {
+                    path: 'setting',
+                    component: SettingsView,
+                    meta: { breadcrumb: ['Setting'] },
                 },
                 {
                     path: '/qr-codes',

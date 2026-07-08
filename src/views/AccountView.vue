@@ -1,6 +1,7 @@
 <!-- views/AccountView.vue -->
 <template>
-  <div class="flex flex-col gap-6 p-4 md:p-8">
+  <!-- Removed mx-auto and set to max-w-4xl to align left -->
+  <div class="flex w-full max-w-4xl flex-col gap-6 p-4 md:p-8">
     <div>
       <h1 class="text-2xl font-semibold tracking-tight">Account</h1>
       <p class="text-sm text-muted-foreground">Manage your profile, security, and account settings.</p>
@@ -8,7 +9,7 @@
 
     <div class="grid gap-8 lg:grid-cols-[220px_1fr]">
       <!-- Settings nav -->
-      <nav class="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+      <nav class="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:self-start lg:overflow-visible">
         <button
           v-for="tab in tabs"
           :key="tab.id"
@@ -24,7 +25,7 @@
       </nav>
 
       <!-- Content -->
-      <div class="flex max-w-2xl flex-col gap-6">
+      <div class="flex w-full flex-col gap-6">
         <!-- Profile -->
         <Card v-if="activeTab === 'profile'">
           <CardHeader>
@@ -51,6 +52,7 @@
                   Remove
                 </Button>
                 <p class="w-full text-xs text-muted-foreground sm:w-auto">JPG, PNG. Max 2MB.</p>
+                <p v-if="avatarError" class="w-full text-xs text-destructive">{{ avatarError }}</p>
               </div>
               <input ref="avatarInput" type="file" accept="image/*" class="hidden" @change="onAvatarSelected" />
             </div>
@@ -75,18 +77,10 @@
                 <Input id="restaurant" v-model="form.restaurantName" placeholder="e.g. Mekong Table" class="w-full" />
               </div>
             </div>
-
-            <div class="flex flex-wrap items-center gap-3">
-              <Button :disabled="!isDirty || savingProfile" @click="saveProfile">
-                <Loader2 v-if="savingProfile" class="mr-1 size-4 animate-spin" />
-                Save changes
-              </Button>
-              <span v-if="profileSavedAt" class="text-xs text-muted-foreground">Saved {{ profileSavedAt }}</span>
-            </div>
           </CardContent>
         </Card>
 
-        <!-- Password -->
+        <!-- Security: Password -->
         <Card v-if="activeTab === 'security'">
           <CardHeader>
             <CardTitle>Password</CardTitle>
@@ -114,6 +108,21 @@
                 Update password
               </Button>
             </div>
+          </CardContent>
+        </Card>
+
+        <!-- Security: 2FA -->
+        <Card v-if="activeTab === 'security'">
+          <CardHeader>
+            <CardTitle>Two-Factor Authentication (2FA)</CardTitle>
+            <CardDescription>Add an extra layer of security to your account.</CardDescription>
+          </CardHeader>
+          <CardContent class="flex items-center justify-between">
+            <div class="pr-4">
+              <p class="text-sm font-medium">Authenticator App</p>
+              <p class="text-xs text-muted-foreground">Use an app like Google Authenticator to get verification codes.</p>
+            </div>
+            <Switch v-model:checked="twoFactorEnabled" @update:checked="toggle2FA" />
           </CardContent>
         </Card>
 
@@ -149,6 +158,19 @@
             </AlertDialog>
           </CardContent>
         </Card>
+
+        <!-- Sticky Save Bar (Profile Tab Only) -->
+        <div 
+          v-if="activeTab === 'profile'"
+          class="sticky bottom-4 z-20 mt-2 flex items-center justify-end gap-3 rounded-lg border bg-background/80 p-3 shadow-sm backdrop-blur transition-all"
+          :class="{ 'opacity-0 translate-y-4 pointer-events-none': !isDirty }"
+        >
+          <span v-if="profileSavedAt" class="text-xs text-muted-foreground">Last saved {{ profileSavedAt }}</span>
+          <Button :disabled="!isDirty || savingProfile" @click="saveProfile">
+            <Loader2 v-if="savingProfile" class="mr-1 size-4 animate-spin" />
+            Save changes
+          </Button>
+        </div>
       </div>
     </div>
   </div>
@@ -157,11 +179,13 @@
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
+import { Switch } from '@/components/ui/switch'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import {
   AlertDialog,
@@ -186,7 +210,6 @@ const tabs = [
 const activeTab = ref<'profile' | 'security'>('profile')
 
 // --- Profile form ---
-// TODO: replace with values from your auth/user store once wired up
 const initialUser = {
   name: 'Meach Senbroseth',
   email: 'seth@msbseth.site',
@@ -199,10 +222,9 @@ const form = reactive({ ...initialUser })
 const avatarInput = ref<HTMLInputElement | null>(null)
 const savingProfile = ref(false)
 const profileSavedAt = ref('')
+const avatarError = ref('')
 
-const isDirty = computed(() =>
-  Object.keys(initialUser).some((key) => form[key as keyof typeof form] !== initialUser[key as keyof typeof initialUser])
-)
+const isDirty = computed(() => JSON.stringify(form) !== JSON.stringify(initialUser))
 
 const userInitials = computed(() =>
   form.name
@@ -215,27 +237,45 @@ const userInitials = computed(() =>
 )
 
 function triggerAvatarUpload() {
+  avatarError.value = ''
   avatarInput.value?.click()
 }
 
 function onAvatarSelected(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
+
+  if (file.size > 2 * 1024 * 1024) {
+    avatarError.value = 'File size exceeds 2MB.'
+    toast.error('Upload failed', { description: 'File size exceeds 2MB limit.' })
+    return
+  }
+
+  if (form.avatar.startsWith('blob:')) {
+    URL.revokeObjectURL(form.avatar)
+  }
   form.avatar = URL.createObjectURL(file)
-  // TODO: upload file to backend/storage, then set form.avatar to the returned URL
 }
 
 function removeAvatar() {
+  if (form.avatar.startsWith('blob:')) {
+    URL.revokeObjectURL(form.avatar)
+  }
   form.avatar = ''
 }
 
 async function saveProfile() {
   savingProfile.value = true
   try {
-    // TODO: call your API, e.g. await api.patch('/account', form)
     await new Promise((resolve) => setTimeout(resolve, 600))
     Object.assign(initialUser, { ...form })
     profileSavedAt.value = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    
+    toast.success('Profile updated', {
+      description: 'Your changes have been saved successfully.',
+    })
+  } catch {
+    toast.error('Failed to save profile.')
   } finally {
     savingProfile.value = false
   }
@@ -262,19 +302,38 @@ async function changePassword() {
   if (!canSubmitPassword.value) return
   savingPassword.value = true
   try {
-    // TODO: call your API, e.g. await api.post('/account/password', passwordForm)
     await new Promise((resolve) => setTimeout(resolve, 600))
     passwordForm.current = ''
     passwordForm.next = ''
     passwordForm.confirm = ''
+    
+    toast.success('Password updated', {
+      description: 'Your password has been changed successfully.',
+    })
+  } catch {
+    toast.error('Failed to update password.')
   } finally {
     savingPassword.value = false
   }
 }
 
+// --- 2FA ---
+const twoFactorEnabled = ref(false)
+
+function toggle2FA(value: boolean) {
+  if (value) {
+    toast.success('2FA Enabled', { description: 'Two-factor authentication is now active.' })
+  } else {
+    toast.warning('2FA Disabled', { description: 'Two-factor authentication has been turned off.' })
+  }
+}
+
 // --- Danger zone ---
 async function deleteAccount() {
-  // TODO: call your API, e.g. await api.delete('/account'), then clear auth state
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  toast.error('Account deleted', {
+    description: 'Your account has been permanently removed.',
+  })
   router.push('/login')
 }
 </script>

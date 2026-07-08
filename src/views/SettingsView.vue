@@ -1,0 +1,337 @@
+<!-- views/SettingsView.vue -->
+<template>
+  <!-- Matched container size and left alignment with AccountView -->
+  <div class="flex w-full max-w-4xl flex-col gap-6 p-4 md:p-8">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight">Settings</h1>
+      <p class="text-sm text-muted-foreground">Configure how MenuGen Pro works for your restaurant.</p>
+    </div>
+
+    <div class="grid gap-8 lg:grid-cols-[220px_1fr]">
+      <!-- Settings nav -->
+      <nav class="flex gap-1 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:self-start lg:overflow-visible">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          class="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors"
+          :class="activeTab === tab.id
+            ? 'bg-sidebar-primary/10 text-sidebar-primary'
+            : 'text-muted-foreground hover:bg-accent hover:text-foreground'"
+          @click="activeTab = tab.id"
+        >
+          <component :is="tab.icon" class="size-4" />
+          {{ tab.label }}
+        </button>
+      </nav>
+
+      <!-- Content -->
+      <div class="flex w-full flex-col gap-6">
+        <!-- Business -->
+        <Card v-if="activeTab === 'business'">
+          <CardHeader>
+            <CardTitle>Business</CardTitle>
+            <CardDescription>Your restaurant's identity across the menu, receipts, and QR codes.</CardDescription>
+          </CardHeader>
+          <CardContent class="flex flex-col gap-6">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid gap-1.5">
+                <Label for="restaurant-name">Restaurant name</Label>
+                <Input
+                  id="restaurant-name"
+                  v-model="settings.restaurantName"
+                  placeholder="e.g. Mekong Table"
+                  @update:model-value="onNameChange"
+                />
+              </div>
+              <div class="grid gap-1.5">
+                <Label for="restaurant-slug">Menu URL slug</Label>
+                <div class="flex items-center gap-1.5">
+                  <span class="shrink-0 text-sm text-muted-foreground">{{ MENU_BASE_URL }}</span>
+                  <Input
+                    id="restaurant-slug"
+                    v-model="settings.restaurantSlug"
+                    placeholder="mekong-table"
+                    @blur="normalizeSlug"
+                  />
+                </div>
+                <p class="text-xs text-muted-foreground">Used for your public menu link and QR codes.</p>
+              </div>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid gap-1.5">
+                <Label for="phone">Phone</Label>
+                <Input id="phone" v-model="settings.phone" placeholder="+855 12 345 678" />
+              </div>
+              <div class="grid gap-1.5">
+                <Label for="address">Address</Label>
+                <Input id="address" v-model="settings.address" placeholder="#12, St. 240, Phnom Penh" />
+              </div>
+            </div>
+
+            <Separator />
+
+            <div class="flex items-center gap-4">
+              <div
+                v-if="logoPreviewUrl"
+                class="flex size-16 shrink-0 items-center justify-center rounded-md border bg-muted p-1"
+              >
+                <img :src="logoPreviewUrl" alt="Restaurant logo" class="max-h-full max-w-full rounded" />
+              </div>
+              <div v-else class="flex size-16 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground">
+                <Store class="size-6" />
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <Button variant="outline" size="sm" @click="triggerLogoUpload">
+                  <Upload class="mr-1 size-3.5" /> {{ logoPreviewUrl ? 'Replace logo' : 'Upload logo' }}
+                </Button>
+                <Button v-if="logoPreviewUrl" variant="ghost" size="sm" class="text-destructive hover:text-destructive" @click="removeLogo">
+                  Remove
+                </Button>
+                <p class="w-full text-xs text-muted-foreground sm:w-auto">Used on receipts, QR codes, and the customer menu. Max 2MB.</p>
+              </div>
+              <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/svg+xml" class="hidden" @change="onLogoSelected" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- General -->
+        <Card v-if="activeTab === 'general'">
+          <CardHeader>
+            <CardTitle>General</CardTitle>
+            <CardDescription>Defaults used across your menu, invoices, and receipts.</CardDescription>
+          </CardHeader>
+          <CardContent class="flex flex-col gap-6">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid gap-1.5">
+                <Label for="default-currency">Default currency</Label>
+                <Select v-model="settings.defaultCurrency">
+                  <SelectTrigger id="default-currency"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="KHR">Khmer Riel (KHR)</SelectItem>
+                    <SelectItem value="USD">US Dollar (USD)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div class="grid gap-1.5">
+                <Label for="vat-rate">VAT rate (%)</Label>
+                <Input id="vat-rate" v-model.number="settings.vatRate" type="number" min="0" max="100" step="0.5" />
+              </div>
+              <div class="grid gap-1.5">
+                <Label for="language">Default menu language</Label>
+                <Select v-model="settings.defaultLanguage">
+                  <SelectTrigger id="language"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="en">English</SelectItem>
+                    <SelectItem value="km">Khmer</SelectItem>
+                    <SelectItem value="bilingual">Bilingual (EN/KM)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div class="grid gap-1.5">
+                <Label for="rounding">Cash rounding</Label>
+                <Select v-model="settings.roundingMode">
+                  <SelectTrigger id="rounding"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No rounding</SelectItem>
+                    <SelectItem value="100">Nearest 100 KHR</SelectItem>
+                    <SelectItem value="500">Nearest 500 KHR</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <Separator />
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid gap-1.5">
+                <Label for="tax-id">VAT/TIN number</Label>
+                <Input id="tax-id" v-model="settings.taxId" placeholder="e.g. 002-8765-4321" />
+              </div>
+              <div class="grid gap-1.5">
+                <Label for="invoice-prefix">Invoice number prefix</Label>
+                <Input id="invoice-prefix" v-model="settings.invoicePrefix" placeholder="e.g. POS" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- Appearance -->
+        <Card v-if="activeTab === 'appearance'">
+          <CardHeader>
+            <CardTitle>Appearance</CardTitle>
+            <CardDescription>Customize how MenuGen Pro looks for you and your customers.</CardDescription>
+          </CardHeader>
+          <CardContent class="flex flex-col gap-6">
+            <div class="grid gap-1.5">
+              <Label>Theme</Label>
+              <p class="text-xs text-muted-foreground">Choose how MenuGen Pro looks to you. The customer menu always follows this theme.</p>
+              <div class="flex gap-2 pt-1">
+                <button
+                v-for="mode in themeModes"
+                :key="mode.id"
+                class="flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors"
+                :class="theme === mode.id
+                    ? 'border-sidebar-primary bg-sidebar-primary/10 text-sidebar-primary'
+                    : 'border-input text-muted-foreground hover:bg-accent'"
+                @click="theme = mode.id"
+                >
+                <component :is="mode.icon" class="size-4" />
+                {{ mode.label }}
+                </button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- Sticky Save Bar -->
+        <div 
+          class="sticky bottom-4 z-20 mt-2 flex items-center justify-end gap-3 rounded-lg border bg-background/80 p-3 shadow-sm backdrop-blur transition-all"
+          :class="{ 'opacity-0 translate-y-4 pointer-events-none': !isDirty }"
+        >
+          <span v-if="savedAt" class="text-xs text-muted-foreground">Last saved {{ savedAt }}</span>
+          <Button :disabled="!isDirty || saving" @click="saveSettings">
+            <Loader2 v-if="saving" class="mr-1 size-4 animate-spin" />
+            Save changes
+          </Button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, computed, watch } from 'vue'
+import { toast } from 'vue-sonner'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Building2,
+  SlidersHorizontal,
+  Palette,
+  Loader2,
+  Sun,
+  Moon,
+  Monitor,
+  Upload,
+  Store,
+} from '@lucide/vue'
+import { useTheme } from '@/composables/useTheme'
+
+const MENU_BASE_URL = 'https://msbseth.site/menu/'
+
+const tabs = [
+  { id: 'business', label: 'Business', icon: Building2 },
+  { id: 'general', label: 'General', icon: SlidersHorizontal },
+  { id: 'appearance', label: 'Appearance', icon: Palette },
+] as const
+
+const activeTab = ref<'business' | 'general' | 'appearance'>('business')
+
+const themeModes = [
+  { id: 'light', label: 'Light', icon: Sun },
+  { id: 'dark', label: 'Dark', icon: Moon },
+  { id: 'system', label: 'System', icon: Monitor },
+] as const
+
+function slugify(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+const { theme } = useTheme();
+
+const initialSettings = {
+  restaurantName: 'Mekong Table',
+  restaurantSlug: slugify('Mekong Table'),
+  phone: '+855 12 345 678',
+  address: '#12, St. 240, Phnom Penh, Cambodia',
+  defaultCurrency: 'KHR' as 'KHR' | 'USD',
+  vatRate: 10,
+  defaultLanguage: 'bilingual' as 'en' | 'km' | 'bilingual',
+  roundingMode: '100' as 'none' | '100' | '500',
+  taxId: '',
+  invoicePrefix: 'POS',
+}
+
+const settings = reactive({ ...initialSettings })
+const saving = ref(false)
+const savedAt = ref('')
+
+let slugManuallyEdited = false
+
+function onNameChange() {
+  if (!slugManuallyEdited) {
+    settings.restaurantSlug = slugify(settings.restaurantName)
+  }
+}
+
+function normalizeSlug() {
+  const normalized = slugify(settings.restaurantSlug)
+  slugManuallyEdited = normalized !== slugify(settings.restaurantName)
+  settings.restaurantSlug = normalized
+}
+
+// --- Logo ---
+const logoInput = ref<HTMLInputElement | null>(null)
+const logoPreviewUrl = ref('')
+const initialLogoUrl = ref('') // Simulating existing logo URL
+
+function triggerLogoUpload() {
+  logoInput.value?.click()
+}
+
+function onLogoSelected(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+
+  if (file.size > 2 * 1024 * 1024) {
+    toast.error('Upload failed', { description: 'File size exceeds 2MB limit.' })
+    return
+  }
+
+  if (logoPreviewUrl.value.startsWith('blob:')) {
+    URL.revokeObjectURL(logoPreviewUrl.value)
+  }
+  logoPreviewUrl.value = URL.createObjectURL(file)
+  toast.success('Logo ready to save.')
+}
+
+function removeLogo() {
+  if (logoPreviewUrl.value.startsWith('blob:')) {
+    URL.revokeObjectURL(logoPreviewUrl.value)
+  }
+  logoPreviewUrl.value = ''
+  if (logoInput.value) logoInput.value.value = ''
+}
+
+const isDirty = computed(() => {
+  const settingsDirty = (Object.keys(initialSettings) as (keyof typeof initialSettings)[]).some(
+    (key) => settings[key] !== initialSettings[key]
+  )
+  const logoDirty = logoPreviewUrl.value !== initialLogoUrl.value
+  return settingsDirty || logoDirty
+})
+
+async function saveSettings() {
+  saving.value = true
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    Object.assign(initialSettings, { ...settings })
+    initialLogoUrl.value = logoPreviewUrl.value
+    savedAt.value = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    toast.success('Settings saved successfully.')
+  } catch {
+    toast.error('Failed to save settings.')
+  } finally {
+    saving.value = false
+  }
+}
+</script>

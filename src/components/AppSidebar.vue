@@ -84,9 +84,9 @@
                     </router-link>
                   </DropdownMenuItem>
                   <DropdownMenuItem as-child>
-                    <router-link to="/billing">
-                      <CreditCard class="mr-2 size-4" />
-                      Billing
+                    <router-link to="/setting">
+                      <SettingsIcon class="mr-2 size-4" />
+                      Setting
                     </router-link>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
@@ -178,6 +178,7 @@ import {
   CreditCard,
   LogOut,
   QrCodeIcon,
+  SettingsIcon,
 } from '@lucide/vue'
 
 const route = useRoute()
