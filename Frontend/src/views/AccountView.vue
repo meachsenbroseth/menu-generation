@@ -177,7 +177,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
@@ -199,8 +199,11 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Upload, Loader2, UserRound, ShieldCheck } from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
+import { updateProfile, updatePassword } from '@/api/account'
 
 const router = useRouter()
+const authStore = useAuthStore()
 
 const tabs = [
   { id: 'profile', label: 'Profile', icon: UserRound },
@@ -210,21 +213,42 @@ const tabs = [
 const activeTab = ref<'profile' | 'security'>('profile')
 
 // --- Profile form ---
-const initialUser = {
-  name: 'Meach Senbroseth',
-  email: 'seth@msbseth.site',
+// Seeded from the auth store (already hydrated by the router guard).
+// `initialSnapshot` is mutated after a successful save so isDirty resets correctly.
+const initialSnapshot = reactive({
+  name: authStore.user?.name ?? '',
+  email: authStore.user?.email ?? '',
   phone: '',
-  restaurantName: 'Mekong Table',
+  restaurantName: authStore.user?.restaurantName ?? '',
   avatar: '',
-}
+})
 
-const form = reactive({ ...initialUser })
+const form = reactive({ ...initialSnapshot })
+
+watch(
+  () => authStore.user,
+  (u) => {
+    if (u && !isDirty.value) {
+      initialSnapshot.name = u.name ?? ''
+      initialSnapshot.email = u.email ?? ''
+      initialSnapshot.restaurantName = u.restaurantName ?? ''
+      form.name = initialSnapshot.name
+      form.email = initialSnapshot.email
+      form.restaurantName = initialSnapshot.restaurantName
+    }
+  },
+  { immediate: true },
+)
+
 const avatarInput = ref<HTMLInputElement | null>(null)
 const savingProfile = ref(false)
 const profileSavedAt = ref('')
 const avatarError = ref('')
 
-const isDirty = computed(() => JSON.stringify(form) !== JSON.stringify(initialUser))
+const isDirty = computed(() =>
+  (Object.keys(initialSnapshot) as (keyof typeof initialSnapshot)[])
+    .some((k) => form[k] !== initialSnapshot[k])
+)
 
 const userInitials = computed(() =>
   form.name
@@ -267,15 +291,27 @@ function removeAvatar() {
 async function saveProfile() {
   savingProfile.value = true
   try {
-    await new Promise((resolve) => setTimeout(resolve, 600))
-    Object.assign(initialUser, { ...form })
+    const { user: updatedUser } = await updateProfile({
+      name: form.name,
+      email: form.email,
+      phone: form.phone,
+      restaurantName: form.restaurantName,
+    })
+    if (authStore.user) {
+      authStore.user = {
+        ...authStore.user,
+        ...updatedUser,
+      }
+    }
+    // Update snapshot so isDirty resets
+    Object.assign(initialSnapshot, { ...form })
     profileSavedAt.value = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-    
     toast.success('Profile updated', {
       description: 'Your changes have been saved successfully.',
     })
-  } catch {
-    toast.error('Failed to save profile.')
+  } catch (err: any) {
+    const message = err?.response?.data?.message ?? 'Failed to save profile.'
+    toast.error(typeof message === 'string' ? message : 'Failed to save profile.')
   } finally {
     savingProfile.value = false
   }
@@ -302,16 +338,19 @@ async function changePassword() {
   if (!canSubmitPassword.value) return
   savingPassword.value = true
   try {
-    await new Promise((resolve) => setTimeout(resolve, 600))
+    await updatePassword({
+      currentPassword: passwordForm.current,
+      newPassword: passwordForm.next,
+    })
     passwordForm.current = ''
     passwordForm.next = ''
     passwordForm.confirm = ''
-    
     toast.success('Password updated', {
       description: 'Your password has been changed successfully.',
     })
-  } catch {
-    toast.error('Failed to update password.')
+  } catch (err: any) {
+    const message = err?.response?.data?.message ?? 'Failed to update password.'
+    toast.error(typeof message === 'string' ? message : 'Failed to update password.')
   } finally {
     savingPassword.value = false
   }
@@ -336,4 +375,4 @@ async function deleteAccount() {
   })
   router.push('/login')
 }
-</script>
+</script>

@@ -55,14 +55,18 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import AuthLayout from '@/layouts/AuthLayout.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Eye, EyeOff, Loader2 } from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
 
+const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 
 const form = reactive({ email: '', password: '' })
 const showPassword = ref(false)
@@ -73,12 +77,16 @@ async function handleLogin() {
   error.value = ''
   loading.value = true
   try {
-    // TODO: call your Laravel auth endpoint, e.g. await api.post('/login', form)
-    // On success, store the token/user in your Pinia auth store, then:
-    await new Promise((resolve) => setTimeout(resolve, 700))
-    router.push('/dashboard')
-  } catch (err) {
-    error.value = 'Invalid email or password.'
+    await authStore.login(form.email, form.password)
+    // Honour the ?redirect= query param set by the router guard, fall back to /dashboard
+    const destination = (route.query.redirect as string | undefined) ?? '/dashboard'
+    router.push(destination)
+  } catch (err: unknown) {
+    const msg =
+      (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      ?? 'Invalid email or password.'
+    error.value = msg
+    toast.error(msg)
   } finally {
     loading.value = false
   }

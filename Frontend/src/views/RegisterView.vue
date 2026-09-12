@@ -79,13 +79,16 @@
 <script setup lang="ts">
 import { reactive, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import AuthLayout from '@/layouts/AuthLayout.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Eye, EyeOff, Loader2 } from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
+const authStore = useAuthStore()
 
 const form = reactive({
   restaurantName: '',
@@ -99,12 +102,13 @@ const showPassword = ref(false)
 const loading = ref(false)
 const error = ref('')
 
-const isValid = computed(() =>
-  form.restaurantName.trim().length > 0 &&
-  form.name.trim().length > 0 &&
-  form.email.trim().length > 0 &&
-  form.password.length >= 8 &&
-  form.password === form.confirmPassword
+const isValid = computed(
+  () =>
+    form.restaurantName.trim().length > 0 &&
+    form.name.trim().length > 0 &&
+    form.email.trim().length > 0 &&
+    form.password.length >= 8 &&
+    form.password === form.confirmPassword,
 )
 
 async function handleRegister() {
@@ -121,19 +125,14 @@ async function handleRegister() {
 
   loading.value = true
   try {
-    // TODO: call your Laravel register endpoint, e.g.
-    // await api.post('/register', {
-    //   restaurant_name: form.restaurantName,
-    //   name: form.name,
-    //   email: form.email,
-    //   password: form.password,
-    //   password_confirmation: form.confirmPassword,
-    // })
-    // This should create both the user and a restaurant record on the backend.
-    await new Promise((resolve) => setTimeout(resolve, 700))
+    await authStore.register(form.email, form.password, form.name, form.restaurantName)
     router.push('/dashboard')
-  } catch (err) {
-    error.value = 'Something went wrong. Please try again.'
+  } catch (err: unknown) {
+    const msg =
+      (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+      ?? 'Something went wrong. Please try again.'
+    error.value = msg
+    toast.error(msg)
   } finally {
     loading.value = false
   }

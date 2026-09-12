@@ -39,7 +39,7 @@
 
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuItem>
+          <SidebarMenuItem v-if="authStore.user">
             <DropdownMenu>
               <DropdownMenuTrigger as-child>
                 <SidebarMenuButton
@@ -47,12 +47,12 @@
                   class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
                   <Avatar class="size-8 rounded-lg">
-                    <AvatarImage :src="user.avatar" :alt="user.name" />
+                    <AvatarImage src="" :alt="authStore.user.name" />
                     <AvatarFallback class="rounded-lg">{{ userInitials }}</AvatarFallback>
                   </Avatar>
                   <div class="grid flex-1 text-left text-sm leading-tight">
-                    <span class="truncate font-semibold">{{ user.name }}</span>
-                    <span class="truncate text-xs text-muted-foreground">{{ user.email }}</span>
+                    <span class="truncate font-semibold">{{ authStore.user.name }}</span>
+                    <span class="truncate text-xs text-muted-foreground">{{ authStore.user.email }}</span>
                   </div>
                   <ChevronsUpDown class="ml-auto size-4" />
                 </SidebarMenuButton>
@@ -66,12 +66,12 @@
                 <DropdownMenuLabel class="p-0 font-normal">
                   <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                     <Avatar class="size-8 rounded-lg">
-                      <AvatarImage :src="user.avatar" :alt="user.name" />
+                      <AvatarImage src="" :alt="authStore.user.name" />
                       <AvatarFallback class="rounded-lg">{{ userInitials }}</AvatarFallback>
                     </Avatar>
                     <div class="grid flex-1 text-left text-sm leading-tight">
-                      <span class="truncate font-semibold">{{ user.name }}</span>
-                      <span class="truncate text-xs text-muted-foreground">{{ user.email }}</span>
+                      <span class="truncate font-semibold">{{ authStore.user.name }}</span>
+                      <span class="truncate text-xs text-muted-foreground">{{ authStore.user.email }}</span>
                     </div>
                   </div>
                 </DropdownMenuLabel>
@@ -175,21 +175,21 @@ import {
   ReceiptText,
   ChevronsUpDown,
   BadgeCheck,
-  CreditCard,
   LogOut,
   QrCodeIcon,
   SettingsIcon,
 } from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 
 const navItems = [
   { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
   { title: 'Menu', url: '/menu', icon: UtensilsCrossed },
   { title: 'Invoice', url: '/invoice', icon: ReceiptText },
   { title: 'Generate QRCode', url: '/qr-codes', icon: QrCodeIcon },
-
 ]
 
 const isActive = (url: string) => computed(() => route.path === url).value
@@ -217,24 +217,19 @@ const breadcrumbs = computed<Crumb[]>(() => {
   ]
 })
 
-// TODO: replace with your auth store (Pinia) once wired up
-const user = {
-  name: 'Meach Senbroseth',
-  email: 'seth@msbseth.site',
-  avatar: '',
-}
-
-const userInitials = computed(() =>
-  user.name
+const userInitials = computed(() => {
+  if (!authStore.user?.name) return ''
+  return authStore.user.name
     .split(' ')
+    .filter(Boolean)
     .map((n) => n[0])
     .join('')
     .slice(0, 2)
     .toUpperCase()
-)
+})
 
-function handleLogout() {
-  // TODO: call your auth store's logout action, then redirect
+async function handleLogout() {
+  await authStore.logout()
   router.push('/login')
 }
 </script>

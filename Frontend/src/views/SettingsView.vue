@@ -221,8 +221,12 @@ import {
   Store,
 } from '@lucide/vue'
 import { useTheme } from '@/composables/useTheme'
+import { useAuthStore } from '@/stores/auth'
+import { updateProfile } from '@/api/account'
 
 const MENU_BASE_URL = 'https://msbseth.site/menu/'
+
+const authStore = useAuthStore()
 
 const tabs = [
   { id: 'business', label: 'Business', icon: Building2 },
@@ -246,22 +250,41 @@ function slugify(value: string) {
     .replace(/^-+|-+$/g, '')
 }
 
-const { theme } = useTheme();
+const { theme } = useTheme()
 
-const initialSettings = {
-  restaurantName: 'Mekong Table',
-  restaurantSlug: slugify('Mekong Table'),
-  phone: '+855 12 345 678',
-  address: '#12, St. 240, Phnom Penh, Cambodia',
+// Seeded from auth store (already hydrated by router guard).
+// `initialSettings` is mutated after a successful save so isDirty resets correctly.
+const storeRestaurantName = authStore.user?.restaurantName ?? ''
+const initialSettings = reactive({
+  restaurantName: storeRestaurantName,
+  restaurantSlug: authStore.user?.restaurantSlug ?? slugify(storeRestaurantName),
+  phone: '',
+  address: '',
   defaultCurrency: 'KHR' as 'KHR' | 'USD',
   vatRate: 10,
   defaultLanguage: 'bilingual' as 'en' | 'km' | 'bilingual',
   roundingMode: '100' as 'none' | '100' | '500',
   taxId: '',
   invoicePrefix: 'POS',
-}
+})
 
 const settings = reactive({ ...initialSettings })
+
+watch(
+  () => authStore.user,
+  (u) => {
+    if (u && !isDirty.value) {
+      const name = u.restaurantName ?? ''
+      const slug = u.restaurantSlug ?? slugify(name)
+      initialSettings.restaurantName = name
+      initialSettings.restaurantSlug = slug
+      settings.restaurantName = name
+      settings.restaurantSlug = slug
+    }
+  },
+  { immediate: true },
+)
+
 const saving = ref(false)
 const savedAt = ref('')
 
@@ -323,13 +346,26 @@ const isDirty = computed(() => {
 async function saveSettings() {
   saving.value = true
   try {
-    await new Promise((resolve) => setTimeout(resolve, 600))
+    if (settings.restaurantName !== initialSettings.restaurantName) {
+      const { user: updatedUser } = await updateProfile({
+        restaurantName: settings.restaurantName,
+      })
+      if (authStore.user) {
+        authStore.user = {
+          ...authStore.user,
+          ...updatedUser,
+        }
+      }
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+    }
     Object.assign(initialSettings, { ...settings })
     initialLogoUrl.value = logoPreviewUrl.value
     savedAt.value = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
     toast.success('Settings saved successfully.')
-  } catch {
-    toast.error('Failed to save settings.')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message ?? 'Failed to save settings.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to save settings.')
   } finally {
     saving.value = false
   }
