@@ -24,8 +24,26 @@
         </button>
       </nav>
 
+      <!-- Skeleton loading state -->
+      <div v-if="isLoading" class="flex w-full flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <Skeleton class="h-6 w-32" />
+            <Skeleton class="h-4 w-64" />
+          </CardHeader>
+          <CardContent class="flex flex-col gap-6">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid gap-1.5"><Skeleton class="h-4 w-28" /><Skeleton class="h-10 w-full" /></div>
+              <div class="grid gap-1.5"><Skeleton class="h-4 w-28" /><Skeleton class="h-10 w-full" /></div>
+              <div class="grid gap-1.5"><Skeleton class="h-4 w-28" /><Skeleton class="h-10 w-full" /></div>
+              <div class="grid gap-1.5"><Skeleton class="h-4 w-28" /><Skeleton class="h-10 w-full" /></div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       <!-- Content -->
-      <div class="flex w-full flex-col gap-6">
+      <div v-else class="flex w-full flex-col gap-6">
         <!-- Business -->
         <Card v-if="activeTab === 'business'">
           <CardHeader>
@@ -201,7 +219,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -209,6 +227,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Building2,
   SlidersHorizontal,
@@ -222,7 +241,7 @@ import {
 } from '@lucide/vue'
 import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
-import { updateProfile } from '@/api/account'
+import { fetchAccount, updateProfile, updateSettings } from '@/api/account'
 
 const MENU_BASE_URL = 'https://msbseth.site/menu/'
 
@@ -235,6 +254,7 @@ const tabs = [
 ] as const
 
 const activeTab = ref<'business' | 'general' | 'appearance'>('business')
+const isLoading = ref(true)
 
 const themeModes = [
   { id: 'light', label: 'Light', icon: Sun },
@@ -252,12 +272,9 @@ function slugify(value: string) {
 
 const { theme } = useTheme()
 
-// Seeded from auth store (already hydrated by router guard).
-// `initialSettings` is mutated after a successful save so isDirty resets correctly.
-const storeRestaurantName = authStore.user?.restaurantName ?? ''
 const initialSettings = reactive({
-  restaurantName: storeRestaurantName,
-  restaurantSlug: authStore.user?.restaurantSlug ?? slugify(storeRestaurantName),
+  restaurantName: '',
+  restaurantSlug: '',
   phone: '',
   address: '',
   defaultCurrency: 'KHR' as 'KHR' | 'USD',
@@ -270,20 +287,40 @@ const initialSettings = reactive({
 
 const settings = reactive({ ...initialSettings })
 
-watch(
-  () => authStore.user,
-  (u) => {
-    if (u && !isDirty.value) {
-      const name = u.restaurantName ?? ''
-      const slug = u.restaurantSlug ?? slugify(name)
-      initialSettings.restaurantName = name
-      initialSettings.restaurantSlug = slug
-      settings.restaurantName = name
-      settings.restaurantSlug = slug
-    }
-  },
-  { immediate: true },
-)
+onMounted(async () => {
+  try {
+    const data = await fetchAccount()
+    const rest = data.restaurant
+    const name = rest?.name ?? data.user?.restaurantName ?? data.restaurantName ?? authStore.user?.restaurantName ?? ''
+    const slug = rest?.slug ?? data.user?.restaurantSlug ?? data.restaurantSlug ?? slugify(name)
+    const phone = data.user?.phone ?? data.phone ?? ''
+    const address = rest?.address ?? data.address ?? ''
+    const currency = (rest?.defaultCurrency ?? data.defaultCurrency ?? 'KHR') as 'KHR' | 'USD'
+    const vatRate = Number(rest?.vatRate ?? data.vatRate ?? 10)
+    const language = (rest?.defaultLanguage ?? data.defaultLanguage ?? 'bilingual') as 'en' | 'km' | 'bilingual'
+    const roundingMode = (rest?.roundingMode ?? data.roundingMode ?? '100') as 'none' | '100' | '500'
+    const taxId = rest?.taxId ?? data.taxId ?? ''
+    const invoicePrefix = rest?.invoicePrefix ?? data.invoicePrefix ?? 'POS'
+
+    initialSettings.restaurantName = name
+    initialSettings.restaurantSlug = slug
+    initialSettings.phone = phone
+    initialSettings.address = address
+    initialSettings.defaultCurrency = currency
+    initialSettings.vatRate = vatRate
+    initialSettings.defaultLanguage = language
+    initialSettings.roundingMode = roundingMode
+    initialSettings.taxId = taxId
+    initialSettings.invoicePrefix = invoicePrefix
+
+    Object.assign(settings, initialSettings)
+  } catch (err) {
+    console.error('Failed to load settings', err)
+    toast.error('Failed to load restaurant settings.')
+  } finally {
+    isLoading.value = false
+  }
+})
 
 const saving = ref(false)
 const savedAt = ref('')
@@ -346,19 +383,35 @@ const isDirty = computed(() => {
 async function saveSettings() {
   saving.value = true
   try {
+    // 1. Profile-shaped fields: if restaurantName changed, update profile and authStore
     if (settings.restaurantName !== initialSettings.restaurantName) {
       const { user: updatedUser } = await updateProfile({
         restaurantName: settings.restaurantName,
       })
       if (authStore.user) {
-        authStore.user = {
-          ...authStore.user,
-          ...updatedUser,
-        }
+        authStore.user.restaurantName = updatedUser.restaurantName ?? settings.restaurantName
       }
-    } else {
-      await new Promise((resolve) => setTimeout(resolve, 600))
     }
+
+    // 2. Restaurant-settings-shaped fields: updateSettings
+    const { restaurant: updatedRestaurant } = await updateSettings({
+      restaurantName: settings.restaurantName,
+      restaurantSlug: settings.restaurantSlug,
+      phone: settings.phone,
+      address: settings.address,
+      defaultCurrency: settings.defaultCurrency,
+      vatRate: settings.vatRate,
+      defaultLanguage: settings.defaultLanguage,
+      roundingMode: settings.roundingMode,
+      taxId: settings.taxId,
+      invoicePrefix: settings.invoicePrefix,
+    })
+
+    if (authStore.user) {
+      authStore.user.restaurantName = updatedRestaurant.name
+      authStore.user.restaurantSlug = updatedRestaurant.slug
+    }
+
     Object.assign(initialSettings, { ...settings })
     initialLogoUrl.value = logoPreviewUrl.value
     savedAt.value = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })

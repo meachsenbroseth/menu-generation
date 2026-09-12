@@ -92,26 +92,11 @@ const router = createRouter({
 })
 
 // ─── Navigation Guard ─────────────────────────────────────────────────────────
-//
-// `hydrated` is a module-level flag so it survives across navigations but resets
-// on a full page reload. It is intentionally separate from the store's internal
-// `_fetchedOnce` so that even if the store is reset (e.g. after logout), we still
-// only call fetchMe() once per page lifecycle — the 401 handler in api/client.ts
-// is responsible for refreshing the session mid-session, not this guard.
-let hydrated = false
-
-router.beforeEach(async (to) => {
+// Auth state is hydrated upfront in main.ts before router.isReady() and app mount.
+router.beforeEach((to) => {
   const auth = useAuthStore()
 
-  // ── Step 1: hydrate session exactly once per page load ──────────────────────
-  if (!hydrated) {
-    hydrated = true
-    // fetchMe silently swallows 401 — logged-out users simply get user = null.
-    // We do NOT let a failed fetchMe propagate; that would break guest routes.
-    await auth.fetchMe()
-  }
-
-  // ── Step 2: enforce requiresAuth ─────────────────────────────────────────────
+  // ── Step 1: enforce requiresAuth ─────────────────────────────────────────────
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     // Preserve the intended destination so LoginView can redirect back after login
     return {
@@ -120,12 +105,12 @@ router.beforeEach(async (to) => {
     }
   }
 
-  // ── Step 3: enforce guestOnly ────────────────────────────────────────────────
+  // ── Step 2: enforce guestOnly ────────────────────────────────────────────────
   if (to.meta.guestOnly && auth.isAuthenticated) {
     return { path: '/dashboard' }
   }
 
-  // ── Step 4: default — allow navigation ───────────────────────────────────────
+  // ── Step 3: default — allow navigation ───────────────────────────────────────
   // Returning undefined (implicit) is equivalent to next()
 })
 

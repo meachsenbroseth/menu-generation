@@ -17,6 +17,8 @@ model User {
   email        String    @unique
   passwordHash String
   name         String
+  phone        String?
+  avatar       String?
   restaurantId String?
 
   restaurant     Restaurant?          @relation("UserRestaurant", fields: [restaurantId], references: [id])
@@ -29,12 +31,20 @@ model User {
 }
 
 model Restaurant {
-  id      String @id @default(cuid())
-  name    String
-  slug    String @unique
-  ownerId String @unique
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  address         String?
+  logoUrl         String?
+  defaultCurrency String   @default("KHR")
+  vatRate         Float    @default(10)
+  defaultLanguage String   @default("bilingual")
+  roundingMode    String   @default("100")
+  taxId           String?
+  invoicePrefix   String   @default("POS")
+  ownerId         String   @unique
 
-  owner User   @relation("RestaurantOwner", fields: [ownerId], references: [id])
+  owner User   @relation("RestaurantOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   users User[] @relation("UserRestaurant")
 
   createdAt DateTime @default(now())

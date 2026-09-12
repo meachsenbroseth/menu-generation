@@ -11,5 +11,13 @@ export class UpdateProfileDto {
 
   @IsString()
   @IsOptional()
+  phone?: string;
+
+  @IsString()
+  @IsOptional()
+  avatar?: string;
+
+  @IsString()
+  @IsOptional()
   restaurantName?: string;
 }

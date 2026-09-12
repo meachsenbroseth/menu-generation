@@ -24,8 +24,31 @@
         </button>
       </nav>
 
+      <!-- Skeleton loading state -->
+      <div v-if="isLoading" class="flex w-full flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <Skeleton class="h-6 w-32" />
+            <Skeleton class="h-4 w-64" />
+          </CardHeader>
+          <CardContent class="flex flex-col gap-6">
+            <div class="flex items-center gap-4">
+              <Skeleton class="size-20 rounded-lg" />
+              <Skeleton class="h-9 w-24" />
+            </div>
+            <Separator />
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="grid gap-1.5"><Skeleton class="h-4 w-20" /><Skeleton class="h-10 w-full" /></div>
+              <div class="grid gap-1.5"><Skeleton class="h-4 w-20" /><Skeleton class="h-10 w-full" /></div>
+              <div class="grid gap-1.5"><Skeleton class="h-4 w-20" /><Skeleton class="h-10 w-full" /></div>
+              <div class="grid gap-1.5"><Skeleton class="h-4 w-20" /><Skeleton class="h-10 w-full" /></div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       <!-- Content -->
-      <div class="flex w-full flex-col gap-6">
+      <div v-else class="flex w-full flex-col gap-6">
         <!-- Profile -->
         <Card v-if="activeTab === 'profile'">
           <CardHeader>
@@ -177,7 +200,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
@@ -186,6 +209,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import {
   AlertDialog,
@@ -200,7 +224,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Upload, Loader2, UserRound, ShieldCheck } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
-import { updateProfile, updatePassword } from '@/api/account'
+import { fetchAccount, updateProfile, updatePassword, deleteAccount as apiDeleteAccount } from '@/api/account'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -211,34 +235,46 @@ const tabs = [
 ] as const
 
 const activeTab = ref<'profile' | 'security'>('profile')
+const isLoading = ref(true)
 
 // --- Profile form ---
-// Seeded from the auth store (already hydrated by the router guard).
-// `initialSnapshot` is mutated after a successful save so isDirty resets correctly.
 const initialSnapshot = reactive({
-  name: authStore.user?.name ?? '',
-  email: authStore.user?.email ?? '',
+  name: '',
+  email: '',
   phone: '',
-  restaurantName: authStore.user?.restaurantName ?? '',
+  restaurantName: '',
   avatar: '',
 })
 
 const form = reactive({ ...initialSnapshot })
 
-watch(
-  () => authStore.user,
-  (u) => {
-    if (u && !isDirty.value) {
-      initialSnapshot.name = u.name ?? ''
-      initialSnapshot.email = u.email ?? ''
-      initialSnapshot.restaurantName = u.restaurantName ?? ''
-      form.name = initialSnapshot.name
-      form.email = initialSnapshot.email
-      form.restaurantName = initialSnapshot.restaurantName
-    }
-  },
-  { immediate: true },
-)
+onMounted(async () => {
+  try {
+    const data = await fetchAccount()
+    const userName = data.user?.name ?? data.name ?? authStore.user?.name ?? ''
+    const userEmail = data.user?.email ?? data.email ?? authStore.user?.email ?? ''
+    const userPhone = data.user?.phone ?? data.phone ?? ''
+    const restName = data.user?.restaurantName ?? data.restaurantName ?? authStore.user?.restaurantName ?? ''
+    const userAvatar = data.user?.avatar ?? data.avatar ?? ''
+
+    initialSnapshot.name = userName
+    initialSnapshot.email = userEmail
+    initialSnapshot.phone = userPhone
+    initialSnapshot.restaurantName = restName
+    initialSnapshot.avatar = userAvatar
+
+    form.name = userName
+    form.email = userEmail
+    form.phone = userPhone
+    form.restaurantName = restName
+    form.avatar = userAvatar
+  } catch (err) {
+    console.error('Failed to fetch account', err)
+    toast.error('Failed to load account details.')
+  } finally {
+    isLoading.value = false
+  }
+})
 
 const avatarInput = ref<HTMLInputElement | null>(null)
 const savingProfile = ref(false)
@@ -295,13 +331,13 @@ async function saveProfile() {
       name: form.name,
       email: form.email,
       phone: form.phone,
+      avatar: form.avatar,
       restaurantName: form.restaurantName,
     })
     if (authStore.user) {
-      authStore.user = {
-        ...authStore.user,
-        ...updatedUser,
-      }
+      authStore.user.name = updatedUser.name ?? form.name
+      authStore.user.email = updatedUser.email ?? form.email
+      authStore.user.restaurantName = updatedUser.restaurantName ?? form.restaurantName
     }
     // Update snapshot so isDirty resets
     Object.assign(initialSnapshot, { ...form })
@@ -369,10 +405,16 @@ function toggle2FA(value: boolean) {
 
 // --- Danger zone ---
 async function deleteAccount() {
-  await new Promise((resolve) => setTimeout(resolve, 600))
-  toast.error('Account deleted', {
-    description: 'Your account has been permanently removed.',
-  })
-  router.push('/login')
+  try {
+    await apiDeleteAccount()
+    authStore.user = null
+    toast.error('Account deleted', {
+      description: 'Your account has been permanently removed.',
+    })
+    router.push('/login')
+  } catch (err: any) {
+    const message = err?.response?.data?.message ?? 'Failed to delete account.'
+    toast.error(typeof message === 'string' ? message : 'Failed to delete account.')
+  }
 }
-</script>
+</script>
