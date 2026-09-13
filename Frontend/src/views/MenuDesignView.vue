@@ -1,0 +1,388 @@
+<!-- views/MenuDesignView.vue -->
+<template>
+  <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-8">
+    <!-- Page Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">Menu Design</h1>
+        <p class="text-sm text-muted-foreground">
+          Manage promotional banner slides displayed in the hero carousel on your customer-facing digital menu.
+        </p>
+      </div>
+      <a
+        v-if="restaurantSlug"
+        :href="getPublicMenuUrl(restaurantSlug)"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-xs hover:bg-accent hover:text-foreground transition-colors shrink-0 self-start sm:self-auto"
+      >
+        <span>View live menu</span>
+        <ExternalLink class="size-3.5" />
+      </a>
+    </div>
+
+    <!-- Skeleton loading state -->
+    <div v-if="isLoading" class="flex w-full flex-col gap-6">
+      <Card>
+        <CardHeader>
+          <Skeleton class="h-6 w-36" />
+          <Skeleton class="h-4 w-60" />
+        </CardHeader>
+        <CardContent class="flex flex-col gap-3">
+          <Skeleton class="h-24 w-full rounded-2xl" />
+          <Skeleton class="h-24 w-full rounded-2xl" />
+        </CardContent>
+      </Card>
+    </div>
+
+    <div v-else class="flex w-full flex-col gap-6">
+      <!-- ─── Hero Banner Slides Manager ─────────────────────────────────── -->
+      <Card>
+        <CardHeader class="flex flex-row items-center justify-between space-y-0 pb-3">
+          <div>
+            <CardTitle>Hero Banner Slides</CardTitle>
+            <CardDescription>
+              Promotional banners displayed as an auto-advancing carousel above your menu items. Max 8 slides.
+            </CardDescription>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-muted-foreground font-medium">{{ banners.length }} / 8 slides</span>
+            <Button
+              variant="outline"
+              size="sm"
+              :disabled="banners.length >= 8 || isUploadingBanner"
+              @click="triggerBannerUpload"
+            >
+              <Loader2 v-if="isUploadingBanner" class="mr-1.5 size-3.5 animate-spin" />
+              <Plus v-else class="mr-1.5 size-3.5" />
+              Add slide
+            </Button>
+            <input
+              ref="bannerFileInput"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              class="hidden"
+              @change="onBannerSelected"
+            />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div v-if="isLoadingBanners" class="flex flex-col gap-3 py-6">
+            <Skeleton class="h-24 w-full rounded-2xl" />
+            <Skeleton class="h-24 w-full rounded-2xl" />
+          </div>
+
+          <!-- Empty state -->
+          <div
+            v-else-if="banners.length === 0"
+            class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 p-8 text-center bg-card/40"
+          >
+            <div class="rounded-xl bg-muted/60 p-3">
+              <LayoutTemplate class="size-8 text-muted-foreground/50" />
+            </div>
+            <p class="mt-3 text-sm font-semibold text-foreground">No banner slides yet</p>
+            <p class="text-xs text-muted-foreground max-w-sm mt-1">
+              Upload slides to feature promotions, signature dishes, or special announcements in your menu's hero carousel.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              class="mt-4"
+              :disabled="isUploadingBanner"
+              @click="triggerBannerUpload"
+            >
+              <Upload class="mr-1.5 size-3.5" />
+              Upload first slide
+            </Button>
+          </div>
+
+          <!-- Slides List (Horizontal cards matching item card language: thumbnail-left, content-center, actions-right) -->
+          <div v-else class="flex flex-col gap-3">
+            <div
+              v-for="(slide, index) in banners"
+              :key="slide.id"
+              class="group rounded-2xl border border-border/70 bg-card p-3.5 shadow-xs hover:border-primary/40 hover:shadow-sm transition-all flex items-center gap-3 sm:gap-4"
+            >
+              <!-- Far Left: Reorder arrows -->
+              <div class="flex flex-col gap-1 shrink-0 self-center">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  :disabled="index === 0"
+                  @click="handleMoveBanner(index, 'up')"
+                >
+                  <ChevronUp class="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  :disabled="index === banners.length - 1"
+                  @click="handleMoveBanner(index, 'down')"
+                >
+                  <ChevronDown class="size-4" />
+                </Button>
+              </div>
+
+              <!-- Left: Thumbnail (mirrors CustomerMenu.vue item card size-20 sm:size-24 rounded-xl) -->
+              <div class="size-20 sm:size-24 rounded-xl overflow-hidden shrink-0 bg-muted/60 border border-border/40">
+                <img
+                  :src="slide.imageUrl"
+                  alt="Banner slide"
+                  class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+              </div>
+
+              <!-- Center: Title + Subtitle inputs stacked vertically -->
+              <div class="flex-1 min-w-0 flex flex-col gap-2">
+                <div class="grid gap-1">
+                  <Label :for="`title-${slide.id}`" class="text-xs font-medium text-muted-foreground">
+                    Title (optional)
+                  </Label>
+                  <Input
+                    :id="`title-${slide.id}`"
+                    v-model="slide.title"
+                    placeholder="e.g. Summer Special"
+                    class="h-8 text-xs font-semibold text-foreground placeholder:font-normal"
+                    @blur="handleUpdateBannerText(slide)"
+                  />
+                </div>
+                <div class="grid gap-1">
+                  <Label :for="`subtitle-${slide.id}`" class="text-xs font-medium text-muted-foreground">
+                    Subtitle (optional)
+                  </Label>
+                  <Input
+                    :id="`subtitle-${slide.id}`"
+                    v-model="slide.subtitle"
+                    placeholder="e.g. Get 20% off drinks"
+                    class="h-8 text-xs text-muted-foreground placeholder:text-muted-foreground/60"
+                    @blur="handleUpdateBannerText(slide)"
+                  />
+                </div>
+              </div>
+
+              <!-- Right: Active toggle & Delete -->
+              <div class="flex flex-col sm:flex-row items-end sm:items-center gap-3 shrink-0 self-center pl-2">
+                <div class="flex items-center gap-2">
+                  <Switch
+                    :id="`active-${slide.id}`"
+                    :checked="slide.isActive"
+                    @update:checked="handleToggleBannerActive(slide)"
+                  />
+                  <Label
+                    :for="`active-${slide.id}`"
+                    class="text-xs font-medium text-muted-foreground cursor-pointer whitespace-nowrap"
+                  >
+                    {{ slide.isActive ? 'Active' : 'Hidden' }}
+                  </Label>
+                </div>
+
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                  @click="handleDeleteBanner(slide, index)"
+                >
+                  <Trash2 class="size-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { toast } from 'vue-sonner'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import {
+  ExternalLink,
+  Loader2,
+  Plus,
+  Trash2,
+  ChevronUp,
+  ChevronDown,
+  Upload,
+  LayoutTemplate,
+} from '@lucide/vue'
+import { fetchAccount } from '@/api/account'
+import { uploadImage } from '@/api/upload'
+import {
+  fetchBanners,
+  createBanner,
+  updateBanner,
+  deleteBanner,
+  reorderBanners,
+} from '@/api/banners'
+import type { BannerSlide } from '@/types/banner'
+import { getPublicMenuUrl } from '@/lib/urls'
+
+interface BannerSlideItem extends BannerSlide {
+  title: string
+  subtitle: string
+}
+
+const isLoading = ref(true)
+const restaurantSlug = ref('')
+
+// --- Banner Slider Management ---
+const banners = ref<BannerSlideItem[]>([])
+const isLoadingBanners = ref(false)
+const isUploadingBanner = ref(false)
+const bannerFileInput = ref<HTMLInputElement | null>(null)
+
+async function loadBanners() {
+  isLoadingBanners.value = true
+  try {
+    const data = await fetchBanners()
+    banners.value = data.map((b) => ({
+      ...b,
+      title: b.title ?? '',
+      subtitle: b.subtitle ?? '',
+    }))
+  } catch (err) {
+    console.error('Failed to load banner slides', err)
+  } finally {
+    isLoadingBanners.value = false
+  }
+}
+
+function triggerBannerUpload() {
+  if (banners.value.length >= 8) {
+    toast.error('Maximum banner slides reached', {
+      description: 'You can have at most 8 banner slides.',
+    })
+    return
+  }
+  bannerFileInput.value?.click()
+}
+
+async function onBannerSelected(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+
+  if (banners.value.length >= 8) {
+    toast.error('Maximum banner slides reached', {
+      description: 'You can have at most 8 banner slides.',
+    })
+    return
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    toast.error('Upload failed', { description: 'File size exceeds 2MB limit.' })
+    return
+  }
+
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+  if (!allowedTypes.includes(file.type)) {
+    toast.error('Upload failed', { description: 'Only JPG, PNG, and WEBP images are allowed.' })
+    return
+  }
+
+  isUploadingBanner.value = true
+  try {
+    const uploadRes = await uploadImage(file, 'banners')
+    const newSlide = await createBanner({
+      imageUrl: uploadRes.url,
+      imagePublicId: uploadRes.publicId,
+      sortOrder: banners.value.length,
+    })
+    banners.value.push({
+      ...newSlide,
+      title: newSlide.title ?? '',
+      subtitle: newSlide.subtitle ?? '',
+    })
+    toast.success('Banner slide added.')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message ?? 'Failed to add banner slide.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to add banner slide.')
+  } finally {
+    isUploadingBanner.value = false
+    if (bannerFileInput.value) bannerFileInput.value.value = ''
+  }
+}
+
+async function handleUpdateBannerText(slide: BannerSlideItem) {
+  try {
+    await updateBanner(slide.id, {
+      title: slide.title ?? '',
+      subtitle: slide.subtitle ?? '',
+    })
+    toast.success('Banner text updated.')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message ?? 'Failed to update banner text.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to update banner text.')
+  }
+}
+
+async function handleToggleBannerActive(slide: BannerSlideItem) {
+  const nextActive = !slide.isActive
+  slide.isActive = nextActive
+  try {
+    await updateBanner(slide.id, { isActive: nextActive })
+    toast.success(nextActive ? 'Banner slide enabled.' : 'Banner slide hidden.')
+  } catch (err: any) {
+    slide.isActive = !nextActive
+    const msg = err?.response?.data?.message ?? 'Failed to toggle banner slide.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to toggle banner slide.')
+  }
+}
+
+async function handleMoveBanner(index: number, direction: 'up' | 'down') {
+  const targetIndex = direction === 'up' ? index - 1 : index + 1
+  if (targetIndex < 0 || targetIndex >= banners.value.length) return
+
+  const reordered = [...banners.value]
+  const [removed] = reordered.splice(index, 1)
+  reordered.splice(targetIndex, 0, removed)
+
+  banners.value = reordered
+
+  try {
+    const updated = await reorderBanners(reordered.map((b) => b.id))
+    banners.value = updated.map((b) => ({
+      ...b,
+      title: b.title ?? '',
+      subtitle: b.subtitle ?? '',
+    }))
+    toast.success('Banner order updated.')
+  } catch (err: any) {
+    await loadBanners()
+    toast.error('Failed to update banner order.')
+  }
+}
+
+async function handleDeleteBanner(slide: BannerSlideItem, index: number) {
+  try {
+    await deleteBanner(slide.id)
+    banners.value.splice(index, 1)
+    toast.success('Banner slide deleted.')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message ?? 'Failed to delete banner slide.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to delete banner slide.')
+  }
+}
+
+onMounted(async () => {
+  try {
+    const data = await fetchAccount()
+    const rest = data.restaurant
+    restaurantSlug.value = rest?.slug ?? data.user?.restaurantSlug ?? data.restaurantSlug ?? ''
+    await loadBanners()
+  } catch (err) {
+    console.error('Failed to load menu design data', err)
+    toast.error('Failed to load menu design settings.')
+  } finally {
+    isLoading.value = false
+  }
+})
+</script>

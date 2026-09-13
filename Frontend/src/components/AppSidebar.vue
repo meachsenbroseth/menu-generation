@@ -178,6 +178,7 @@ import {
   LogOut,
   QrCodeIcon,
   SettingsIcon,
+  LayoutTemplate,
 } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -190,6 +191,7 @@ const navItems = [
   { title: 'Menu', url: '/menu', icon: UtensilsCrossed },
   { title: 'Invoice', url: '/invoice', icon: ReceiptText },
   { title: 'Generate QRCode', url: '/qr-codes', icon: QrCodeIcon },
+  { title: 'Menu Design', url: '/menu-design', icon: LayoutTemplate },
 ]
 
 const isActive = (url: string) => computed(() => route.path === url).value

@@ -143,7 +143,7 @@ describe('MenuModule & BannerModule (e2e)', () => {
     expect(res.body.priceKhr).toBe(20000);
   });
 
-  it('updates restaurant menuTemplate via PATCH /account/settings', async () => {
+  it('updates restaurant menuTemplate to modern via PATCH /account/settings', async () => {
     const res = await request(app.getHttpServer())
       .patch('/account/settings')
       .set('Cookie', authCookie)
@@ -151,6 +151,16 @@ describe('MenuModule & BannerModule (e2e)', () => {
       .expect(200);
 
     expect(res.body.restaurant.menuTemplate).toBe('modern');
+  });
+
+  it('updates restaurant menuTemplate to card-grid via PATCH /account/settings', async () => {
+    const res = await request(app.getHttpServer())
+      .patch('/account/settings')
+      .set('Cookie', authCookie)
+      .send({ menuTemplate: 'card-grid' })
+      .expect(200);
+
+    expect(res.body.restaurant.menuTemplate).toBe('card-grid');
   });
 
   it('creates a banner slide via POST /banners', async () => {
@@ -190,7 +200,7 @@ describe('MenuModule & BannerModule (e2e)', () => {
     expect(res.body.restaurant).toBeDefined();
     expect(res.body.restaurant.slug).toBe(restaurantSlug);
     expect(res.body.restaurant.name).toContain('Mekong Test');
-    expect(res.body.restaurant.menuTemplate).toBe('modern');
+    expect(res.body.restaurant.menuTemplate).toBe('card-grid');
 
     // Verify no leaked private fields
     expect(res.body.restaurant.ownerId).toBeUndefined();

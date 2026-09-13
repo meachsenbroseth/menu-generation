@@ -21,7 +21,7 @@ export interface AccountRestaurantData {
   roundingMode: 'none' | '100' | '500' | string
   taxId: string
   invoicePrefix: string
-  menuTemplate?: 'classic' | 'modern' | 'minimal' | string
+  menuTemplate?: 'classic' | 'card-grid' | 'modern' | 'minimal' | string
 }
 
 export interface AccountData {
@@ -41,5 +41,5 @@ export interface AccountData {
   roundingMode: 'none' | '100' | '500' | string
   taxId: string
   invoicePrefix: string
-  menuTemplate?: 'classic' | 'modern' | 'minimal' | string
+  menuTemplate?: 'classic' | 'card-grid' | 'modern' | 'minimal' | string
 }

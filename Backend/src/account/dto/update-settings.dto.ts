@@ -75,8 +75,8 @@ export class UpdateSettingsDto {
 
   @IsString()
   @IsOptional()
-  @IsIn(['classic', 'modern', 'minimal'], {
-    message: 'menuTemplate must be one of: classic, modern, minimal.',
+  @IsIn(['classic', 'card-grid', 'modern', 'minimal'], {
+    message: 'menuTemplate must be one of: classic, card-grid, modern, minimal.',
   })
   menuTemplate?: string;
 }

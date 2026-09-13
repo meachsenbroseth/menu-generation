@@ -1,0 +1,707 @@
+<!-- views/LandingView.vue -->
+<template>
+  <div class="landing-page min-h-screen bg-background text-foreground flex flex-col selection:bg-primary/20 selection:text-primary scroll-smooth">
+    <!-- ─── 1. Top Navigation Bar ─────────────────────────────────────────── -->
+    <header class="sticky top-0 z-50 w-full border-b border-border/80 bg-background/90 backdrop-blur-md transition-all">
+      <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <!-- Left: Logo & Brand -->
+        <a href="#" class="flex items-center gap-3 transition hover:opacity-90">
+          <div class="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20 ring-2 ring-primary/20">
+            <Store class="size-5" />
+          </div>
+          <div class="flex flex-col">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-base sm:text-lg tracking-tight text-foreground">MenuGen Pro</span>
+              <Badge variant="outline" class="hidden sm:inline-flex text-[10px] px-1.5 py-0 font-medium border-primary/30 text-primary bg-primary/5">
+                Cambodia
+              </Badge>
+            </div>
+            <span class="text-[11px] text-muted-foreground -mt-1 hidden sm:block">Digital Menu & QR Platform</span>
+          </div>
+        </a>
+
+        <!-- Center: Desktop Navigation Links -->
+        <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
+          <a href="#features" class="transition hover:text-foreground">
+            {{ currentLang === 'en' ? 'Features' : 'លក្ខណៈពិសេស' }}
+          </a>
+          <a href="#how-it-works" class="transition hover:text-foreground">
+            {{ currentLang === 'en' ? 'How it Works' : 'របៀបដំណើរការ' }}
+          </a>
+          <a href="#pricing" class="transition hover:text-foreground">
+            {{ currentLang === 'en' ? 'Pricing' : 'តម្លៃសេវា' }}
+          </a>
+          <router-link to="/m/demo" class="transition hover:text-foreground flex items-center gap-1">
+            <span>{{ currentLang === 'en' ? 'Demo Menu' : 'ម៉ឺនុយគំរូ' }}</span>
+            <ExternalLink class="size-3.5 text-muted-foreground/70" />
+          </router-link>
+        </nav>
+
+        <!-- Right: Language Toggle & Auth Actions -->
+        <div class="flex items-center gap-2.5 sm:gap-3">
+          <!-- Language Toggle Button -->
+          <Button
+            variant="outline"
+            size="sm"
+            class="h-9 px-2.5 rounded-lg border-border/80 hover:bg-accent/60 font-medium text-xs flex items-center gap-1.5 cursor-pointer"
+            @click="toggleLang"
+            :title="currentLang === 'en' ? 'Switch to Khmer (ប្តូរជាភាសាខ្មែរ)' : 'Switch to English'"
+          >
+            <Globe class="size-3.5 text-primary" />
+            <span :class="currentLang === 'en' ? 'font-bold text-primary' : 'text-muted-foreground'">EN</span>
+            <span class="text-muted-foreground/50">/</span>
+            <span :class="currentLang === 'km' ? 'font-bold text-primary' : 'text-muted-foreground'">ខ្មែរ</span>
+          </Button>
+
+          <!-- Guest vs Authenticated Actions -->
+          <template v-if="authStore.isAuthenticated">
+            <Button as-child size="sm" class="h-9 bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg shadow-sm gap-1.5 font-medium">
+              <router-link to="/dashboard">
+                <LayoutDashboard class="size-4" />
+                <span class="hidden sm:inline">{{ currentLang === 'en' ? 'Go to Dashboard' : 'ផ្ទាំងគ្រប់គ្រង' }}</span>
+                <span class="sm:hidden">{{ currentLang === 'en' ? 'Dashboard' : 'ផ្ទាំង' }}</span>
+              </router-link>
+            </Button>
+          </template>
+          <template v-else>
+            <router-link
+              to="/login"
+              class="hidden sm:inline-flex text-sm font-medium text-foreground/80 hover:text-foreground px-2 py-1.5 transition"
+            >
+              {{ currentLang === 'en' ? 'Log in' : 'ចូលគណនី' }}
+            </router-link>
+            <Button as-child size="sm" class="h-9 bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg shadow-sm font-medium">
+              <router-link to="/register">
+                {{ currentLang === 'en' ? 'Get Started' : 'ចុះឈ្មោះឥតគិតថ្លៃ' }}
+              </router-link>
+            </Button>
+          </template>
+        </div>
+      </div>
+    </header>
+
+    <!-- ─── 2. Hero Section ───────────────────────────────────────────────── -->
+    <section class="relative overflow-hidden py-14 md:py-20 lg:py-28 border-b border-border/40 bg-gradient-to-b from-muted/30 via-background to-background">
+      <!-- Subtle Decorative Background Circles -->
+      <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-primary/5 blur-3xl rounded-full" />
+
+      <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="grid lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+          <!-- Hero Left: Text & CTAs -->
+          <div class="lg:col-span-7 flex flex-col items-start text-left space-y-6">
+            <!-- Pill Badge -->
+            <Badge
+              variant="outline"
+              class="px-3.5 py-1 rounded-full text-xs font-medium border-primary/30 bg-primary/5 text-primary gap-2 shadow-xs"
+            >
+              <Sparkles class="size-3.5 text-primary animate-pulse" />
+              <span>
+                {{ currentLang === 'en' ? 'Smart Digital Menus for Cambodian Restaurants' : 'វេទិកាម៉ឺនុយឌីជីថលឆ្លាតវៃសម្រាប់ភោជនីយដ្ឋានកម្ពុជា' }}
+              </span>
+            </Badge>
+
+            <!-- Large Bilingual Headline (Stacked EN/KH) -->
+            <div class="space-y-3">
+              <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-foreground leading-[1.15]">
+                {{ currentLang === 'en' ? 'Modernize Your Restaurant Menu with Smart QR Codes' : 'ធ្វើឱ្យម៉ឺនុយភោជនីយដ្ឋានរបស់អ្នកកាន់តែទំនើបជាមួយ QR Code' }}
+              </h1>
+              <p class="text-xl sm:text-2xl font-semibold text-primary tracking-tight leading-snug">
+                {{ currentLang === 'en' ? 'ធ្វើឱ្យម៉ឺនុយភោជនីយដ្ឋានរបស់អ្នកកាន់តែទំនើបជាមួយ QR Code ឆ្លាតវៃ' : 'Modernize Your Restaurant Menu with Smart QR Codes' }}
+              </p>
+            </div>
+
+            <!-- Supporting Paragraph -->
+            <p class="text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed">
+              {{ currentLang === 'en'
+                ? 'Effortlessly organize your food items, generate print-ready table QR codes, and delight diners with an instant bilingual digital menu featuring dual USD and KHR pricing — no app download required.'
+                : 'គ្រប់គ្រងមុខម្ហូបយ៉ាងងាយស្រួល បង្កើត និងបោះពុម្ព QR Code តាមតុបានរហ័ស ផ្តល់ជូនអតិថិជននូវម៉ឺនុយឌីជីថលពីរភាសា (ខ្មែរ/អង់គ្លេស) និងតម្លៃជាប្រាក់ដុល្លារ/រៀល ដោយមិនចាំបាច់ទាញយកកម្មវិធីឡើយ។' }}
+            </p>
+
+            <!-- Two CTAs -->
+            <div class="flex flex-wrap items-center gap-3.5 pt-2 w-full sm:w-auto">
+              <Button as-child size="lg" class="h-12 px-6 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-md shadow-primary/20 font-medium text-base">
+                <router-link :to="authStore.isAuthenticated ? '/dashboard' : '/register'">
+                  <span>{{ currentLang === 'en' ? 'Get Started Free' : 'ចាប់ផ្តើមដោយឥតគិតថ្លៃ' }}</span>
+                  <ArrowRight class="ml-2 size-4" />
+                </router-link>
+              </Button>
+
+              <Button as-child variant="outline" size="lg" class="h-12 px-6 rounded-xl border-border hover:bg-muted/60 font-medium text-base">
+                <a href="#features">
+                  <span>{{ currentLang === 'en' ? 'Explore Features' : 'មើលលក្ខណៈពិសេស' }}</span>
+                </a>
+              </Button>
+            </div>
+
+            <!-- Trust Highlights Row -->
+            <div class="pt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-muted-foreground font-medium border-t border-border/50 w-full">
+              <div class="flex items-center gap-1.5">
+                <Check class="size-4 text-primary shrink-0" />
+                <span>{{ currentLang === 'en' ? 'Dual USD & KHR Pricing' : 'តម្លៃដុល្លារ ($) និងរៀល (៛)' }}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <Check class="size-4 text-primary shrink-0" />
+                <span>{{ currentLang === 'en' ? 'Batch QR (1–50 Tables)' : 'បោះពុម្ព QR ពីតុ ១ ដល់ ៥០' }}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <Check class="size-4 text-primary shrink-0" />
+                <span>{{ currentLang === 'en' ? 'Instant Mobile Browsing' : 'ស្កេនមើលភ្លាមៗលើទូរស័ព្ទ' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hero Right: Stylized Pure-Tailwind Interactive Mockup -->
+          <div class="lg:col-span-5 flex justify-center relative">
+            <!-- Glowing Accent Background -->
+            <div class="absolute -inset-4 bg-gradient-to-tr from-primary/20 to-emerald-500/10 rounded-3xl blur-2xl -z-10 opacity-70" />
+
+            <!-- Stylized Mobile Menu Frame -->
+            <div class="w-full max-w-sm rounded-[2.5rem] border-4 border-foreground/10 bg-card p-3 shadow-2xl ring-1 ring-border/80">
+              <div class="rounded-[2rem] border border-border/80 bg-background overflow-hidden flex flex-col">
+                <!-- Mobile Mockup Header / Notch -->
+                <div class="bg-muted/40 px-4 py-2 border-b border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span class="font-medium text-foreground">9:41</span>
+                  <div class="h-3 w-16 bg-muted-foreground/30 rounded-full" />
+                  <div class="flex items-center gap-1">
+                    <span class="font-bold">5G</span>
+                  </div>
+                </div>
+
+                <!-- Mockup Restaurant Header -->
+                <div class="p-4 border-b border-border/60 bg-gradient-to-b from-primary/5 to-transparent">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                      <div class="size-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-xs">
+                        <Store class="size-4" />
+                      </div>
+                      <div>
+                        <h4 class="font-bold text-sm text-foreground leading-tight">Mekong Bistro</h4>
+                        <p class="text-[11px] text-muted-foreground">ភោជនីយដ្ឋាន មេគង្គ • Table 08</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" class="text-[10px] border-emerald-500/30 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40">
+                      Open
+                    </Badge>
+                  </div>
+
+                  <!-- Mockup Category Tabs -->
+                  <div class="flex gap-1.5 mt-3 text-xs overflow-x-auto pb-1 scrollbar-none">
+                    <span class="px-2.5 py-1 rounded-full bg-primary text-primary-foreground font-medium text-[11px]">All / ទាំងអស់</span>
+                    <span class="px-2.5 py-1 rounded-full bg-muted text-muted-foreground font-medium text-[11px]">Mains / ម្ហូប</span>
+                    <span class="px-2.5 py-1 rounded-full bg-muted text-muted-foreground font-medium text-[11px]">Drinks / ភេសជ្ជៈ</span>
+                  </div>
+                </div>
+
+                <!-- Mockup Menu Items Preview Grid -->
+                <div class="p-3.5 space-y-2.5 bg-muted/20">
+                  <!-- Mockup Item 1 -->
+                  <div class="rounded-xl border border-border/80 bg-card p-2.5 flex items-center gap-3 shadow-xs">
+                    <div class="size-14 rounded-lg bg-gradient-to-br from-amber-100 to-amber-200 dark:from-amber-950 dark:to-amber-900 flex items-center justify-center text-amber-700 shrink-0">
+                      <UtensilsCrossed class="size-6 opacity-80" />
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-bold text-xs truncate">Fish Amok / អាម៉ុកត្រី</span>
+                        <span class="text-[9px] bg-primary/10 text-primary font-semibold px-1 rounded">Chef</span>
+                      </div>
+                      <p class="text-[10px] text-muted-foreground truncate">Steamed fish curry with coconut & kroeung</p>
+                      <div class="flex items-center gap-2 mt-1">
+                        <span class="font-bold text-xs text-primary">$6.50</span>
+                        <span class="text-[10px] text-muted-foreground font-medium">26,000 KHR</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Mockup Item 2 -->
+                  <div class="rounded-xl border border-border/80 bg-card p-2.5 flex items-center gap-3 shadow-xs">
+                    <div class="size-14 rounded-lg bg-gradient-to-br from-orange-100 to-amber-100 dark:from-orange-950 dark:to-amber-950 flex items-center justify-center text-orange-700 shrink-0">
+                      <Coffee class="size-6 opacity-80" />
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-bold text-xs truncate">Khmer Coffee / កាហ្វេទឹកដោះគោ</span>
+                        <span class="text-[9px] bg-emerald-500/10 text-emerald-600 font-semibold px-1 rounded">Popular</span>
+                      </div>
+                      <p class="text-[10px] text-muted-foreground truncate">Dark roasted beans with sweet condensed milk</p>
+                      <div class="flex items-center gap-2 mt-1">
+                        <span class="font-bold text-xs text-primary">$2.00</span>
+                        <span class="text-[10px] text-muted-foreground font-medium">8,000 KHR</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Mockup Bottom Footer Bar -->
+                <div class="p-2.5 bg-background border-t border-border/60 flex items-center justify-between text-[11px]">
+                  <span class="text-muted-foreground">Powered by MenuGen Pro</span>
+                  <span class="text-primary font-semibold flex items-center gap-1">
+                    <QrCode class="size-3" />
+                    Table 08
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Floating Notification Badge 1: Table QR Connected -->
+            <div class="absolute -bottom-4 -left-4 sm:-left-8 rounded-2xl border border-border/80 bg-card/95 p-3 shadow-xl backdrop-blur-md flex items-center gap-3">
+              <div class="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <QrCode class="size-5" />
+              </div>
+              <div class="text-left pr-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="size-2 rounded-full bg-emerald-500 animate-ping" />
+                  <p class="font-bold text-xs text-foreground">Table 08 • QR Active</p>
+                </div>
+                <p class="text-[11px] text-muted-foreground">Direct scan to live menu</p>
+              </div>
+            </div>
+
+            <!-- Floating Notification Badge 2: Instant Dual Currency Sync -->
+            <div class="hidden sm:flex absolute -top-3 -right-4 rounded-2xl border border-border/80 bg-card/95 px-3.5 py-2 shadow-lg backdrop-blur-md items-center gap-2">
+              <span class="flex size-6 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 text-xs font-bold">
+                ៛
+              </span>
+              <p class="text-xs font-semibold text-foreground">USD + KHR Auto Sync</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── 3. Features Section ───────────────────────────────────────────── -->
+    <section id="features" class="py-16 md:py-24 border-b border-border/40 bg-muted/20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <!-- Section Header -->
+        <div class="text-center max-w-2xl mx-auto mb-14 space-y-3">
+          <Badge variant="outline" class="px-3 py-0.5 rounded-full text-xs font-medium border-primary/30 text-primary bg-primary/5">
+            {{ currentLang === 'en' ? 'Core Platform Capabilities' : 'មុខងារស្នូលរបស់ប្រព័ន្ធ' }}
+          </Badge>
+          <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+            {{ currentLang === 'en' ? 'Smart Solutions for Your Kitchen' : 'ដំណោះស្រាយឆ្លាតវៃសម្រាប់ភោជនីយដ្ឋានរបស់អ្នក' }}
+          </h2>
+          <p class="text-base text-muted-foreground leading-relaxed">
+            {{ currentLang === 'en'
+              ? 'Everything Cambodian restaurant owners need to manage dishes, print table QR codes, and delight customers with seamless mobile menus.'
+              : 'អ្វីគ្រប់យ៉ាងដែលម្ចាស់ភោជនីយដ្ឋានត្រូវការ ដើម្បីគ្រប់គ្រងមុខម្ហូប បោះពុម្ព QR Code តាមតុ និងផ្ដល់បទពិសោធន៍ដ៏ល្អបំផុតដល់អតិថិជន។' }}
+          </p>
+        </div>
+
+        <!-- 3-Column Feature Cards Grid -->
+        <div class="grid md:grid-cols-3 gap-6 lg:gap-8">
+          <!-- Feature 1: Menu Management -->
+          <Card class="border-border/80 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-300 rounded-2xl">
+            <CardHeader class="space-y-4">
+              <div class="size-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-xs ring-1 ring-primary/20">
+                <UtensilsCrossed class="size-6" />
+              </div>
+              <div class="space-y-1">
+                <CardTitle class="text-xl font-bold text-foreground">
+                  {{ currentLang === 'en' ? 'Visual Menu Management' : 'ការគ្រប់គ្រងមុខម្ហូប' }}
+                </CardTitle>
+                <p class="text-xs font-semibold text-primary">
+                  {{ currentLang === 'en' ? 'ការគ្រប់គ្រងមុខម្ហូបយ៉ាងងាយស្រួល' : 'Visual Menu Management' }}
+                </p>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <p class="text-sm text-muted-foreground leading-relaxed">
+                {{ currentLang === 'en'
+                  ? 'Organize dishes into custom categories, upload appetizing food photos, and set dual pricing in both US Dollars ($) and Khmer Riel (៛) with live updates.'
+                  : 'រៀបចំមុខម្ហូបតាមផ្នែកនីមួយៗ ដាក់រូបភាពម្ហូបដ៏ទាក់ទាញ និងកំណត់តម្លៃជាដុល្លារ ($) និងរៀល (៛) ជាមួយនឹងការកែប្រែបានភ្លាមៗដោយគ្មានការរង់ចាំ។' }}
+              </p>
+            </CardContent>
+          </Card>
+
+          <!-- Feature 2: Table QR Generator -->
+          <Card class="border-border/80 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-300 rounded-2xl">
+            <CardHeader class="space-y-4">
+              <div class="size-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-xs ring-1 ring-primary/20">
+                <QrCode class="size-6" />
+              </div>
+              <div class="space-y-1">
+                <CardTitle class="text-xl font-bold text-foreground">
+                  {{ currentLang === 'en' ? 'Batch Table QR Codes' : 'បង្កើត QR Code តាមតុ' }}
+                </CardTitle>
+                <p class="text-xs font-semibold text-primary">
+                  {{ currentLang === 'en' ? 'បង្កើត QR Code តាមតុយ៉ាងរហ័ស' : 'Custom Table QR Codes' }}
+                </p>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <p class="text-sm text-muted-foreground leading-relaxed">
+                {{ currentLang === 'en'
+                  ? 'Generate crisp, print-ready QR codes for 1 to 50 tables at once. Personalize table numbers, export high-resolution PNGs, and print table tent cards in minutes.'
+                  : 'បង្កើត QR Code សម្រាប់តុពីលេខ ១ ដល់ ៥០ ក្នុងពេលតែមួយបានយ៉ាងច្បាស់ល្អ អាចទាញយកជារូបភាព PNG កម្រិតច្បាស់សម្រាប់បោះពុម្ពដាក់លើតុភ្លាមៗ។' }}
+              </p>
+            </CardContent>
+          </Card>
+
+          <!-- Feature 3: Customer Mobile Menu -->
+          <Card class="border-border/80 bg-card hover:border-primary/40 hover:shadow-lg transition-all duration-300 rounded-2xl">
+            <CardHeader class="space-y-4">
+              <div class="size-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-xs ring-1 ring-primary/20">
+                <Smartphone class="size-6" />
+              </div>
+              <div class="space-y-1">
+                <CardTitle class="text-xl font-bold text-foreground">
+                  {{ currentLang === 'en' ? 'Customer Mobile Menu' : 'ម៉ឺនុយឌីជីថលលើទូរស័ព្ទ' }}
+                </CardTitle>
+                <p class="text-xs font-semibold text-primary">
+                  {{ currentLang === 'en' ? 'ម៉ឺនុយឌីជីថលលើទូរស័ព្ទដៃរបស់ភ្ញៀវ' : 'Instant Customer Browsing' }}
+                </p>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <p class="text-sm text-muted-foreground leading-relaxed">
+                {{ currentLang === 'en'
+                  ? 'Diners scan to browse a fast, responsive web menu at /m/:slug. Features sticky category navigation, bilingual dish titles, dish badges, and zero app download required.'
+                  : 'ភ្ញៀវគ្រាន់តែស្កេន QR Code ដើម្បីមើលម៉ឺនុយលើទូរស័ព្ទដៃបានភ្លាមៗ ងាយស្រួលរើសមុខម្ហូបតាមប្រភេទ មានពីរភាសា និងមិនចាំបាច់ដំឡើង App ឡើយ។' }}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── 4. How It Works Section ───────────────────────────────────────── -->
+    <section id="how-it-works" class="py-16 md:py-24 border-b border-border/40 bg-background">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="text-center max-w-2xl mx-auto mb-14 space-y-3">
+          <Badge variant="outline" class="px-3 py-0.5 rounded-full text-xs font-medium border-primary/30 text-primary bg-primary/5">
+            {{ currentLang === 'en' ? 'Simple 3-Step Setup' : 'ងាយស្រួលត្រឹមតែ ៣ ជំហាន' }}
+          </Badge>
+          <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+            {{ currentLang === 'en' ? 'From Sign-Up to Printed QR in Minutes' : 'ពីការចុះឈ្មោះរហូតដល់ការបោះពុម្ព QR Code ក្នុងប៉ុន្មាននាទី' }}
+          </h2>
+          <p class="text-base text-muted-foreground">
+            {{ currentLang === 'en' ? 'No complicated POS hardware or lengthy training needed.' : 'មិនត្រូវការឧបករណ៍ស្មុគស្មាញ ឬការបណ្តុះបណ្តាលពិបាកឡើយ។' }}
+          </p>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-8 relative">
+          <!-- Step 1 -->
+          <div class="flex flex-col items-center text-center space-y-3 p-4">
+            <div class="size-14 rounded-2xl bg-primary text-primary-foreground font-extrabold text-xl flex items-center justify-center shadow-md shadow-primary/20">
+              1
+            </div>
+            <h3 class="text-lg font-bold text-foreground">
+              {{ currentLang === 'en' ? 'Create Your Menu' : '១. បង្កើតមុខម្ហូបរបស់អ្នក' }}
+            </h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              {{ currentLang === 'en'
+                ? 'Add your categories, dish photos, English/Khmer descriptions, and set dual USD & KHR prices.'
+                : 'បញ្ចូលប្រភេទមុខម្ហូប រូបភាព ការពិពណ៌នាជាភាសាខ្មែរ/អង់គ្លេស និងតម្លៃជាដុល្លារ និងរៀល។' }}
+            </p>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="flex flex-col items-center text-center space-y-3 p-4">
+            <div class="size-14 rounded-2xl bg-primary text-primary-foreground font-extrabold text-xl flex items-center justify-center shadow-md shadow-primary/20">
+              2
+            </div>
+            <h3 class="text-lg font-bold text-foreground">
+              {{ currentLang === 'en' ? 'Generate Table QR Codes' : '២. បង្កើត QR Code តាមតុ' }}
+            </h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              {{ currentLang === 'en'
+                ? 'Select how many tables your venue has and export high-resolution QR codes ready to print for each table.'
+                : 'ជ្រើសរើសចំនួនតុក្នុងភោជនីយដ្ឋានរបស់អ្នក ហើយទាញយករូបភាព QR Code ច្បាស់ៗសម្រាប់បោះពុម្ព។' }}
+            </p>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="flex flex-col items-center text-center space-y-3 p-4">
+            <div class="size-14 rounded-2xl bg-primary text-primary-foreground font-extrabold text-xl flex items-center justify-center shadow-md shadow-primary/20">
+              3
+            </div>
+            <h3 class="text-lg font-bold text-foreground">
+              {{ currentLang === 'en' ? 'Guests Scan & Browse' : '៣. ភ្ញៀវស្កេន និងមើលម៉ឺនុយ' }}
+            </h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              {{ currentLang === 'en'
+                ? 'Diners sit down, scan the code with their smartphone camera, and instantly view your menu in real-time.'
+                : 'ភ្ញៀវចូលអង្គុយលើតុ លើកទូរស័ព្ទស្កេនកូដ ហើយមើលមុខម្ហូបទាំងអស់ភ្លាមៗតាមទូរស័ព្ទរបស់ពួកគេ។' }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── 5. Pricing Section (Placeholder Content) ──────────────────────── -->
+    <!-- NOTE: The pricing plans, rates, and entitlement limits below are static placeholder content and must be signed off by business stakeholders prior to production release. -->
+    <section id="pricing" class="py-16 md:py-24 border-b border-border/40 bg-muted/20">
+      <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        <!-- Section Header -->
+        <div class="text-center max-w-2xl mx-auto mb-14 space-y-3">
+          <Badge variant="outline" class="px-3 py-0.5 rounded-full text-xs font-medium border-primary/30 text-primary bg-primary/5">
+            {{ currentLang === 'en' ? 'Simple, Transparent Pricing' : 'តម្លៃសមរម្យ និងច្បាស់លាស់' }}
+          </Badge>
+          <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground">
+            {{ currentLang === 'en' ? 'Choose the Plan That Fits Your Restaurant' : 'ជ្រើសរើសគម្រោងដែលស័ក្តិសមសម្រាប់អាជីវកម្មរបស់អ្នក' }}
+          </h2>
+          <p class="text-base text-muted-foreground">
+            {{ currentLang === 'en'
+              ? 'Start free to explore digital menus, or upgrade to Pro for multi-table batch QR and advanced features.'
+              : 'ចាប់ផ្តើមដោយឥតគិតថ្លៃ ឬជ្រើសរើសគម្រោង Pro សម្រាប់ភោជនីយដ្ឋានដែលមានតុច្រើន និងមុខងារពេញលេញ។' }}
+          </p>
+        </div>
+
+        <!-- 2-Card Comparison: Free vs Pro (Pro visually emphasized) -->
+        <div class="grid md:grid-cols-2 gap-8 items-stretch max-w-4xl mx-auto">
+          <!-- Card 1: Free Starter -->
+          <Card class="border-border/80 bg-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-sm">
+            <div class="space-y-6">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  {{ currentLang === 'en' ? 'Starter' : 'កញ្ចប់សាកល្បង' }}
+                </span>
+                <h3 class="text-2xl font-bold text-foreground mt-1">
+                  {{ currentLang === 'en' ? 'Free Forever' : 'ឥតគិតថ្លៃរហូត' }}
+                </h3>
+                <p class="text-xs text-muted-foreground mt-1">
+                  {{ currentLang === 'en' ? 'Ideal for cafes and single-table testing.' : 'ស័ក្តិសមសម្រាប់ហាងកាហ្វេតូច ឬការសាកល្បងដំបូង។' }}
+                </p>
+              </div>
+
+              <div class="flex items-baseline gap-1">
+                <span class="text-4xl font-extrabold text-foreground">$0</span>
+                <span class="text-sm text-muted-foreground">/ {{ currentLang === 'en' ? 'month' : 'ខែ' }}</span>
+              </div>
+
+              <Separator />
+
+              <!-- Feature List -->
+              <ul class="space-y-3 text-sm text-foreground/80">
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-primary shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'Up to 20 Menu Items' : 'មុខម្ហូបរហូតដល់ ២០ មុខ' }}</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-primary shrink-0" />
+                  <span>{{ currentLang === 'en' ? '1 Printable QR Code' : 'QR Code សម្រាប់តុ ១' }}</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-primary shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'Dual USD ($) & KHR (៛) Display' : 'បង្ហាញតម្លៃ $ និង ៛' }}</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-primary shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'Public /m/:slug Mobile Menu' : 'តំណភ្ជាប់ម៉ឺនុយតាមទូរស័ព្ទ' }}</span>
+                </li>
+                <li class="flex items-center gap-2.5 text-muted-foreground/60">
+                  <Check class="size-4 opacity-40 shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'Standard Resolution Downloads' : 'ការទាញយកកម្រិតធម្មតា' }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="pt-8">
+              <Button as-child variant="outline" class="w-full h-11 rounded-xl font-medium border-border hover:bg-muted/80">
+                <router-link to="/register">
+                  {{ currentLang === 'en' ? 'Get Started Free' : 'ចុះឈ្មោះដោយឥតគិតថ្លៃ' }}
+                </router-link>
+              </Button>
+            </div>
+          </Card>
+
+          <!-- Card 2: Pro Restaurant (Emphasized: Dark Forest Green Background) -->
+          <div class="relative rounded-3xl bg-[#1B4332] text-white p-6 sm:p-8 flex flex-col justify-between shadow-2xl ring-2 ring-[#1B4332]/40 overflow-hidden">
+            <!-- Top Right Recommended Badge -->
+            <div class="absolute top-4 right-4">
+              <Badge class="bg-white/20 hover:bg-white/25 text-white font-semibold text-xs backdrop-blur-sm border-none px-3 py-1 rounded-full">
+                {{ currentLang === 'en' ? 'Recommended' : 'ពេញនិយមបំផុត' }}
+              </Badge>
+            </div>
+
+            <div class="space-y-6">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-200">
+                  {{ currentLang === 'en' ? 'Professional' : 'កញ្ចប់អាជីវកម្ម' }}
+                </span>
+                <h3 class="text-2xl font-bold text-white mt-1">
+                  {{ currentLang === 'en' ? 'Pro Restaurant' : 'គម្រោងភោជនីយដ្ឋាន Pro' }}
+                </h3>
+                <p class="text-xs text-emerald-100/80 mt-1">
+                  {{ currentLang === 'en' ? 'Full toolkit for busy restaurants with multiple tables.' : 'មុខងារពេញលេញសម្រាប់ភោជនីយដ្ឋានដែលមានតុច្រើន។' }}
+                </p>
+              </div>
+
+              <div class="flex items-baseline gap-1">
+                <span class="text-4xl font-extrabold text-white">$19</span>
+                <span class="text-sm text-emerald-200">/ {{ currentLang === 'en' ? 'month' : 'ខែ' }}</span>
+                <span class="text-xs text-emerald-300 ml-2">({{ currentLang === 'en' ? 'Billed monthly' : 'គិតជាខែ' }})</span>
+              </div>
+
+              <div class="h-px w-full bg-white/20" />
+
+              <!-- Feature List -->
+              <ul class="space-y-3 text-sm text-white/90">
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-emerald-300 shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'Unlimited Menu Items & Categories' : 'មុខម្ហូប និងប្រភេទមុខម្ហូបមិនកំណត់' }}</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-emerald-300 shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'Batch QR Generator (1 to 50 Tables)' : 'បង្កើត QR Code ពីតុ ១ ដល់ ៥០' }}</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-emerald-300 shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'High-Resolution Print-Ready PNGs' : 'ទាញយក PNG កម្រិតខ្ពស់សម្រាប់បោះពុម្ព' }}</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-emerald-300 shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'Dual USD & KHR Price Calculations' : 'គណនាតម្លៃ $ និង ៛ ដោយស្វ័យប្រវត្តិ' }}</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-emerald-300 shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'Hero Banners & Custom Logo Upload' : 'រូបភាព Banner លើម៉ឺនុយ និង Logo ហាង' }}</span>
+                </li>
+                <li class="flex items-center gap-2.5">
+                  <Check class="size-4 text-emerald-300 shrink-0" />
+                  <span>{{ currentLang === 'en' ? 'Fast Priority Support (Telegram)' : 'សេវាគាំទ្ររហ័សតាម Telegram' }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="pt-8">
+              <Button as-child class="w-full h-11 rounded-xl bg-white text-[#1B4332] hover:bg-white/95 font-bold shadow-md">
+                <router-link to="/register">
+                  {{ currentLang === 'en' ? 'Get Started with Pro' : 'ចាប់ផ្តើមប្រើគម្រោង Pro' }}
+                </router-link>
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pricing Disclaimer Note -->
+        <p class="text-center text-xs text-muted-foreground mt-8">
+          {{ currentLang === 'en'
+            ? '* Prices shown are introductory placeholders. Special launch discounts available for early partner restaurants in Cambodia.'
+            : '* តម្លៃដែលបានបង្ហាញជាតម្លៃគំរូ។ មានការបញ្ចុះតម្លៃពិសេសសម្រាប់ភោជនីយដ្ឋានដៃគូដំបូងក្នុងប្រទេសកម្ពុជា។' }}
+        </p>
+      </div>
+    </section>
+
+    <!-- ─── 6. Footer ─────────────────────────────────────────────────────── -->
+    <footer class="border-t border-border/80 bg-background pt-14 pb-10 text-muted-foreground">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-8 pb-12">
+          <!-- Brand Column -->
+          <div class="col-span-2 space-y-4">
+            <div class="flex items-center gap-2.5">
+              <div class="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+                <Store class="size-4" />
+              </div>
+              <span class="font-bold text-lg text-foreground">MenuGen Pro</span>
+            </div>
+            <p class="text-xs text-muted-foreground max-w-sm leading-relaxed">
+              {{ currentLang === 'en'
+                ? 'The dedicated digital menu and QR generation platform empowering restaurants across Cambodia with modern dining experiences.'
+                : 'វេទិកាម៉ឺនុយឌីជីថល និង QR Code ឈានមុខគេ ជួយលើកកម្ពស់អាជីវកម្មភោជនីយដ្ឋាននៅកម្ពុជាឱ្យកាន់តែទំនើប។' }}
+            </p>
+            <div class="flex items-center gap-3 pt-1">
+              <span class="text-xs font-semibold text-foreground">Phnom Penh, Cambodia 🇰🇭</span>
+            </div>
+          </div>
+
+          <!-- Product Links -->
+          <div class="space-y-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-foreground">
+              {{ currentLang === 'en' ? 'Product' : 'ផលិតផល' }}
+            </h4>
+            <ul class="space-y-2 text-xs">
+              <li><a href="#features" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Features' : 'លក្ខណៈពិសេស' }}</a></li>
+              <li><a href="#pricing" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Pricing' : 'តម្លៃសេវា' }}</a></li>
+              <li><router-link to="/m/demo" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Customer Menu Demo' : 'ម៉ឺនុយគំរូ' }}</router-link></li>
+              <li><router-link to="/register" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Create Free Menu' : 'បង្កើតម៉ឺនុយឥតគិតថ្លៃ' }}</router-link></li>
+            </ul>
+          </div>
+
+          <!-- Legal & Privacy -->
+          <div class="space-y-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-foreground">
+              {{ currentLang === 'en' ? 'Legal & Privacy' : 'ច្បាប់ និងឯកជនភាព' }}
+            </h4>
+            <ul class="space-y-2 text-xs">
+              <li><a href="#" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Privacy Policy' : 'គោលការណ៍ឯកជនភាព' }}</a></li>
+              <li><a href="#" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Terms of Service' : 'លក្ខខណ្ឌប្រើប្រាស់' }}</a></li>
+              <li><a href="#" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Security Overview' : 'សុវត្ថិភាពទិន្នន័យ' }}</a></li>
+            </ul>
+          </div>
+
+          <!-- Support & Contact -->
+          <div class="space-y-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-foreground">
+              {{ currentLang === 'en' ? 'Contact & Support' : 'ទំនាក់ទំនង' }}
+            </h4>
+            <ul class="space-y-2 text-xs">
+              <li class="flex items-center gap-1.5">
+                <Mail class="size-3.5 text-primary" />
+                <a href="mailto:support@menugenpro.com" class="hover:text-foreground transition">support@menugenpro.com</a>
+              </li>
+              <li class="flex items-center gap-1.5">
+                <Send class="size-3.5 text-primary" />
+                <a href="https://t.me" target="_blank" class="hover:text-foreground transition">Telegram: @menugenpro</a>
+              </li>
+              <li class="text-muted-foreground pt-1">
+                {{ currentLang === 'en' ? 'Mon – Sat: 8:00 AM – 6:00 PM' : 'ច័ន្ទ – សៅរ៍៖ ៨:០០ ព្រឹក – ៦:០០ ល្ងាច' }}
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <Separator />
+
+        <!-- Bottom Copyright Row -->
+        <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+          <p>© {{ new Date().getFullYear() }} MenuGen Pro. All rights reserved.</p>
+          <div class="flex items-center gap-4 text-muted-foreground">
+            <span>English / ភាសាខ្មែរ</span>
+            <span>•</span>
+            <span>Built for Cambodia</span>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import { Button } from '@/components/ui/button'
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Separator } from '@/components/ui/separator'
+import {
+  Store,
+  UtensilsCrossed,
+  QrCode,
+  Smartphone,
+  Check,
+  Globe,
+  ArrowRight,
+  Sparkles,
+  LayoutDashboard,
+  ExternalLink,
+  Coffee,
+  Mail,
+  Send,
+} from '@lucide/vue'
+
+const authStore = useAuthStore()
+const currentLang = ref<'en' | 'km'>('en')
+
+function toggleLang() {
+  currentLang.value = currentLang.value === 'en' ? 'km' : 'en'
+}
+</script>
+
+<style scoped>
+.landing-page {
+  /* Ensure consistent forest green palette matching the app */
+  --primary: #1B4332;
+  --primary-foreground: #F5F5F5;
+  --ring: #1B4332;
+}
+</style>
