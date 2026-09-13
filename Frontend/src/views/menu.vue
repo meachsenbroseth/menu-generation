@@ -7,7 +7,15 @@
         <Badge variant="secondary">{{ totalCategories }} Total</Badge>
       </div>
 
-      <div class="flex flex-col gap-1">
+      <!-- Skeleton loading for categories -->
+      <div v-if="isLoading" class="flex flex-col gap-2">
+        <Skeleton class="h-10 w-full rounded-md" />
+        <Skeleton class="h-10 w-full rounded-md" />
+        <Skeleton class="h-10 w-full rounded-md" />
+        <Skeleton class="h-10 w-full rounded-md" />
+      </div>
+
+      <div v-else class="flex flex-col gap-1">
         <!-- All Categories Default Filter -->
         <button
           class="flex items-center gap-2 rounded-md border-l-2 px-3 py-2 text-left text-sm transition-colors"
@@ -42,6 +50,10 @@
             {{ itemCountByCategory[cat.id] ?? 0 }} items
           </Badge>
         </button>
+
+        <p v-if="categories.length === 0" class="px-2 py-4 text-center text-xs text-muted-foreground">
+          No categories yet. Click below to add one.
+        </p>
       </div>
 
       <div class="mt-auto pt-4">
@@ -63,12 +75,17 @@
                 id="new-category"
                 v-model="newCategoryName"
                 placeholder="e.g. Soups"
+                :disabled="isSavingCategory"
                 @keyup.enter="addCategory"
               />
             </div>
             <DialogFooter>
-              <Button variant="outline" @click="categoryDialogOpen = false">Cancel</Button>
-              <Button @click="addCategory">Add category</Button>
+              <Button variant="outline" :disabled="isSavingCategory" @click="categoryDialogOpen = false">
+                Cancel
+              </Button>
+              <Button :disabled="isSavingCategory || !newCategoryName.trim()" @click="addCategory">
+                {{ isSavingCategory ? 'Adding...' : 'Add category' }}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -80,7 +97,9 @@
       <div class="flex items-start justify-between">
         <div>
           <h1 class="text-2xl font-semibold">{{ activeCategoryData?.name }}</h1>
-          <p class="text-sm text-primary">{{ categoryDescriptions[activeCategory] ?? 'Managing items for this category' }}</p>
+          <p class="text-sm text-primary">
+            {{ categoryDescriptions[activeCategory] ?? 'Managing items for this category' }}
+          </p>
         </div>
         <Button class="bg-primary text-white hover:bg-primary/90" @click="openAddItem">
           <Plus class="size-4" />
@@ -88,17 +107,44 @@
         </Button>
       </div>
 
-      <div class="flex flex-col gap-3">
+      <!-- Skeleton loading for items -->
+      <div v-if="isLoading" class="flex flex-col gap-3">
+        <div v-for="i in 4" :key="i" class="flex items-center gap-4 rounded-lg border bg-card p-3">
+          <Skeleton class="size-16 shrink-0 rounded-md" />
+          <div class="min-w-0 flex-1 space-y-2">
+            <Skeleton class="h-3 w-16" />
+            <Skeleton class="h-5 w-48" />
+          </div>
+          <div class="w-36 shrink-0 space-y-2">
+            <Skeleton class="h-3 w-12" />
+            <Skeleton class="h-6 w-28 rounded-full" />
+          </div>
+          <div class="flex shrink-0 items-center gap-1">
+            <Skeleton class="size-8 rounded-md" />
+            <Skeleton class="size-8 rounded-md" />
+            <Skeleton class="size-8 rounded-md" />
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="flex flex-col gap-3">
         <div
           v-for="item in filteredItems"
           :key="item.id"
           class="flex items-center gap-4 rounded-lg border bg-card p-3"
         >
           <img
+            v-if="item.image"
             :src="item.image"
             :alt="item.name"
             class="size-16 shrink-0 rounded-md object-cover"
           />
+          <div
+            v-else
+            class="flex size-16 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground"
+          >
+            <ImageIcon class="size-6" />
+          </div>
 
           <div class="min-w-0 flex-1">
             <p class="text-xs text-muted-foreground">Name</p>
@@ -137,9 +183,7 @@
         >
           <Utensils class="mb-1 size-5 text-muted-foreground" />
           <p class="text-sm text-primary">Ready to add more flavor?</p>
-          <p class="text-sm font-semibold">
-            Click here to add a new item
-          </p>
+          <p class="text-sm font-semibold">Click here to add a new item</p>
         </button>
       </div>
     </section>
@@ -168,6 +212,20 @@
             />
           </div>
 
+          <div v-if="categories.length > 0" class="grid gap-2">
+            <Label for="item-category">Category</Label>
+            <Select v-model="itemForm.category">
+              <SelectTrigger id="item-category">
+                <SelectValue placeholder="Select a category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="cat in categories" :key="cat.id" :value="cat.id">
+                  {{ cat.name }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <div class="grid gap-2">
             <Label for="item-price-khr">Price (KHR)</Label>
             <Input id="item-price-khr" v-model.number="itemForm.priceKhr" type="number" placeholder="0" />
@@ -178,24 +236,40 @@
             <Label>Item Image</Label>
             <div class="flex items-center gap-4">
               <div class="relative size-20 shrink-0 overflow-hidden rounded-md border bg-muted">
-                <img v-if="itemForm.image" :src="itemForm.image" alt="Preview" class="size-full object-cover" />
+                <div v-if="isUploadingImage" class="flex size-full items-center justify-center bg-muted">
+                  <Loader2 class="size-6 animate-spin text-muted-foreground" />
+                </div>
+                <img v-else-if="itemForm.image" :src="itemForm.image" alt="Preview" class="size-full object-cover" />
                 <div v-else class="flex size-full items-center justify-center text-muted-foreground">
                   <ImageIcon class="size-6" />
                 </div>
               </div>
-              <Label for="item-image" class="flex h-20 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed text-sm text-muted-foreground transition-colors hover:bg-accent/50 hover:text-primary">
-                <Upload class="size-4" />
-                <span>Click to upload image</span>
-                <span class="text-xs">(JPG, PNG, WEBP)</span>
-                <Input id="item-image" type="file" accept="image/*" class="hidden" @change="handleImageUpload" />
-              </Label>
+              <div
+                class="flex h-20 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed text-sm text-muted-foreground transition-colors hover:bg-accent/50 hover:text-primary"
+                :class="{ 'opacity-60 pointer-events-none': isUploadingImage }"
+                @click="triggerImageUpload"
+              >
+                <Loader2 v-if="isUploadingImage" class="size-4 animate-spin" />
+                <Upload v-else class="size-4" />
+                <span>{{ isUploadingImage ? 'Uploading image...' : itemForm.image ? 'Change image' : 'Click to upload image' }}</span>
+                <span class="text-xs">(JPG, PNG, WEBP — Max 2MB)</span>
+              </div>
+              <input
+                ref="fileInputRef"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                class="hidden"
+                @change="handleImageUpload"
+              />
             </div>
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" @click="itemDialogOpen = false">Cancel</Button>
-          <Button @click="saveItem">{{ editingItemId ? 'Save changes' : 'Add item' }}</Button>
+          <Button variant="outline" :disabled="isSavingItem || isUploadingImage" @click="itemDialogOpen = false">Cancel</Button>
+          <Button :disabled="isSavingItem || isUploadingImage" @click="saveItem">
+            {{ isSavingItem ? 'Saving...' : editingItemId ? 'Save changes' : 'Add item' }}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -203,7 +277,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -218,6 +293,14 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Plus,
   Pencil,
@@ -226,98 +309,40 @@ import {
   Utensils,
   FolderPlus,
   Upload,
+  Loader2,
   Image as ImageIcon,
   LayoutGrid,
 } from '@lucide/vue'
+import type { Category, MenuItem } from '@/types/menu'
+import {
+  fetchCategories,
+  createCategory,
+  createMenuItem,
+  updateMenuItem,
+  deleteMenuItem,
+} from '@/api/menu'
+import { uploadImage } from '@/api/upload'
 
-interface MenuItem {
-  id: string
-  name: string
-  description: string
-  priceKhr: number
-  image: string
-  category: string
-  tags?: string[]
-}
-
-interface Category {
-  id: string
-  name: string
-}
-
-// --- Dummy data ---
-const categories = ref<Category[]>([
-  { id: 'appetizers', name: 'Appetizers' },
-  { id: 'main-course', name: 'Main Course' },
-  { id: 'desserts', name: 'Desserts' },
-  { id: 'drinks', name: 'Drinks' },
-  { id: 'wine-list', name: 'Wine List' },
-])
-
-const items = ref<MenuItem[]>([
-  {
-    id: '1',
-    name: 'Khmer Spring Rolls',
-    description: 'Rice paper rolls with shrimp, herbs, and vermicelli, served with peanut dip',
-    priceKhr: 26000,
-    image: 'https://picsum.photos/seed/spring-rolls/200/200',
-    category: 'appetizers',
-    tags: ['Best Seller']
-  },
-  {
-    id: '2',
-    name: 'Crispy Fried Calamari',
-    description: 'Lightly battered squid rings served with lime-chili dip',
-    priceKhr: 32000,
-    image: 'https://picsum.photos/seed/calamari/200/200',
-    category: 'appetizers',
-  },
-  {
-    id: '3',
-    name: 'Lok Lak',
-    description: 'Stir-fried beef cubes with pepper sauce, served over rice and salad',
-    priceKhr: 30000,
-    image: 'https://picsum.photos/seed/lok-lak/200/200',
-    category: 'main-course',
-    tags: ["Chef's Choice"]
-  },
-  {
-    id: '4',
-    name: 'Amok Trey',
-    description: 'Steamed fish curry with coconut milk and kroeung, wrapped in banana leaf',
-    priceKhr: 34000,
-    image: 'https://picsum.photos/seed/amok-trey/200/200',
-    category: 'main-course',
-  },
-  {
-    id: '5',
-    name: 'Sticky Rice with Mango',
-    description: 'Sweet sticky rice served with fresh mango and coconut cream',
-    priceKhr: 14000,
-    image: 'https://picsum.photos/seed/sticky-rice/200/200',
-    category: 'desserts',
-  },
-  {
-    id: '6',
-    name: 'Iced Coffee',
-    description: 'Cambodian-style coffee with condensed milk over ice',
-    priceKhr: 8000,
-    image: 'https://picsum.photos/seed/iced-coffee/200/200',
-    category: 'drinks',
-  },
-])
+const categories = ref<Category[]>([])
+const items = ref<MenuItem[]>([])
+const isLoading = ref(true)
+const isSavingCategory = ref(false)
+const isSavingItem = ref(false)
+const isUploadingImage = ref(false)
 
 const activeCategory = ref<string>('all')
 
 const activeCategoryData = computed(() => {
   if (activeCategory.value === 'all') return { id: 'all', name: 'All Items' }
-  return categories.value.find((c) => c.id === activeCategory.value) ?? categories.value[0]
+  return categories.value.find((c) => c.id === activeCategory.value) ?? { id: '', name: 'Menu Items' }
 })
 
 const itemCountByCategory = computed<Record<string, number>>(() => {
   const counts: Record<string, number> = {}
   for (const cat of categories.value) {
-    counts[cat.id] = items.value.filter((i) => i.category === cat.id).length
+    counts[cat.id] = items.value.filter(
+      (i) => i.category === cat.id || i.categoryId === cat.id,
+    ).length
   }
   return counts
 })
@@ -326,7 +351,9 @@ const totalCategories = computed(() => categories.value.length)
 
 const filteredItems = computed(() => {
   if (activeCategory.value === 'all') return items.value
-  return items.value.filter((i) => i.category === activeCategory.value)
+  return items.value.filter(
+    (i) => i.category === activeCategory.value || i.categoryId === activeCategory.value,
+  )
 })
 
 const categoryDescriptions: Record<string, string> = {
@@ -339,84 +366,203 @@ const categoryDescriptions: Record<string, string> = {
 }
 
 // --- Helper Functions ---
-const formatKhr = (value: number) => value.toLocaleString('en-US')
+const formatKhr = (value: number) => (value || 0).toLocaleString('en-US')
+
+async function loadMenu() {
+  isLoading.value = true
+  try {
+    const data = await fetchCategories()
+    categories.value = data
+    items.value = data.flatMap((cat) => cat.items || [])
+  } catch (err: any) {
+    const message = err?.response?.data?.message || 'Failed to load menu'
+    toast.error(message)
+  } finally {
+    isLoading.value = false
+  }
+}
+
+onMounted(() => {
+  loadMenu()
+})
 
 // --- Add / Edit Item dialog ---
 const itemDialogOpen = ref(false)
 const editingItemId = ref<string | null>(null)
+const fileInputRef = ref<HTMLInputElement | null>(null)
 
-const emptyItemForm = (): Omit<MenuItem, 'id'> => ({
+interface ItemFormData {
+  name: string
+  description: string
+  priceKhr: number
+  image: string
+  imagePublicId?: string
+  category: string
+  tags?: string[]
+}
+
+const emptyItemForm = (): ItemFormData => ({
   name: '',
   description: '',
   priceKhr: 0,
   image: '',
-  category: activeCategory.value === 'all' ? '' : activeCategory.value,
-  tags: []
+  imagePublicId: '',
+  category: activeCategory.value === 'all' ? (categories.value[0]?.id ?? '') : activeCategory.value,
+  tags: [],
 })
 
-const itemForm = ref<Omit<MenuItem, 'id'>>(emptyItemForm())
+const itemForm = ref<ItemFormData>(emptyItemForm())
+
+function triggerImageUpload() {
+  if (!isUploadingImage.value) {
+    fileInputRef.value?.click()
+  }
+}
 
 function openAddItem() {
   editingItemId.value = null
+  isUploadingImage.value = false
   itemForm.value = emptyItemForm()
   itemDialogOpen.value = true
 }
 
 function openEditItem(item: MenuItem) {
   editingItemId.value = item.id
-  itemForm.value = { ...item }
+  isUploadingImage.value = false
+  itemForm.value = {
+    name: item.name,
+    description: item.description ?? '',
+    priceKhr: item.priceKhr,
+    image: item.image || item.imageUrl || '',
+    imagePublicId: '',
+    category: item.categoryId || item.category,
+    tags: item.tags ?? [],
+  }
   itemDialogOpen.value = true
 }
 
-function handleImageUpload(event: Event) {
+async function handleImageUpload(event: Event) {
   const target = event.target as HTMLInputElement
-  if (target.files && target.files[0]) {
-    const file = target.files[0]
-    
-    // Clean up previous blob URL to avoid memory leaks
-    if (itemForm.value.image && itemForm.value.image.startsWith('blob:')) {
-      URL.revokeObjectURL(itemForm.value.image)
+  if (!target.files || !target.files[0]) return
+
+  const file = target.files[0]
+  if (file.size > 2 * 1024 * 1024) {
+    toast.error('File size exceeds 2MB limit')
+    target.value = ''
+    return
+  }
+
+  const allowed = ['image/jpeg', 'image/png', 'image/webp']
+  if (!allowed.includes(file.type)) {
+    toast.error('Only JPG, PNG, and WEBP images are allowed')
+    target.value = ''
+    return
+  }
+
+  if (isUploadingImage.value) return
+  isUploadingImage.value = true
+
+  try {
+    const res = await uploadImage(file, 'menu-items')
+    itemForm.value.image = res.url
+    itemForm.value.imagePublicId = res.publicId
+    toast.success('Image uploaded successfully')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message || 'Failed to upload image'
+    toast.error(msg)
+  } finally {
+    isUploadingImage.value = false
+    if (target) {
+      target.value = ''
     }
-    
-    // Create a local URL for the uploaded file
-    itemForm.value.image = URL.createObjectURL(file)
   }
 }
 
-function saveItem() {
-  if (!itemForm.value.name.trim() || !itemForm.value.priceKhr) return
+async function saveItem() {
+  if (!itemForm.value.name.trim() || !itemForm.value.priceKhr) {
+    toast.error('Please enter a name and valid price')
+    return
+  }
 
   // Default to currently selected category if adding from a specific category, or first category if on 'all'
   if (!itemForm.value.category) {
+    if (categories.value.length === 0) {
+      toast.error('Please add a category first before creating menu items')
+      return
+    }
     itemForm.value.category = categories.value[0].id
   }
 
-  if (editingItemId.value) {
-    const idx = items.value.findIndex((i) => i.id === editingItemId.value)
-    if (idx !== -1) items.value[idx] = { id: editingItemId.value, ...itemForm.value }
-  } else {
-    items.value.push({ id: crypto.randomUUID(), ...itemForm.value })
+  isSavingItem.value = true
+  try {
+    if (editingItemId.value) {
+      const updated = await updateMenuItem(editingItemId.value, {
+        name: itemForm.value.name.trim(),
+        description: itemForm.value.description,
+        priceKhr: itemForm.value.priceKhr,
+        categoryId: itemForm.value.category,
+        imageUrl: itemForm.value.image,
+      })
+      const idx = items.value.findIndex((i) => i.id === editingItemId.value)
+      if (idx !== -1) {
+        items.value[idx] = updated
+      }
+      toast.success(`Updated "${updated.name}"`)
+    } else {
+      const created = await createMenuItem({
+        name: itemForm.value.name.trim(),
+        description: itemForm.value.description,
+        priceKhr: itemForm.value.priceKhr,
+        categoryId: itemForm.value.category,
+        imageUrl: itemForm.value.image,
+      })
+      items.value.push(created)
+      toast.success(`Added "${created.name}"`)
+    }
+    itemDialogOpen.value = false
+  } catch (err: any) {
+    const message = err?.response?.data?.message || 'Failed to save menu item'
+    toast.error(message)
+  } finally {
+    isSavingItem.value = false
   }
-
-  itemDialogOpen.value = false
 }
 
-function removeItem(id: string) {
-  items.value = items.value.filter((i) => i.id !== id)
+async function removeItem(id: string) {
+  const item = items.value.find((i) => i.id === id)
+  const itemName = item ? item.name : 'Item'
+
+  try {
+    await deleteMenuItem(id)
+    items.value = items.value.filter((i) => i.id !== id)
+    toast.success(`Deleted "${itemName}"`)
+  } catch (err: any) {
+    const message = err?.response?.data?.message || 'Failed to delete menu item'
+    toast.error(message)
+  }
 }
 
 // --- Add Category dialog ---
 const categoryDialogOpen = ref(false)
 const newCategoryName = ref('')
 
-function addCategory() {
+async function addCategory() {
   const trimmed = newCategoryName.value.trim()
   if (!trimmed) return
-  const id = trimmed.toLowerCase().replace(/\s+/g, '-')
-  if (categories.value.some((c) => c.id === id)) return
-  categories.value.push({ id, name: trimmed })
-  newCategoryName.value = ''
-  categoryDialogOpen.value = false
-  activeCategory.value = id
+
+  isSavingCategory.value = true
+  try {
+    const created = await createCategory({ name: trimmed })
+    categories.value.push(created)
+    newCategoryName.value = ''
+    categoryDialogOpen.value = false
+    activeCategory.value = created.id
+    toast.success(`Category "${created.name}" created`)
+  } catch (err: any) {
+    const message = err?.response?.data?.message || 'Failed to create category'
+    toast.error(message)
+  } finally {
+    isSavingCategory.value = false
+  }
 }
 </script>

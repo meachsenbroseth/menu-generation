@@ -100,15 +100,24 @@
                 <Store class="size-6" />
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" @click="triggerLogoUpload">
-                  <Upload class="mr-1 size-3.5" /> {{ logoPreviewUrl ? 'Replace logo' : 'Upload logo' }}
+                <Button variant="outline" size="sm" :disabled="isUploadingLogo" @click="triggerLogoUpload">
+                  <Loader2 v-if="isUploadingLogo" class="mr-1 size-3.5 animate-spin" />
+                  <Upload v-else class="mr-1 size-3.5" />
+                  {{ isUploadingLogo ? 'Uploading...' : logoPreviewUrl ? 'Replace logo' : 'Upload logo' }}
                 </Button>
-                <Button v-if="logoPreviewUrl" variant="ghost" size="sm" class="text-destructive hover:text-destructive" @click="removeLogo">
+                <Button
+                  v-if="logoPreviewUrl"
+                  variant="ghost"
+                  size="sm"
+                  class="text-destructive hover:text-destructive"
+                  :disabled="isUploadingLogo"
+                  @click="removeLogo"
+                >
                   Remove
                 </Button>
                 <p class="w-full text-xs text-muted-foreground sm:w-auto">Used on receipts, QR codes, and the customer menu. Max 2MB.</p>
               </div>
-              <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/svg+xml" class="hidden" @change="onLogoSelected" />
+              <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onLogoSelected" />
             </div>
           </CardContent>
         </Card>
@@ -242,6 +251,7 @@ import {
 import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
 import { fetchAccount, updateProfile, updateSettings } from '@/api/account'
+import { uploadImage, deleteImage } from '@/api/upload'
 
 const MENU_BASE_URL = 'https://msbseth.site/menu/'
 
@@ -314,6 +324,9 @@ onMounted(async () => {
     initialSettings.invoicePrefix = invoicePrefix
 
     Object.assign(settings, initialSettings)
+    const currentLogo = rest?.logoUrl ?? ''
+    initialLogoUrl.value = currentLogo
+    logoPreviewUrl.value = currentLogo
   } catch (err) {
     console.error('Failed to load settings', err)
     toast.error('Failed to load restaurant settings.')
@@ -342,13 +355,15 @@ function normalizeSlug() {
 // --- Logo ---
 const logoInput = ref<HTMLInputElement | null>(null)
 const logoPreviewUrl = ref('')
-const initialLogoUrl = ref('') // Simulating existing logo URL
+const initialLogoUrl = ref('')
+const isUploadingLogo = ref(false)
+const logoPublicId = ref('')
 
 function triggerLogoUpload() {
   logoInput.value?.click()
 }
 
-function onLogoSelected(event: Event) {
+async function onLogoSelected(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
 
@@ -357,16 +372,35 @@ function onLogoSelected(event: Event) {
     return
   }
 
-  if (logoPreviewUrl.value.startsWith('blob:')) {
-    URL.revokeObjectURL(logoPreviewUrl.value)
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+  if (!allowedTypes.includes(file.type)) {
+    toast.error('Upload failed', { description: 'Only JPG, PNG, and WEBP images are allowed.' })
+    return
   }
-  logoPreviewUrl.value = URL.createObjectURL(file)
-  toast.success('Logo ready to save.')
+
+  isUploadingLogo.value = true
+  try {
+    const res = await uploadImage(file, 'logos')
+    logoPreviewUrl.value = res.url
+    logoPublicId.value = res.publicId
+    toast.success('Logo uploaded. Save settings to apply.')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message ?? 'Failed to upload logo.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to upload logo.')
+  } finally {
+    isUploadingLogo.value = false
+    if (logoInput.value) logoInput.value.value = ''
+  }
 }
 
-function removeLogo() {
-  if (logoPreviewUrl.value.startsWith('blob:')) {
-    URL.revokeObjectURL(logoPreviewUrl.value)
+async function removeLogo() {
+  if (logoPublicId.value) {
+    try {
+      await deleteImage(logoPublicId.value)
+    } catch (err) {
+      console.warn('Failed to delete old logo from Cloudinary', err)
+    }
+    logoPublicId.value = ''
   }
   logoPreviewUrl.value = ''
   if (logoInput.value) logoInput.value.value = ''
@@ -399,6 +433,7 @@ async function saveSettings() {
       restaurantSlug: settings.restaurantSlug,
       phone: settings.phone,
       address: settings.address,
+      logoUrl: logoPreviewUrl.value,
       defaultCurrency: settings.defaultCurrency,
       vatRate: settings.vatRate,
       defaultLanguage: settings.defaultLanguage,

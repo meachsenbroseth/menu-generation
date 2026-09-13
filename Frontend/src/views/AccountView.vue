@@ -62,22 +62,25 @@
                 <AvatarFallback class="rounded-lg text-xl">{{ userInitials }}</AvatarFallback>
               </Avatar>
               <div class="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" @click="triggerAvatarUpload">
-                  <Upload class="mr-1 size-3.5" /> Upload
+                <Button variant="outline" size="sm" :disabled="isUploadingAvatar" @click="triggerAvatarUpload">
+                  <Loader2 v-if="isUploadingAvatar" class="mr-1 size-3.5 animate-spin" />
+                  <Upload v-else class="mr-1 size-3.5" />
+                  {{ isUploadingAvatar ? 'Uploading...' : 'Upload' }}
                 </Button>
                 <Button
                   v-if="form.avatar"
                   variant="ghost"
                   size="sm"
                   class="text-destructive hover:text-destructive"
+                  :disabled="isUploadingAvatar"
                   @click="removeAvatar"
                 >
                   Remove
                 </Button>
-                <p class="w-full text-xs text-muted-foreground sm:w-auto">JPG, PNG. Max 2MB.</p>
+                <p class="w-full text-xs text-muted-foreground sm:w-auto">JPG, PNG, WEBP. Max 2MB.</p>
                 <p v-if="avatarError" class="w-full text-xs text-destructive">{{ avatarError }}</p>
               </div>
-              <input ref="avatarInput" type="file" accept="image/*" class="hidden" @change="onAvatarSelected" />
+              <input ref="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="onAvatarSelected" />
             </div>
 
             <Separator />
@@ -225,6 +228,7 @@ import {
 import { Upload, Loader2, UserRound, ShieldCheck } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
 import { fetchAccount, updateProfile, updatePassword, deleteAccount as apiDeleteAccount } from '@/api/account'
+import { uploadImage, deleteImage } from '@/api/upload'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -277,6 +281,8 @@ onMounted(async () => {
 })
 
 const avatarInput = ref<HTMLInputElement | null>(null)
+const isUploadingAvatar = ref(false)
+const avatarPublicId = ref('')
 const savingProfile = ref(false)
 const profileSavedAt = ref('')
 const avatarError = ref('')
@@ -301,27 +307,51 @@ function triggerAvatarUpload() {
   avatarInput.value?.click()
 }
 
-function onAvatarSelected(event: Event) {
+async function onAvatarSelected(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
 
+  avatarError.value = ''
   if (file.size > 2 * 1024 * 1024) {
     avatarError.value = 'File size exceeds 2MB.'
     toast.error('Upload failed', { description: 'File size exceeds 2MB limit.' })
     return
   }
 
-  if (form.avatar.startsWith('blob:')) {
-    URL.revokeObjectURL(form.avatar)
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+  if (!allowedTypes.includes(file.type)) {
+    avatarError.value = 'Only JPG, PNG, and WEBP images are allowed.'
+    toast.error('Upload failed', { description: 'Only JPG, PNG, and WEBP images are allowed.' })
+    return
   }
-  form.avatar = URL.createObjectURL(file)
+
+  isUploadingAvatar.value = true
+  try {
+    const res = await uploadImage(file, 'avatars')
+    form.avatar = res.url
+    avatarPublicId.value = res.publicId
+    toast.success('Avatar uploaded. Save profile to apply.')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message || 'Failed to upload avatar.'
+    avatarError.value = msg
+    toast.error('Upload failed', { description: msg })
+  } finally {
+    isUploadingAvatar.value = false
+    if (avatarInput.value) avatarInput.value.value = ''
+  }
 }
 
-function removeAvatar() {
-  if (form.avatar.startsWith('blob:')) {
-    URL.revokeObjectURL(form.avatar)
+async function removeAvatar() {
+  if (avatarPublicId.value) {
+    try {
+      await deleteImage(avatarPublicId.value)
+    } catch (err) {
+      console.warn('Failed to delete old avatar from Cloudinary', err)
+    }
+    avatarPublicId.value = ''
   }
   form.avatar = ''
+  if (avatarInput.value) avatarInput.value.value = ''
 }
 
 async function saveProfile() {

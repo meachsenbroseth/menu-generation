@@ -6,6 +6,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { MailerModule } from './mailer/mailer.module.js';
 import { AccountModule } from './account/account.module.js';
+import { MenuModule } from './menu/menu.module.js';
+import { UploadModule } from './upload/upload.module.js';
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { AccountModule } from './account/account.module.js';
     MailerModule,
     AuthModule,
     AccountModule,
+    MenuModule,
+    UploadModule,
   ],
   controllers: [AppController],
   providers: [AppService],
