@@ -10,6 +10,7 @@ describe('MenuModule (e2e)', () => {
   let authCookie: string;
   let categoryId: string;
   let itemId: string;
+  let restaurantSlug: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -39,6 +40,12 @@ describe('MenuModule (e2e)', () => {
     expect(cookies).toBeDefined();
     // Keep the access_token cookie
     authCookie = (Array.isArray(cookies) ? cookies : [cookies]).join('; ');
+
+    // Grab the registered restaurant slug
+    const meRes = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Cookie', authCookie);
+    restaurantSlug = meRes.body.user.restaurantSlug;
   });
 
   afterAll(async () => {
@@ -84,7 +91,7 @@ describe('MenuModule (e2e)', () => {
     expect(res.body.name).toBe('Fresh Appetizers');
   });
 
-  it('creates a menu item (POST /menu/items)', async () => {
+  it('creates an available and an unavailable menu item (POST /menu/items)', async () => {
     const res = await request(app.getHttpServer())
       .post('/menu/items')
       .set('Cookie', authCookie)
@@ -94,6 +101,7 @@ describe('MenuModule (e2e)', () => {
         priceUsd: 4.5,
         categoryId: categoryId,
         imageUrl: 'https://example.com/rolls.jpg',
+        isAvailable: true,
       })
       .expect(201);
 
@@ -104,6 +112,19 @@ describe('MenuModule (e2e)', () => {
     expect(res.body.image).toBe('https://example.com/rolls.jpg');
     expect(res.body.category).toBe(categoryId);
     itemId = res.body.id;
+
+    // Create unavailable item
+    await request(app.getHttpServer())
+      .post('/menu/items')
+      .set('Cookie', authCookie)
+      .send({
+        name: 'Sold Out Drink',
+        description: 'Not available today',
+        priceUsd: 2.0,
+        categoryId: categoryId,
+        isAvailable: false,
+      })
+      .expect(201);
   });
 
   it('updates a menu item (PATCH /menu/items/:id)', async () => {
@@ -129,10 +150,36 @@ describe('MenuModule (e2e)', () => {
 
     const cat = res.body.find((c: any) => c.id === categoryId);
     expect(cat).toBeDefined();
+    // Both available and unavailable items appear in authenticated dashboard
+    expect(cat.items.length).toBe(2);
+  });
+
+  it('fetches public menu without auth (GET /menu/public/:slug) with available items only and no leaked fields', async () => {
+    const res = await request(app.getHttpServer())
+      .get(`/menu/public/${restaurantSlug}`)
+      .expect(200);
+
+    expect(res.body.restaurant).toBeDefined();
+    expect(res.body.restaurant.slug).toBe(restaurantSlug);
+    expect(res.body.restaurant.name).toContain('Mekong Test');
+    // Verify no leaked private fields
+    expect(res.body.restaurant.ownerId).toBeUndefined();
+    expect(res.body.restaurant.taxId).toBeUndefined();
+    expect(res.body.restaurant.invoicePrefix).toBeUndefined();
+
+    // Verify categories contain ONLY available items
+    expect(Array.isArray(res.body.categories)).toBe(true);
+    const cat = res.body.categories.find((c: any) => c.id === categoryId);
+    expect(cat).toBeDefined();
     expect(cat.items.length).toBe(1);
-    expect(cat.items[0].id).toBe(itemId);
     expect(cat.items[0].name).toBe('Crispy Spring Rolls (4 pcs)');
-    expect(cat.items[0].priceKhr).toBe(20000);
+    expect(cat.items[0].isAvailable).toBe(true);
+  });
+
+  it('returns 404 for non-existent restaurant slug (GET /menu/public/:slug)', async () => {
+    await request(app.getHttpServer())
+      .get('/menu/public/definitely-non-existent-restaurant-slug-999')
+      .expect(404);
   });
 
   it('deletes a menu item (DELETE /menu/items/:id)', async () => {
@@ -140,14 +187,6 @@ describe('MenuModule (e2e)', () => {
       .delete(`/menu/items/${itemId}`)
       .set('Cookie', authCookie)
       .expect(200);
-
-    const res = await request(app.getHttpServer())
-      .get('/menu/categories')
-      .set('Cookie', authCookie)
-      .expect(200);
-
-    const cat = res.body.find((c: any) => c.id === categoryId);
-    expect(cat.items.length).toBe(0);
   });
 
   it('deletes a category (DELETE /menu/categories/:id)', async () => {

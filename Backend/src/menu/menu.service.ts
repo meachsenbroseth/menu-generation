@@ -213,4 +213,48 @@ export class MenuService {
 
     return { success: true };
   }
+
+  async getPublicMenu(slug: string) {
+    const restaurant = await this.prisma.restaurant.findUnique({
+      where: { slug },
+      include: {
+        owner: {
+          select: {
+            phone: true,
+          },
+        },
+        categories: {
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            items: {
+              where: { isAvailable: true },
+              orderBy: { sortOrder: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!restaurant) {
+      throw new NotFoundException('Restaurant not found.');
+    }
+
+    return {
+      restaurant: {
+        name: restaurant.name,
+        slug: restaurant.slug,
+        address: restaurant.address ?? '',
+        phone: restaurant.owner?.phone ?? '',
+        logoUrl: restaurant.logoUrl ?? null,
+        defaultCurrency: restaurant.defaultCurrency,
+        defaultLanguage: restaurant.defaultLanguage,
+      },
+      categories: restaurant.categories.map((cat) => ({
+        id: cat.id,
+        name: cat.name,
+        sortOrder: cat.sortOrder,
+        items: cat.items.map((item) => this.serializeItem(item)),
+      })),
+    };
+  }
 }

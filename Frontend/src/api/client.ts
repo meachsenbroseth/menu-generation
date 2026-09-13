@@ -18,15 +18,18 @@ client.interceptors.response.use(
     //   - is NOT the /auth/me hydration probe (a 401 there just means logged-out — the
     //     router guard handles that; we must not kick off a pointless refresh attempt
     //     on first load when there is genuinely no session)
+    //   - is NOT a public menu endpoint (unauthenticated visitors must not trigger auth refresh/login redirect)
     //   - has not already been retried
     const isRefreshUrl = originalRequest.url?.includes('/auth/refresh')
     const isMeUrl = originalRequest.url?.includes('/auth/me')
+    const isPublicMenuUrl = originalRequest.url?.includes('/menu/public')
 
     if (
       error.response?.status === 401 &&
       !originalRequest._retry &&
       !isRefreshUrl &&
-      !isMeUrl
+      !isMeUrl &&
+      !isPublicMenuUrl
     ) {
       originalRequest._retry = true
 

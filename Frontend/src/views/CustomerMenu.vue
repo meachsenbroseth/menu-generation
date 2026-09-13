@@ -1,187 +1,302 @@
 <template>
-  <div class="min-h-screen bg-muted/20 pb-20">
-    <!-- Simple Header -->
-    <header class="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
-      <div class="mx-auto max-w-xl px-4 py-4">
-        <h1 class="text-xl font-bold tracking-tight text-foreground">{{ restaurant.name }}</h1>
-        <p class="text-xs text-muted-foreground">{{ restaurant.address }}</p>
-      </div>
-
-      <!-- Category Tabs -->
-      <div class="mx-auto max-w-xl px-4">
-        <div class="flex gap-2 overflow-x-auto pb-3 no-scrollbar">
-          <button
-            v-for="cat in categories"
-            :key="cat.id"
-            class="shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors"
-            :class="activeCategory === cat.id
-              ? 'border-primary bg-primary text-primary-foreground'
-              : 'border-border bg-background text-muted-foreground hover:bg-accent'"
-            @click="activeCategory = cat.id"
-          >
-            {{ cat.name }}
-          </button>
+  <div class="customer-menu min-h-screen bg-muted/20 pb-20">
+    <!-- Loading State -->
+    <div v-if="isLoading" class="mx-auto max-w-xl px-4 py-8 space-y-6">
+      <div class="flex items-center gap-3">
+        <div class="size-12 rounded-full bg-muted animate-pulse shrink-0" />
+        <div class="space-y-2 flex-1">
+          <div class="h-5 w-40 bg-muted animate-pulse rounded" />
+          <div class="h-3 w-56 bg-muted animate-pulse rounded" />
         </div>
       </div>
-    </header>
-
-    <!-- Menu Items -->
-    <main class="mx-auto max-w-xl px-4 py-6">
-      <!-- Empty State -->
-      <div v-if="filteredItems.length === 0" class="flex flex-col items-center justify-center gap-2 py-20 text-center">
-        <Utensils class="size-10 text-muted-foreground/40" />
-        <p class="text-sm font-medium text-foreground">No items found</p>
-        <p class="text-xs text-muted-foreground">There are no items in this category yet.</p>
+      <div class="flex gap-2">
+        <div v-for="n in 4" :key="n" class="h-8 w-20 bg-muted animate-pulse rounded-full" />
       </div>
-
-      <!-- Responsive Grid: 1 column on mobile, 2 on tablet, 3 on desktop -->
-      <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div
-          v-for="item in filteredItems"
-          :key="item.id"
-          class="overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md flex flex-col cursor-pointer"
-          @click="openDetail(item)"
-        >
-          <!-- Full-width, uncropped-feeling hero image -->
-          <div class="aspect-[16/10] w-full overflow-hidden bg-muted">
-            <img
-              :src="item.image"
-              :alt="item.name"
-              loading="lazy"
-              class="size-full object-cover"
-            />
-          </div>
-
-          <div class="flex flex-col p-3.5 flex-grow">
-            <h3 class="text-base font-semibold text-foreground">{{ item.name }}</h3>
-            <p class="mt-1 text-sm leading-snug text-muted-foreground flex-grow line-clamp-2">
-              {{ item.description }}
-            </p>
-
-            <span class="mt-3 text-base font-bold text-primary">
-              {{ formatKhr(item.priceKhr) }} KHR
-            </span>
-          </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
+        <div v-for="n in 6" :key="n" class="rounded-xl border bg-card p-3 space-y-3">
+          <div class="aspect-[16/10] w-full rounded-lg bg-muted animate-pulse" />
+          <div class="h-4 w-3/4 bg-muted animate-pulse rounded" />
+          <div class="h-3 w-full bg-muted animate-pulse rounded" />
+          <div class="h-4 w-1/3 bg-muted animate-pulse rounded" />
         </div>
       </div>
-    </main>
+    </div>
 
-    <!-- Item Detail Dialog (bottom sheet on mobile) -->
-    <transition
-      enter-active-class="transition ease-out duration-200"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition ease-in duration-150"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
+    <!-- Not Found State -->
+    <div
+      v-else-if="isNotFound"
+      class="flex min-h-[70vh] flex-col items-center justify-center gap-3 px-4 text-center"
     >
-      <div
-        v-if="selectedItem"
-        class="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center"
-      >
-        <!-- Backdrop -->
-        <div
-          class="absolute inset-0 bg-black/50"
-          @click="closeDetail"
-        ></div>
+      <div class="rounded-full bg-muted p-4">
+        <Store class="size-10 text-muted-foreground/60" />
+      </div>
+      <h2 class="text-xl font-bold tracking-tight text-foreground">Restaurant Not Found</h2>
+      <p class="max-w-sm text-sm text-muted-foreground">
+        We couldn't find any menu for "<span class="font-medium text-foreground">{{ slug }}</span>".
+        Please check the URL and try again.
+      </p>
+    </div>
 
-        <!-- Sheet / Modal -->
-        <transition
-          enter-active-class="transition ease-out duration-250"
-          enter-from-class="translate-y-full sm:translate-y-4 sm:opacity-0"
-          enter-to-class="translate-y-0 sm:opacity-100"
-          leave-active-class="transition ease-in duration-150"
-          leave-from-class="translate-y-0 sm:opacity-100"
-          leave-to-class="translate-y-full sm:translate-y-4 sm:opacity-0"
-        >
+    <!-- Main Content -->
+    <template v-else>
+      <!-- Sticky Header -->
+      <header class="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
+        <div class="mx-auto max-w-xl px-4 py-4 flex items-center gap-3">
           <div
-            v-if="selectedItem"
-            class="relative w-full sm:max-w-md bg-background rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto"
+            v-if="restaurant.logoUrl"
+            class="size-12 overflow-hidden rounded-full border bg-muted shrink-0"
           >
-            <!-- Close button -->
-            <button
-              class="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-background/80 backdrop-blur hover:bg-accent"
-              @click="closeDetail"
-            >
-              <X class="size-5" />
-            </button>
+            <img :src="restaurant.logoUrl" :alt="restaurant.name" class="size-full object-cover" />
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-foreground">{{ restaurant.name }}</h1>
+            <p v-if="restaurant.address" class="text-xs text-muted-foreground">{{ restaurant.address }}</p>
+            <p v-if="restaurant.phone" class="text-xs text-muted-foreground">{{ restaurant.phone }}</p>
+          </div>
+        </div>
 
+        <!-- Category Tabs -->
+        <div class="mx-auto max-w-xl px-4">
+          <div class="flex gap-2 overflow-x-auto pb-3 no-scrollbar">
+            <button
+              v-for="cat in categoryTabs"
+              :key="cat.id"
+              class="shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors"
+              :class="activeCategory === cat.id
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border bg-background text-muted-foreground hover:bg-accent'"
+              @click="activeCategory = cat.id"
+            >
+              {{ cat.name }}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Menu Items -->
+      <main class="mx-auto max-w-xl px-4 py-6">
+        <!-- Empty State -->
+        <div
+          v-if="filteredItems.length === 0"
+          class="flex flex-col items-center justify-center gap-2 py-20 text-center"
+        >
+          <Utensils class="size-10 text-muted-foreground/40" />
+          <p class="text-sm font-medium text-foreground">No items found</p>
+          <p class="text-xs text-muted-foreground">There are no items in this category yet.</p>
+        </div>
+
+        <!-- Responsive Grid: 1 column on mobile, 2 on tablet, 3 on desktop -->
+        <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            v-for="item in filteredItems"
+            :key="item.id"
+            class="overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md flex flex-col cursor-pointer"
+            @click="openDetail(item)"
+          >
             <!-- Hero image -->
             <div class="aspect-[16/10] w-full overflow-hidden bg-muted">
               <img
-                :src="selectedItem.image"
-                :alt="selectedItem.name"
+                v-if="item.image"
+                :src="item.image"
+                :alt="item.name"
+                loading="lazy"
                 class="size-full object-cover"
               />
+              <div v-else class="flex size-full items-center justify-center text-muted-foreground/40">
+                <Utensils class="size-8" />
+              </div>
             </div>
 
-            <div class="p-4">
-              <h2 class="text-lg font-semibold text-foreground">{{ selectedItem.name }}</h2>
-              <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                {{ selectedItem.description }}
+            <div class="flex flex-col p-3.5 flex-grow">
+              <h3 class="text-base font-semibold text-foreground">{{ item.name }}</h3>
+              <p
+                v-if="item.description"
+                class="mt-1 text-sm leading-snug text-muted-foreground flex-grow line-clamp-2"
+              >
+                {{ item.description }}
               </p>
-              <span class="mt-3 block text-lg font-bold text-primary">
-                {{ formatKhr(selectedItem.priceKhr) }} KHR
-              </span>
+
+              <div class="mt-3 flex items-baseline justify-between">
+                <span class="text-base font-bold text-primary">
+                  {{ formatKhr(item.priceKhr) }} KHR
+                </span>
+                <span v-if="item.priceUsd" class="text-xs text-muted-foreground font-medium">
+                  ${{ Number(item.priceUsd).toFixed(2) }}
+                </span>
+              </div>
             </div>
           </div>
-        </transition>
-      </div>
-    </transition>
+        </div>
+      </main>
+
+      <!-- Item Detail Dialog (bottom sheet on mobile) -->
+      <transition
+        enter-active-class="transition ease-out duration-200"
+        enter-from-class="opacity-0"
+        enter-to-class="opacity-100"
+        leave-active-class="transition ease-in duration-150"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0"
+      >
+        <div
+          v-if="selectedItem"
+          class="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center"
+        >
+          <!-- Backdrop -->
+          <div class="absolute inset-0 bg-black/50" @click="closeDetail" />
+
+          <!-- Sheet / Modal -->
+          <transition
+            enter-active-class="transition ease-out duration-250"
+            enter-from-class="translate-y-full sm:translate-y-4 sm:opacity-0"
+            enter-to-class="translate-y-0 sm:opacity-100"
+            leave-active-class="transition ease-in duration-150"
+            leave-from-class="translate-y-0 sm:opacity-100"
+            leave-to-class="translate-y-full sm:translate-y-4 sm:opacity-0"
+          >
+            <div
+              v-if="selectedItem"
+              class="relative w-full sm:max-w-md bg-background rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto"
+            >
+              <!-- Close button -->
+              <button
+                class="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-background/80 backdrop-blur hover:bg-accent"
+                @click="closeDetail"
+              >
+                <X class="size-5" />
+              </button>
+
+              <!-- Hero image -->
+              <div class="aspect-[16/10] w-full overflow-hidden bg-muted">
+                <img
+                  v-if="selectedItem.image"
+                  :src="selectedItem.image"
+                  :alt="selectedItem.name"
+                  class="size-full object-cover"
+                />
+                <div v-else class="flex size-full items-center justify-center text-muted-foreground/40">
+                  <Utensils class="size-10" />
+                </div>
+              </div>
+
+              <div class="p-4">
+                <h2 class="text-lg font-semibold text-foreground">{{ selectedItem.name }}</h2>
+                <p
+                  v-if="selectedItem.description"
+                  class="mt-1.5 text-sm leading-relaxed text-muted-foreground"
+                >
+                  {{ selectedItem.description }}
+                </p>
+                <div class="mt-3 flex items-baseline gap-2">
+                  <span class="text-lg font-bold text-primary">
+                    {{ formatKhr(selectedItem.priceKhr) }} KHR
+                  </span>
+                  <span v-if="selectedItem.priceUsd" class="text-sm text-muted-foreground">
+                    (${{ Number(selectedItem.priceUsd).toFixed(2) }})
+                  </span>
+                </div>
+              </div>
+            </div>
+          </transition>
+        </div>
+      </transition>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { Utensils, X } from '@lucide/vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { Utensils, X, Store } from '@lucide/vue'
+import { fetchPublicMenu, type PublicRestaurant } from '@/api/menu'
+import type { MenuItem } from '@/types/menu'
 
-// Interfaces
-interface MenuItem {
-  id: string
-  name: string
-  description: string
-  priceKhr: number
-  image: string
-  category: string
-}
-
-interface Category {
+interface TabCategory {
   id: string
   name: string
 }
+
+const route = useRoute()
+const slug = computed(() => (route.params.restaurantSlug as string) || '')
+
+const isLoading = ref(true)
+const isNotFound = ref(false)
 
 // Restaurant data
-const restaurant = {
-  name: 'Mekong Table',
-  address: '#12, St. 240, Phnom Penh, Cambodia'
+const restaurant = ref<PublicRestaurant>({
+  name: '',
+  slug: '',
+  address: '',
+  phone: '',
+  logoUrl: null,
+  defaultCurrency: 'KHR',
+  defaultLanguage: 'bilingual',
+})
+
+// Categories & Items
+const categoryTabs = ref<TabCategory[]>([{ id: 'all', name: 'All' }])
+const activeCategory = ref<string>('all')
+const items = ref<MenuItem[]>([])
+
+async function loadMenu() {
+  if (!slug.value) {
+    isNotFound.value = true
+    isLoading.value = false
+    return
+  }
+
+  isLoading.value = true
+  isNotFound.value = false
+
+  try {
+    const data = await fetchPublicMenu(slug.value)
+    restaurant.value = data.restaurant
+
+    // Build tabs from backend categories
+    const tabs: TabCategory[] = [{ id: 'all', name: 'All' }]
+    const allItems: MenuItem[] = []
+
+    for (const cat of data.categories) {
+      tabs.push({ id: cat.id, name: cat.name })
+      if (Array.isArray(cat.items)) {
+        for (const item of cat.items) {
+          allItems.push({
+            ...item,
+            categoryId: cat.id,
+            category: cat.name,
+          })
+        }
+      }
+    }
+
+    categoryTabs.value = tabs
+    items.value = allItems
+  } catch (err: any) {
+    if (err?.response?.status === 404) {
+      isNotFound.value = true
+    } else {
+      console.error('Failed to fetch public menu', err)
+      isNotFound.value = true
+    }
+  } finally {
+    isLoading.value = false
+  }
 }
 
-// Categories
-const categories = ref<Category[]>([
-  { id: 'all', name: 'All' },
-  { id: 'appetizers', name: 'Appetizers' },
-  { id: 'main-course', name: 'Main Course' },
-  { id: 'desserts', name: 'Desserts' },
-  { id: 'drinks', name: 'Drinks' },
-])
+watch(slug, () => {
+  loadMenu()
+})
 
-// Active category filter
-const activeCategory = ref<string>('all')
+onMounted(() => {
+  loadMenu()
+})
 
-// Menu items
-const items = ref<MenuItem[]>([
-  { id: '1', name: 'Khmer Spring Rolls', description: 'Rice paper rolls with shrimp, herbs, and vermicelli, served with peanut dip', priceKhr: 26000, image: 'https://picsum.photos/seed/spring-rolls/800/500', category: 'appetizers' },
-  { id: '2', name: 'Crispy Fried Calamari', description: 'Lightly battered squid rings served with lime-chili dip', priceKhr: 32000, image: 'https://picsum.photos/seed/calamari/800/500', category: 'appetizers' },
-  { id: '3', name: 'Lok Lak', description: 'Stir-fried beef cubes with pepper sauce, served over rice and salad', priceKhr: 30000, image: 'https://picsum.photos/seed/lok-lak/800/500', category: 'main-course' },
-  { id: '4', name: 'Amok Trey', description: 'Steamed fish curry with coconut milk and kroeung, wrapped in banana leaf', priceKhr: 34000, image: 'https://picsum.photos/seed/amok-trey/800/500', category: 'main-course' },
-  { id: '5', name: 'Sticky Rice with Mango', description: 'Sweet sticky rice served with fresh mango and coconut cream', priceKhr: 14000, image: 'https://picsum.photos/seed/sticky-rice/800/500', category: 'desserts' },
-  { id: '6', name: 'Iced Coffee', description: 'Cambodian-style coffee with condensed milk over ice', priceKhr: 8000, image: 'https://picsum.photos/seed/iced-coffee/800/500', category: 'drinks' },
-])
-
-// Computed properties
+// Filtered items based on active tab
 const filteredItems = computed(() => {
   if (activeCategory.value === 'all') return items.value
-  return items.value.filter(item => item.category === activeCategory.value)
+  return items.value.filter(
+    (item) => item.categoryId === activeCategory.value || item.category === activeCategory.value,
+  )
 })
 
 // Item detail dialog state
@@ -195,13 +310,17 @@ function closeDetail() {
   selectedItem.value = null
 }
 
-// Utility function
+// Format KHR currency
 const formatKhr = (value: number) => {
-  return value.toLocaleString('en-US')
+  return (value || 0).toLocaleString('en-US')
 }
 </script>
 
 <style scoped>
+.customer-menu {
+  --primary: #1B4332;
+}
+
 /* Hide scrollbar for the category tabs */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

@@ -8,6 +8,21 @@ import type {
   UpdateMenuItemPayload,
 } from '@/types/menu'
 
+export interface PublicRestaurant {
+  name: string
+  slug: string
+  address: string
+  phone: string
+  logoUrl: string | null
+  defaultCurrency: string
+  defaultLanguage: string
+}
+
+export interface PublicMenuResponse {
+  restaurant: PublicRestaurant
+  categories: Category[]
+}
+
 function normalizeMenuItem(item: any): MenuItem {
   const priceUsd = Number(item.priceUsd ?? 0)
   const priceKhr = item.priceKhr ?? Math.round(priceUsd * 4000)
@@ -104,4 +119,12 @@ export async function updateMenuItem(
 
 export async function deleteMenuItem(id: string): Promise<void> {
   await client.delete(`/menu/items/${id}`)
+}
+
+export async function fetchPublicMenu(slug: string): Promise<PublicMenuResponse> {
+  const { data } = await client.get<PublicMenuResponse>(`/menu/public/${slug}`)
+  return {
+    restaurant: data.restaurant,
+    categories: Array.isArray(data.categories) ? data.categories.map(normalizeCategory) : [],
+  }
 }

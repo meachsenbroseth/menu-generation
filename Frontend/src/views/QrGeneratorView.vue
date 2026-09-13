@@ -19,7 +19,7 @@
             <div class="grid gap-1.5">
               <Label for="restaurant-slug">Restaurant slug</Label>
               <div class="flex items-center gap-2">
-                <span class="shrink-0 text-sm text-muted-foreground">{{ MENU_BASE_URL }}</span>
+                <span class="shrink-0 text-sm text-muted-foreground">{{ APP_URL }}/m/</span>
                 <Input id="restaurant-slug" v-model="slugInput" placeholder="mekong-table" @blur="normalizeSlug" />
               </div>
               <p class="text-xs text-muted-foreground">
@@ -249,12 +249,10 @@ import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Upload, Download, QrCode, Copy, Printer, Loader2, TriangleAlert } from '@lucide/vue'
+import { APP_URL, getPublicMenuUrl } from '@/lib/urls'
+import { useAuthStore } from '@/stores/auth'
 
-// --- Base URL: your app's public menu domain. Adjust to your actual deployment. ---
-const MENU_BASE_URL = 'https://msbseth.site/menu/'
-
-// TODO: replace with the real value from your restaurant/settings store once wired up
-const restaurantName = ref('Mekong Table')
+const authStore = useAuthStore()
 
 function slugify(value: string) {
   return value
@@ -264,8 +262,18 @@ function slugify(value: string) {
     .replace(/^-+|-+$/g, '')
 }
 
-// Slug auto-derives from restaurant name, but stays editable/overridable
-const slugInput = ref(slugify(restaurantName.value))
+// Slug auto-derives from authStore.user?.restaurantSlug, but stays editable/overridable
+const slugInput = ref(authStore.user?.restaurantSlug || '')
+
+watch(
+  () => authStore.user?.restaurantSlug,
+  (newSlug) => {
+    if (newSlug && !slugInput.value) {
+      slugInput.value = newSlug
+    }
+  },
+  { immediate: true },
+)
 
 function normalizeSlug() {
   slugInput.value = slugify(slugInput.value)
@@ -275,7 +283,7 @@ function normalizeSlug() {
 type ErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H'
 
 const config = reactive({
-  menuUrl: '', // derived below, kept in config so the render fn can read it in one place
+  menuUrl: '', // derived below via getPublicMenuUrl
   fgColor: '#0A400C',
   bgColor: '#FFFFFF',
   size: 600,
@@ -289,9 +297,9 @@ const config = reactive({
 watch(
   slugInput,
   (slug) => {
-    config.menuUrl = slug ? `${MENU_BASE_URL}${slug}` : ''
+    config.menuUrl = slug ? getPublicMenuUrl(slug) : ''
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const batchMode = ref(false)
@@ -446,8 +454,8 @@ interface TableQr { table: number; dataUrl: string }
 const tableCanvases = ref<TableQr[]>([])
 
 function tableUrl(table: number) {
-  const separator = config.menuUrl.includes('?') ? '&' : '?'
-  return `${config.menuUrl}${separator}table=${table}`
+  const base = getPublicMenuUrl(slugInput.value)
+  return `${base}?table=${table}`
 }
 
 async function updateBatchPreview() {
@@ -493,39 +501,38 @@ function printBatch() {
   const printWindow = window.open('', '_blank')
   if (!printWindow) {
     toast.error('Please allow popups to print QR codes.')
-    return
+  } else {
+    const imagesHtml = tableCanvases.value
+      .map(
+        (item) => `
+      <div class="qr-card">
+        <img src="${item.dataUrl}" alt="Table ${item.table} QR" />
+      </div>
+    `,
+      )
+      .join('')
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Print QR Codes</title>
+          <style>
+            body { font-family: sans-serif; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; padding: 20px; }
+            .qr-card { width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; border: 1px dashed #ccc; }
+            img { max-width: 90%; max-height: 90%; }
+            @media print { .qr-card { border: none; page-break-inside: avoid; } }
+          </style>
+        </head>
+        <body>${imagesHtml}</body>
+      </html>
+    `)
+    printWindow.document.close()
+    printWindow.focus()
+
+    setTimeout(() => {
+      printWindow.print()
+    }, 500)
   }
-
-  const imagesHtml = tableCanvases.value
-    .map(
-      (item) => `
-    <div class="qr-card">
-      <img src="${item.dataUrl}" alt="Table ${item.table} QR" />
-    </div>
-  `
-    )
-    .join('')
-
-  printWindow.document.write(`
-    <html>
-      <head>
-        <title>Print QR Codes</title>
-        <style>
-          body { font-family: sans-serif; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; padding: 20px; }
-          .qr-card { width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; border: 1px dashed #ccc; }
-          img { max-width: 90%; max-height: 90%; }
-          @media print { .qr-card { border: none; page-break-inside: avoid; } }
-        </style>
-      </head>
-      <body>${imagesHtml}</body>
-    </html>
-  `)
-  printWindow.document.close()
-  printWindow.focus()
-
-  setTimeout(() => {
-    printWindow.print()
-  }, 500)
 }
 
 // --- Utilities ---
@@ -563,7 +570,7 @@ watch(
       await updateSinglePreview()
     }
   },
-  { immediate: false }
+  { immediate: false },
 )
 
 onMounted(() => {

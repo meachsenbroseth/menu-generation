@@ -64,7 +64,7 @@
               <div class="grid gap-1.5">
                 <Label for="restaurant-slug">Menu URL slug</Label>
                 <div class="flex items-center gap-1.5">
-                  <span class="shrink-0 text-sm text-muted-foreground">{{ MENU_BASE_URL }}</span>
+                  <span class="shrink-0 text-sm text-muted-foreground">{{ APP_URL }}/m/</span>
                   <Input
                     id="restaurant-slug"
                     v-model="settings.restaurantSlug"
@@ -72,7 +72,9 @@
                     @blur="normalizeSlug"
                   />
                 </div>
-                <p class="text-xs text-muted-foreground">Used for your public menu link and QR codes.</p>
+                <p class="text-xs text-muted-foreground">
+                  Public menu link: <span class="font-mono text-foreground">{{ getPublicMenuUrl(settings.restaurantSlug) }}</span>
+                </p>
               </div>
             </div>
 
@@ -252,8 +254,7 @@ import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
 import { fetchAccount, updateProfile, updateSettings } from '@/api/account'
 import { uploadImage, deleteImage } from '@/api/upload'
-
-const MENU_BASE_URL = 'https://msbseth.site/menu/'
+import { APP_URL, getPublicMenuUrl } from '@/lib/urls'
 
 const authStore = useAuthStore()
 

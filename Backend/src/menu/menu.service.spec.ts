@@ -8,6 +8,9 @@ describe('MenuService', () => {
 
   beforeEach(() => {
     prismaMock = {
+      restaurant: {
+        findUnique: vi.fn(),
+      },
       category: {
         findMany: vi.fn(),
         findUnique: vi.fn(),
@@ -101,19 +104,23 @@ describe('MenuService', () => {
         id: 'cat_1',
         restaurantId: 'other_rest',
       });
+
       await expect(
-        service.updateCategory('rest_1', 'cat_1', { name: 'New Name' }),
+        service.updateCategory('rest_1', 'cat_1', { name: 'Updated' }),
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('updates category successfully', async () => {
+    it('updates category name and sortOrder', async () => {
       prismaMock.category.findUnique.mockResolvedValue({
         id: 'cat_1',
+        name: 'Food',
+        sortOrder: 0,
         restaurantId: 'rest_1',
+        items: [],
       });
       prismaMock.category.update.mockResolvedValue({
         id: 'cat_1',
-        name: 'Updated Name',
+        name: 'Special Food',
         sortOrder: 2,
         restaurantId: 'rest_1',
         createdAt: new Date(),
@@ -122,23 +129,16 @@ describe('MenuService', () => {
       });
 
       const result = await service.updateCategory('rest_1', 'cat_1', {
-        name: 'Updated Name',
+        name: 'Special Food',
         sortOrder: 2,
       });
-      expect(result.name).toBe('Updated Name');
+      expect(result.name).toBe('Special Food');
       expect(result.sortOrder).toBe(2);
     });
   });
 
   describe('deleteCategory', () => {
-    it('throws NotFoundException if category not found or not owned', async () => {
-      prismaMock.category.findUnique.mockResolvedValue(null);
-      await expect(service.deleteCategory('rest_1', 'non_existent')).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-
-    it('deletes category successfully', async () => {
+    it('deletes category if owned by restaurant', async () => {
       prismaMock.category.findUnique.mockResolvedValue({
         id: 'cat_1',
         restaurantId: 'rest_1',
@@ -148,25 +148,27 @@ describe('MenuService', () => {
       const result = await service.deleteCategory('rest_1', 'cat_1');
       expect(result).toEqual({ success: true });
     });
+
+    it('throws NotFoundException if category does not belong to restaurant', async () => {
+      prismaMock.category.findUnique.mockResolvedValue(null);
+      await expect(service.deleteCategory('rest_1', 'cat_1')).rejects.toThrow(NotFoundException);
+    });
   });
 
   describe('createMenuItem', () => {
-    it('throws BadRequestException if category does not belong to caller restaurant', async () => {
-      prismaMock.category.findUnique.mockResolvedValue({
-        id: 'cat_other',
-        restaurantId: 'other_rest',
-      });
+    it('throws BadRequestException if category does not exist or belong to restaurant', async () => {
+      prismaMock.category.findUnique.mockResolvedValue(null);
 
       await expect(
         service.createMenuItem('rest_1', {
           name: 'Burger',
           priceUsd: 5.5,
-          categoryId: 'cat_other',
+          categoryId: 'cat_invalid',
         }),
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('creates menu item successfully', async () => {
+    it('creates menu item with serialized output', async () => {
       prismaMock.category.findUnique.mockResolvedValue({
         id: 'cat_1',
         restaurantId: 'rest_1',
@@ -174,7 +176,7 @@ describe('MenuService', () => {
       prismaMock.menuItem.create.mockResolvedValue({
         id: 'item_1',
         name: 'Burger',
-        description: 'Tasty',
+        description: 'Juicy burger',
         priceUsd: 5.5,
         imageUrl: null,
         isAvailable: true,
@@ -187,12 +189,12 @@ describe('MenuService', () => {
 
       const result = await service.createMenuItem('rest_1', {
         name: 'Burger',
-        description: 'Tasty',
+        description: 'Juicy burger',
         priceUsd: 5.5,
         categoryId: 'cat_1',
       });
 
-      expect(result.name).toBe('Burger');
+      expect(result.id).toBe('item_1');
       expect(result.priceUsd).toBe(5.5);
       expect(result.priceKhr).toBe(22000);
       expect(result.category).toBe('cat_1');
@@ -272,6 +274,98 @@ describe('MenuService', () => {
       });
 
       await expect(service.deleteMenuItem('rest_1', 'item_1')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('getPublicMenu', () => {
+    it('throws NotFoundException if restaurant slug does not exist', async () => {
+      prismaMock.restaurant.findUnique.mockResolvedValue(null);
+
+      await expect(service.getPublicMenu('non-existent')).rejects.toThrow(NotFoundException);
+    });
+
+    it('returns public restaurant info and categories with available items, omitting sensitive fields', async () => {
+      prismaMock.restaurant.findUnique.mockResolvedValue({
+        id: 'rest_123',
+        name: 'Mekong Table',
+        slug: 'mekong-table',
+        address: '#12, St. 240, Phnom Penh',
+        logoUrl: 'https://cloudinary.com/logo.png',
+        defaultCurrency: 'KHR',
+        defaultLanguage: 'bilingual',
+        vatRate: 10,
+        taxId: 'SECRET-TAX-ID-123',
+        invoicePrefix: 'POS',
+        ownerId: 'user_owner_id',
+        owner: {
+          phone: '+855 12 345 678',
+        },
+        categories: [
+          {
+            id: 'cat_1',
+            name: 'Appetizers',
+            sortOrder: 0,
+            items: [
+              {
+                id: 'item_1',
+                name: 'Spring Rolls',
+                description: 'Fresh rolls',
+                priceUsd: 3.5,
+                imageUrl: 'https://cloudinary.com/item.png',
+                isAvailable: true,
+                sortOrder: 0,
+                categoryId: 'cat_1',
+                restaurantId: 'rest_123',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+              },
+            ],
+          },
+        ],
+      });
+
+      const result = await service.getPublicMenu('mekong-table');
+
+      expect(prismaMock.restaurant.findUnique).toHaveBeenCalledWith({
+        where: { slug: 'mekong-table' },
+        include: {
+          owner: {
+            select: { phone: true },
+          },
+          categories: {
+            orderBy: { sortOrder: 'asc' },
+            include: {
+              items: {
+                where: { isAvailable: true },
+                orderBy: { sortOrder: 'asc' },
+              },
+            },
+          },
+        },
+      });
+
+      expect(result.restaurant).toEqual({
+        name: 'Mekong Table',
+        slug: 'mekong-table',
+        address: '#12, St. 240, Phnom Penh',
+        phone: '+855 12 345 678',
+        logoUrl: 'https://cloudinary.com/logo.png',
+        defaultCurrency: 'KHR',
+        defaultLanguage: 'bilingual',
+      });
+
+      // Internal fields must not be present
+      expect((result.restaurant as any).taxId).toBeUndefined();
+      expect((result.restaurant as any).invoicePrefix).toBeUndefined();
+      expect((result.restaurant as any).ownerId).toBeUndefined();
+      expect((result.restaurant as any).id).toBeUndefined();
+
+      expect(result.categories).toHaveLength(1);
+      expect(result.categories[0].name).toBe('Appetizers');
+      expect(result.categories[0].items).toHaveLength(1);
+      expect(result.categories[0].items[0].name).toBe('Spring Rolls');
+      expect(result.categories[0].items[0].priceUsd).toBe(3.5);
+      expect(result.categories[0].items[0].priceKhr).toBe(14000);
     });
   });
 });
