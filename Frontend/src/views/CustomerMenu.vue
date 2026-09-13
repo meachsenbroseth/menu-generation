@@ -1,5 +1,5 @@
 <template>
-  <div class="customer-menu min-h-screen bg-muted/20 pb-20">
+  <div class="customer-menu min-h-screen bg-muted/20 pb-20" :class="`template-${menuTemplate}`">
     <!-- Loading State -->
     <div v-if="isLoading" class="mx-auto max-w-xl px-4 py-8 space-y-6">
       <div class="flex items-center gap-3">
@@ -39,9 +39,67 @@
 
     <!-- Main Content -->
     <template v-else>
+      <!-- Hero Banner Slider (Rendered only when active banners exist) -->
+      <div
+        v-if="banners.length > 0"
+        class="relative mx-auto w-full overflow-hidden bg-black/95 shadow-sm"
+        :class="containerWidthClass"
+        @mouseenter="stopSlideTimer"
+        @mouseleave="startSlideTimer"
+      >
+        <div class="relative aspect-[21/9] sm:aspect-[24/9] w-full overflow-hidden">
+          <transition-group
+            enter-active-class="transition-opacity duration-500 ease-in-out"
+            enter-from-class="opacity-0"
+            enter-to-class="opacity-100"
+            leave-active-class="transition-opacity duration-500 ease-in-out absolute inset-0"
+            leave-from-class="opacity-100"
+            leave-to-class="opacity-0"
+          >
+            <div
+              v-for="(banner, idx) in banners"
+              v-show="currentSlide === idx"
+              :key="banner.id"
+              class="size-full"
+            >
+              <img
+                :src="banner.imageUrl"
+                :alt="banner.title || 'Banner slide'"
+                class="size-full object-cover"
+              />
+              <div
+                v-if="banner.title || banner.subtitle"
+                class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent flex flex-col justify-end p-4 sm:p-6"
+              >
+                <h2 v-if="banner.title" class="text-base sm:text-xl font-bold text-white tracking-tight">
+                  {{ banner.title }}
+                </h2>
+                <p v-if="banner.subtitle" class="text-xs sm:text-sm text-white/90 font-medium line-clamp-2 mt-0.5">
+                  {{ banner.subtitle }}
+                </p>
+              </div>
+            </div>
+          </transition-group>
+
+          <!-- Slide Dots -->
+          <div
+            v-if="banners.length > 1"
+            class="absolute bottom-2.5 left-0 right-0 flex justify-center gap-1.5 z-10"
+          >
+            <button
+              v-for="(_, idx) in banners"
+              :key="idx"
+              class="h-1.5 rounded-full transition-all duration-300"
+              :class="currentSlide === idx ? 'w-5 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80'"
+              @click="currentSlide = idx"
+            />
+          </div>
+        </div>
+      </div>
+
       <!-- Sticky Header -->
       <header class="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
-        <div class="mx-auto max-w-xl px-4 py-4 flex items-center gap-3">
+        <div class="mx-auto px-4 py-4 flex items-center gap-3" :class="containerWidthClass">
           <div
             v-if="restaurant.logoUrl"
             class="size-12 overflow-hidden rounded-full border bg-muted shrink-0"
@@ -49,14 +107,16 @@
             <img :src="restaurant.logoUrl" :alt="restaurant.name" class="size-full object-cover" />
           </div>
           <div>
-            <h1 class="text-xl font-bold tracking-tight text-foreground">{{ restaurant.name }}</h1>
+            <h1 class="text-xl tracking-tight text-foreground" :class="titleTypographyClass">
+              {{ restaurant.name }}
+            </h1>
             <p v-if="restaurant.address" class="text-xs text-muted-foreground">{{ restaurant.address }}</p>
             <p v-if="restaurant.phone" class="text-xs text-muted-foreground">{{ restaurant.phone }}</p>
           </div>
         </div>
 
         <!-- Category Tabs -->
-        <div class="mx-auto max-w-xl px-4">
+        <div class="mx-auto px-4" :class="containerWidthClass">
           <div class="flex gap-2 overflow-x-auto pb-3 no-scrollbar">
             <button
               v-for="cat in categoryTabs"
@@ -74,7 +134,7 @@
       </header>
 
       <!-- Menu Items -->
-      <main class="mx-auto max-w-xl px-4 py-6">
+      <main class="mx-auto px-4 py-6" :class="containerWidthClass">
         <!-- Empty State -->
         <div
           v-if="filteredItems.length === 0"
@@ -90,7 +150,8 @@
           <div
             v-for="item in filteredItems"
             :key="item.id"
-            class="overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md flex flex-col cursor-pointer"
+            class="overflow-hidden border bg-card shadow-sm transition-all flex flex-col cursor-pointer"
+            :class="cardStyleClass"
             @click="openDetail(item)"
           >
             <!-- Hero image -->
@@ -100,7 +161,7 @@
                 :src="item.image"
                 :alt="item.name"
                 loading="lazy"
-                class="size-full object-cover"
+                class="size-full object-cover transition-transform duration-300 hover:scale-105"
               />
               <div v-else class="flex size-full items-center justify-center text-muted-foreground/40">
                 <Utensils class="size-8" />
@@ -108,7 +169,7 @@
             </div>
 
             <div class="flex flex-col p-3.5 flex-grow">
-              <h3 class="text-base font-semibold text-foreground">{{ item.name }}</h3>
+              <h3 class="text-base text-foreground" :class="itemTitleTypographyClass">{{ item.name }}</h3>
               <p
                 v-if="item.description"
                 class="mt-1 text-sm leading-snug text-muted-foreground flex-grow line-clamp-2"
@@ -205,10 +266,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Utensils, X, Store } from '@lucide/vue'
-import { fetchPublicMenu, type PublicRestaurant } from '@/api/menu'
+import { fetchPublicMenu, type PublicRestaurant, type PublicBannerSlide } from '@/api/menu'
 import type { MenuItem } from '@/types/menu'
 
 interface TabCategory {
@@ -231,7 +292,64 @@ const restaurant = ref<PublicRestaurant>({
   logoUrl: null,
   defaultCurrency: 'KHR',
   defaultLanguage: 'bilingual',
+  menuTemplate: 'classic',
 })
+
+// Active template variant
+const menuTemplate = computed<'classic' | 'modern' | 'minimal'>(() => {
+  const t = restaurant.value.menuTemplate?.toLowerCase()
+  if (t === 'modern' || t === 'minimal') return t
+  return 'classic'
+})
+
+// Template design classes
+const containerWidthClass = computed(() => {
+  if (menuTemplate.value === 'modern') return 'max-w-2xl'
+  return 'max-w-xl'
+})
+
+const titleTypographyClass = computed(() => {
+  if (menuTemplate.value === 'classic') return 'font-serif font-bold text-foreground'
+  if (menuTemplate.value === 'modern') return 'font-sans font-extrabold tracking-tight text-foreground'
+  return 'font-sans font-semibold tracking-wide text-foreground'
+})
+
+const itemTitleTypographyClass = computed(() => {
+  if (menuTemplate.value === 'classic') return 'font-serif font-bold text-foreground'
+  if (menuTemplate.value === 'modern') return 'font-sans font-bold tracking-tight text-foreground'
+  return 'font-sans font-medium text-foreground'
+})
+
+const cardStyleClass = computed(() => {
+  if (menuTemplate.value === 'modern') {
+    return 'rounded-2xl border-border/60 hover:shadow-lg hover:-translate-y-0.5'
+  }
+  if (menuTemplate.value === 'minimal') {
+    return 'rounded-lg border-border/40 shadow-none hover:border-primary/50'
+  }
+  return 'rounded-xl border-border hover:shadow-md'
+})
+
+// Banner Slider state
+const banners = ref<PublicBannerSlide[]>([])
+const currentSlide = ref(0)
+let slideTimer: any = null
+
+function startSlideTimer() {
+  stopSlideTimer()
+  if (banners.value.length > 1) {
+    slideTimer = setInterval(() => {
+      currentSlide.value = (currentSlide.value + 1) % banners.value.length
+    }, 5000)
+  }
+}
+
+function stopSlideTimer() {
+  if (slideTimer) {
+    clearInterval(slideTimer)
+    slideTimer = null
+  }
+}
 
 // Categories & Items
 const categoryTabs = ref<TabCategory[]>([{ id: 'all', name: 'All' }])
@@ -251,6 +369,8 @@ async function loadMenu() {
   try {
     const data = await fetchPublicMenu(slug.value)
     restaurant.value = data.restaurant
+    banners.value = data.banners || []
+    currentSlide.value = 0
 
     // Build tabs from backend categories
     const tabs: TabCategory[] = [{ id: 'all', name: 'All' }]
@@ -271,6 +391,8 @@ async function loadMenu() {
 
     categoryTabs.value = tabs
     items.value = allItems
+
+    startSlideTimer()
   } catch (err: any) {
     if (err?.response?.status === 404) {
       isNotFound.value = true
@@ -289,6 +411,10 @@ watch(slug, () => {
 
 onMounted(() => {
   loadMenu()
+})
+
+onUnmounted(() => {
+  stopSlideTimer()
 })
 
 // Filtered items based on active tab
@@ -343,11 +469,17 @@ const formatKhr = (value: number) => {
   .max-w-xl {
     max-width: 36rem;
   }
+  .max-w-2xl {
+    max-width: 42rem;
+  }
 }
 
 @media (min-width: 1024px) {
   .max-w-xl {
     max-width: 48rem;
+  }
+  .max-w-2xl {
+    max-width: 56rem;
   }
 }
 </style>

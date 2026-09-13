@@ -25,9 +25,11 @@ export class PrismaService implements OnModuleInit {
   get restaurant() { return this.client.restaurant; }
   get category() { return this.client.category; }
   get menuItem() { return this.client.menuItem; }
+  get bannerSlide() { return this.client.bannerSlide; }
   get refreshToken() { return this.client.refreshToken; }
   get passwordResetToken() { return this.client.passwordResetToken; }
-  $transaction(...args: Parameters<typeof this.client.$transaction>) {
-    return this.client.$transaction(...args);
+
+  get $transaction(): InstanceType<typeof PrismaClient>['$transaction'] {
+    return this.client.$transaction.bind(this.client);
   }
 }

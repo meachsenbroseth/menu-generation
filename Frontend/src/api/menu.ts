@@ -8,6 +8,14 @@ import type {
   UpdateMenuItemPayload,
 } from '@/types/menu'
 
+export interface PublicBannerSlide {
+  id: string
+  imageUrl: string
+  title?: string
+  subtitle?: string
+  sortOrder: number
+}
+
 export interface PublicRestaurant {
   name: string
   slug: string
@@ -16,10 +24,12 @@ export interface PublicRestaurant {
   logoUrl: string | null
   defaultCurrency: string
   defaultLanguage: string
+  menuTemplate?: string
 }
 
 export interface PublicMenuResponse {
   restaurant: PublicRestaurant
+  banners?: PublicBannerSlide[]
   categories: Category[]
 }
 
@@ -125,6 +135,7 @@ export async function fetchPublicMenu(slug: string): Promise<PublicMenuResponse>
   const { data } = await client.get<PublicMenuResponse>(`/menu/public/${slug}`)
   return {
     restaurant: data.restaurant,
+    banners: Array.isArray(data.banners) ? data.banners : [],
     categories: Array.isArray(data.categories) ? data.categories.map(normalizeCategory) : [],
   }
 }

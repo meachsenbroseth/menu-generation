@@ -42,12 +42,29 @@ model Restaurant {
   roundingMode    String   @default("100")
   taxId           String?
   invoicePrefix   String   @default("POS")
+  menuTemplate    String   @default("classic")
   ownerId         String   @unique
 
   owner User   @relation("RestaurantOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   users User[] @relation("UserRestaurant")
   categories Category[]
   menuItems  MenuItem[]
+  bannerSlides BannerSlide[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BannerSlide {
+  id            String     @id @default(cuid())
+  restaurantId  String
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  imageUrl      String
+  imagePublicId String?
+  title         String?
+  subtitle      String?
+  sortOrder     Int        @default(0)
+  isActive      Boolean    @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

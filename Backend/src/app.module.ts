@@ -8,6 +8,7 @@ import { MailerModule } from './mailer/mailer.module.js';
 import { AccountModule } from './account/account.module.js';
 import { MenuModule } from './menu/menu.module.js';
 import { UploadModule } from './upload/upload.module.js';
+import { BannerModule } from './banner/banner.module.js';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { UploadModule } from './upload/upload.module.js';
     AccountModule,
     MenuModule,
     UploadModule,
+    BannerModule,
   ],
   controllers: [AppController],
   providers: [AppService],

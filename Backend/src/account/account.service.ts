@@ -1,15 +1,14 @@
 import {
   Injectable,
-  BadRequestException,
-  ConflictException,
   NotFoundException,
+  ConflictException,
+  UnauthorizedException,
+  BadRequestException,
 } from '@nestjs/common';
-import bcrypt from 'bcrypt';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
-
-const BCRYPT_ROUNDS = 12;
 
 @Injectable()
 export class AccountService {
@@ -19,7 +18,9 @@ export class AccountService {
   async getAccount(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: { restaurant: true },
+      include: {
+        restaurant: true,
+      },
     });
     if (!user) throw new NotFoundException('User not found.');
 
@@ -49,6 +50,7 @@ export class AccountService {
           roundingMode: restaurant.roundingMode ?? '100',
           taxId: restaurant.taxId ?? '',
           invoicePrefix: restaurant.invoicePrefix ?? 'POS',
+          menuTemplate: restaurant.menuTemplate ?? 'classic',
         }
       : null;
 
@@ -70,6 +72,7 @@ export class AccountService {
       roundingMode: restaurant?.roundingMode ?? '100',
       taxId: restaurant?.taxId ?? '',
       invoicePrefix: restaurant?.invoicePrefix ?? 'POS',
+      menuTemplate: restaurant?.menuTemplate ?? 'classic',
     };
   }
 
@@ -169,6 +172,7 @@ export class AccountService {
         ...(data.roundingMode !== undefined ? { roundingMode: data.roundingMode } : {}),
         ...(data.taxId !== undefined ? { taxId: data.taxId } : {}),
         ...(data.invoicePrefix !== undefined ? { invoicePrefix: data.invoicePrefix } : {}),
+        ...(data.menuTemplate !== undefined ? { menuTemplate: data.menuTemplate } : {}),
       },
     });
 
@@ -185,6 +189,7 @@ export class AccountService {
         roundingMode: updatedRestaurant.roundingMode,
         taxId: updatedRestaurant.taxId ?? '',
         invoicePrefix: updatedRestaurant.invoicePrefix,
+        menuTemplate: updatedRestaurant.menuTemplate,
       },
     };
   }
@@ -200,26 +205,27 @@ export class AccountService {
     });
     if (!user) throw new NotFoundException('User not found.');
 
-    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!valid) {
-      throw new BadRequestException('Current password is incorrect.');
+    const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isMatch) {
+      throw new UnauthorizedException('Current password is incorrect.');
     }
 
     if (newPassword.length < 8) {
-      throw new BadRequestException('New password must be at least 8 characters.');
+      throw new BadRequestException('Password must be at least 8 characters long.');
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(newPassword, salt);
 
-    await this.prisma.client.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: userId },
-        data: { passwordHash },
-      });
-      // Revoke all RefreshToken rows for this user (force re-login on other devices)
-      await tx.refreshToken.deleteMany({
-        where: { userId },
-      });
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+
+    // Revoke all refresh tokens on password change
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
     });
 
     return { message: 'Password updated successfully.' };
@@ -232,21 +238,9 @@ export class AccountService {
     });
     if (!user) throw new NotFoundException('User not found.');
 
-    await this.prisma.client.$transaction(async (tx) => {
-      await tx.refreshToken.deleteMany({ where: { userId } });
-      await tx.passwordResetToken.deleteMany({ where: { userId } });
-
-      if (user.restaurantId) {
-        await tx.user.updateMany({
-          where: { restaurantId: user.restaurantId },
-          data: { restaurantId: null },
-        });
-        await tx.restaurant.deleteMany({
-          where: { id: user.restaurantId },
-        });
-      }
-
-      await tx.user.delete({ where: { id: userId } });
+    // Cascade deletion handles Restaurant, RefreshTokens, PasswordResetTokens
+    await this.prisma.user.delete({
+      where: { id: userId },
     });
 
     return { message: 'Account deleted successfully.' };

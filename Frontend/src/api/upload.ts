@@ -1,6 +1,6 @@
 import client from './client'
 
-export type UploadFolder = 'menu-items' | 'logos' | 'avatars'
+export type UploadFolder = 'menu-items' | 'logos' | 'avatars' | 'banners'
 
 export interface UploadImageResponse {
   url: string

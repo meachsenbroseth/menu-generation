@@ -5,6 +5,7 @@ import {
   IsNumber,
   Min,
   Max,
+  IsIn,
 } from 'class-validator';
 
 export class UpdateSettingsDto {
@@ -71,4 +72,11 @@ export class UpdateSettingsDto {
   @IsString()
   @IsOptional()
   invoicePrefix?: string;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['classic', 'modern', 'minimal'], {
+    message: 'menuTemplate must be one of: classic, modern, minimal.',
+  })
+  menuTemplate?: string;
 }

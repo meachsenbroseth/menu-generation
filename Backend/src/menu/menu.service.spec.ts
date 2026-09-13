@@ -293,6 +293,7 @@ describe('MenuService', () => {
         logoUrl: 'https://cloudinary.com/logo.png',
         defaultCurrency: 'KHR',
         defaultLanguage: 'bilingual',
+        menuTemplate: 'modern',
         vatRate: 10,
         taxId: 'SECRET-TAX-ID-123',
         invoicePrefix: 'POS',
@@ -300,6 +301,16 @@ describe('MenuService', () => {
         owner: {
           phone: '+855 12 345 678',
         },
+        bannerSlides: [
+          {
+            id: 'b_1',
+            imageUrl: 'https://cloudinary.com/banner1.png',
+            title: 'Summer Sale',
+            subtitle: 'Half off drinks',
+            sortOrder: 0,
+            isActive: true,
+          },
+        ],
         categories: [
           {
             id: 'cat_1',
@@ -332,6 +343,10 @@ describe('MenuService', () => {
           owner: {
             select: { phone: true },
           },
+          bannerSlides: {
+            where: { isActive: true },
+            orderBy: { sortOrder: 'asc' },
+          },
           categories: {
             orderBy: { sortOrder: 'asc' },
             include: {
@@ -352,6 +367,7 @@ describe('MenuService', () => {
         logoUrl: 'https://cloudinary.com/logo.png',
         defaultCurrency: 'KHR',
         defaultLanguage: 'bilingual',
+        menuTemplate: 'modern',
       });
 
       // Internal fields must not be present
@@ -359,6 +375,15 @@ describe('MenuService', () => {
       expect((result.restaurant as any).invoicePrefix).toBeUndefined();
       expect((result.restaurant as any).ownerId).toBeUndefined();
       expect((result.restaurant as any).id).toBeUndefined();
+
+      expect(result.banners).toHaveLength(1);
+      expect(result.banners[0]).toEqual({
+        id: 'b_1',
+        imageUrl: 'https://cloudinary.com/banner1.png',
+        title: 'Summer Sale',
+        subtitle: 'Half off drinks',
+        sortOrder: 0,
+      });
 
       expect(result.categories).toHaveLength(1);
       expect(result.categories[0].name).toBe('Appetizers');

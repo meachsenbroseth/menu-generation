@@ -15,7 +15,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { UploadService } from './upload.service.js';
 
-const ALLOWED_FOLDERS = ['menu-items', 'logos', 'avatars'] as const;
+const ALLOWED_FOLDERS = ['menu-items', 'logos', 'avatars', 'banners'] as const;
 type AllowedFolder = (typeof ALLOWED_FOLDERS)[number];
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];

@@ -25,6 +25,7 @@ export interface UpdateSettingsDto {
   roundingMode?: string
   taxId?: string
   invoicePrefix?: string
+  menuTemplate?: string
 }
 
 export interface UpdatePasswordDto {

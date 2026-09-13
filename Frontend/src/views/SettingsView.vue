@@ -185,6 +185,198 @@
           </CardContent>
         </Card>
 
+        <!-- Menu Design (Template Picker + Banner Slider) -->
+        <div v-if="activeTab === 'design'" class="flex flex-col gap-6">
+          <!-- Template Picker -->
+          <Card>
+            <CardHeader>
+              <CardTitle>Menu Layout Template</CardTitle>
+              <CardDescription>Select the layout variant used for your public customer-facing menu.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div class="grid gap-4 sm:grid-cols-3">
+                <div
+                  v-for="tpl in templateOptions"
+                  :key="tpl.id"
+                  class="cursor-pointer rounded-lg border p-4 transition-all flex flex-col justify-between"
+                  :class="settings.menuTemplate === tpl.id
+                    ? 'border-sidebar-primary bg-sidebar-primary/10 shadow-sm ring-1 ring-sidebar-primary'
+                    : 'border-border hover:border-sidebar-primary/50 hover:bg-accent/50'"
+                  @click="settings.menuTemplate = tpl.id"
+                >
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                      <h4 class="text-sm font-semibold text-foreground">{{ tpl.name }}</h4>
+                      <span
+                        class="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                        :class="settings.menuTemplate === tpl.id
+                          ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                          : 'bg-muted text-muted-foreground'"
+                      >
+                        {{ tpl.previewBadge }}
+                      </span>
+                    </div>
+                    <p class="text-xs text-muted-foreground leading-relaxed">{{ tpl.description }}</p>
+                  </div>
+                  <div
+                    class="mt-4 flex items-center gap-1 text-xs font-medium"
+                    :class="settings.menuTemplate === tpl.id ? 'text-sidebar-primary' : 'text-muted-foreground'"
+                  >
+                    <Check v-if="settings.menuTemplate === tpl.id" class="size-3.5" />
+                    <span>{{ settings.menuTemplate === tpl.id ? 'Active template' : 'Select' }}</span>
+                  </div>
+                </div>
+              </div>
+              <p class="mt-3 text-xs text-muted-foreground">
+                Save changes below to apply your selected layout template to your public menu.
+              </p>
+            </CardContent>
+          </Card>
+
+          <!-- Banner Slider Manager -->
+          <Card>
+            <CardHeader class="flex flex-row items-center justify-between space-y-0 pb-3">
+              <div>
+                <CardTitle>Hero Banner Slides</CardTitle>
+                <CardDescription>
+                  Promotional banners displayed as an auto-advancing carousel above your menu. Max 8 slides.
+                </CardDescription>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="text-xs text-muted-foreground font-medium">{{ banners.length }} / 8 slides</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  :disabled="banners.length >= 8 || isUploadingBanner"
+                  @click="triggerBannerUpload"
+                >
+                  <Loader2 v-if="isUploadingBanner" class="mr-1.5 size-3.5 animate-spin" />
+                  <Plus v-else class="mr-1.5 size-3.5" />
+                  Add slide
+                </Button>
+                <input
+                  ref="bannerFileInput"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  class="hidden"
+                  @change="onBannerSelected"
+                />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div v-if="isLoadingBanners" class="flex flex-col gap-3 py-6">
+                <Skeleton class="h-20 w-full" />
+                <Skeleton class="h-20 w-full" />
+              </div>
+
+              <!-- Empty state -->
+              <div
+                v-else-if="banners.length === 0"
+                class="flex flex-col items-center justify-center rounded-lg border border-dashed p-8 text-center"
+              >
+                <LayoutTemplate class="size-8 text-muted-foreground/40" />
+                <p class="mt-2 text-sm font-medium text-foreground">No banner slides yet</p>
+                <p class="text-xs text-muted-foreground">
+                  Upload slides to feature promotions, signature dishes, or special announcements.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="mt-4"
+                  :disabled="isUploadingBanner"
+                  @click="triggerBannerUpload"
+                >
+                  <Upload class="mr-1.5 size-3.5" />
+                  Upload first slide
+                </Button>
+              </div>
+
+              <!-- Slides List -->
+              <div v-else class="flex flex-col gap-3">
+                <div
+                  v-for="(slide, index) in banners"
+                  :key="slide.id"
+                  class="flex flex-col sm:flex-row items-start sm:items-center gap-3 rounded-lg border p-3 bg-card transition-colors"
+                >
+                  <!-- Reorder arrows -->
+                  <div class="flex sm:flex-col gap-1 shrink-0 self-center sm:self-auto">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="h-7 w-7"
+                      :disabled="index === 0"
+                      @click="handleMoveBanner(index, 'up')"
+                    >
+                      <ChevronUp class="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="h-7 w-7"
+                      :disabled="index === banners.length - 1"
+                      @click="handleMoveBanner(index, 'down')"
+                    >
+                      <ChevronDown class="size-4" />
+                    </Button>
+                  </div>
+
+                  <!-- Thumbnail -->
+                  <div class="size-16 sm:size-20 shrink-0 overflow-hidden rounded-md border bg-muted">
+                    <img :src="slide.imageUrl" alt="Banner slide" class="size-full object-cover" />
+                  </div>
+
+                  <!-- Text inputs -->
+                  <div class="grid flex-1 gap-2 w-full sm:grid-cols-2">
+                    <div class="grid gap-1">
+                      <Label :for="`title-${slide.id}`" class="text-xs text-muted-foreground">Title (optional)</Label>
+                      <Input
+                        :id="`title-${slide.id}`"
+                        v-model="slide.title"
+                        placeholder="e.g. Summer Special"
+                        class="h-8 text-xs"
+                        @blur="handleUpdateBannerText(slide)"
+                      />
+                    </div>
+                    <div class="grid gap-1">
+                      <Label :for="`subtitle-${slide.id}`" class="text-xs text-muted-foreground">Subtitle (optional)</Label>
+                      <Input
+                        :id="`subtitle-${slide.id}`"
+                        v-model="slide.subtitle"
+                        placeholder="e.g. Get 20% off drinks"
+                        class="h-8 text-xs"
+                        @blur="handleUpdateBannerText(slide)"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Active toggle & Delete -->
+                  <div class="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                    <div class="flex items-center gap-1.5">
+                      <Switch
+                        :id="`active-${slide.id}`"
+                        :checked="slide.isActive"
+                        @update:checked="handleToggleBannerActive(slide)"
+                      />
+                      <Label :for="`active-${slide.id}`" class="text-xs text-muted-foreground cursor-pointer">
+                        {{ slide.isActive ? 'Active' : 'Hidden' }}
+                      </Label>
+                    </div>
+
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                      @click="handleDeleteBanner(slide, index)"
+                    >
+                      <Trash2 class="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
         <!-- Appearance -->
         <Card v-if="activeTab === 'appearance'">
           <CardHeader>
@@ -239,33 +431,75 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import {
   Building2,
   SlidersHorizontal,
   Palette,
+  LayoutTemplate,
   Loader2,
   Sun,
   Moon,
   Monitor,
   Upload,
   Store,
+  Plus,
+  Trash2,
+  ChevronUp,
+  ChevronDown,
+  Check,
 } from '@lucide/vue'
 import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
 import { fetchAccount, updateProfile, updateSettings } from '@/api/account'
 import { uploadImage, deleteImage } from '@/api/upload'
+import {
+  fetchBanners,
+  createBanner,
+  updateBanner,
+  deleteBanner,
+  reorderBanners,
+} from '@/api/banners'
+import type { BannerSlide } from '@/types/banner'
 import { APP_URL, getPublicMenuUrl } from '@/lib/urls'
+
+interface BannerSlideItem extends BannerSlide {
+  title: string
+  subtitle: string
+}
 
 const authStore = useAuthStore()
 
 const tabs = [
   { id: 'business', label: 'Business', icon: Building2 },
   { id: 'general', label: 'General', icon: SlidersHorizontal },
+  { id: 'design', label: 'Menu Design', icon: LayoutTemplate },
   { id: 'appearance', label: 'Appearance', icon: Palette },
 ] as const
 
-const activeTab = ref<'business' | 'general' | 'appearance'>('business')
+const activeTab = ref<'business' | 'general' | 'design' | 'appearance'>('business')
 const isLoading = ref(true)
+
+const templateOptions = [
+  {
+    id: 'classic',
+    name: 'Classic Emerald',
+    description: 'Traditional balanced bistro layout with elegant serif accents, soft borders, and deep emerald details.',
+    previewBadge: 'Balanced & Warm',
+  },
+  {
+    id: 'modern',
+    name: 'Modern Clean',
+    description: 'Contemporary high-contrast styling with bold typography, prominent imagery, and sleek rounded cards.',
+    previewBadge: 'Bold & Sleek',
+  },
+  {
+    id: 'minimal',
+    name: 'Minimal Luxe',
+    description: 'Refined airy layout with subtle hairline borders, spacious margins, and light minimalist typography.',
+    previewBadge: 'Airy & Refined',
+  },
+] as const
 
 const themeModes = [
   { id: 'light', label: 'Light', icon: Sun },
@@ -294,9 +528,148 @@ const initialSettings = reactive({
   roundingMode: '100' as 'none' | '100' | '500',
   taxId: '',
   invoicePrefix: 'POS',
+  menuTemplate: 'classic' as 'classic' | 'modern' | 'minimal',
 })
 
 const settings = reactive({ ...initialSettings })
+
+// --- Banner Slider Management ---
+const banners = ref<BannerSlideItem[]>([])
+const isLoadingBanners = ref(false)
+const isUploadingBanner = ref(false)
+const bannerFileInput = ref<HTMLInputElement | null>(null)
+
+async function loadBanners() {
+  isLoadingBanners.value = true
+  try {
+    const data = await fetchBanners()
+    banners.value = data.map((b) => ({
+      ...b,
+      title: b.title ?? '',
+      subtitle: b.subtitle ?? '',
+    }))
+  } catch (err) {
+    console.error('Failed to load banner slides', err)
+  } finally {
+    isLoadingBanners.value = false
+  }
+}
+
+function triggerBannerUpload() {
+  if (banners.value.length >= 8) {
+    toast.error('Maximum banner slides reached', {
+      description: 'You can have at most 8 banner slides.',
+    })
+    return
+  }
+  bannerFileInput.value?.click()
+}
+
+async function onBannerSelected(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+
+  if (banners.value.length >= 8) {
+    toast.error('Maximum banner slides reached', {
+      description: 'You can have at most 8 banner slides.',
+    })
+    return
+  }
+
+  if (file.size > 2 * 1024 * 1024) {
+    toast.error('Upload failed', { description: 'File size exceeds 2MB limit.' })
+    return
+  }
+
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+  if (!allowedTypes.includes(file.type)) {
+    toast.error('Upload failed', { description: 'Only JPG, PNG, and WEBP images are allowed.' })
+    return
+  }
+
+  isUploadingBanner.value = true
+  try {
+    const uploadRes = await uploadImage(file, 'banners')
+    const newSlide = await createBanner({
+      imageUrl: uploadRes.url,
+      imagePublicId: uploadRes.publicId,
+      sortOrder: banners.value.length,
+    })
+    banners.value.push({
+      ...newSlide,
+      title: newSlide.title ?? '',
+      subtitle: newSlide.subtitle ?? '',
+    })
+    toast.success('Banner slide added.')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message ?? 'Failed to add banner slide.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to add banner slide.')
+  } finally {
+    isUploadingBanner.value = false
+    if (bannerFileInput.value) bannerFileInput.value.value = ''
+  }
+}
+
+async function handleUpdateBannerText(slide: BannerSlideItem) {
+  try {
+    await updateBanner(slide.id, {
+      title: slide.title ?? '',
+      subtitle: slide.subtitle ?? '',
+    })
+    toast.success('Banner text updated.')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message ?? 'Failed to update banner text.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to update banner text.')
+  }
+}
+
+async function handleToggleBannerActive(slide: BannerSlideItem) {
+  const nextActive = !slide.isActive
+  slide.isActive = nextActive
+  try {
+    await updateBanner(slide.id, { isActive: nextActive })
+    toast.success(nextActive ? 'Banner slide enabled.' : 'Banner slide hidden.')
+  } catch (err: any) {
+    slide.isActive = !nextActive
+    const msg = err?.response?.data?.message ?? 'Failed to toggle banner slide.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to toggle banner slide.')
+  }
+}
+
+async function handleMoveBanner(index: number, direction: 'up' | 'down') {
+  const targetIndex = direction === 'up' ? index - 1 : index + 1
+  if (targetIndex < 0 || targetIndex >= banners.value.length) return
+
+  const reordered = [...banners.value]
+  const [removed] = reordered.splice(index, 1)
+  reordered.splice(targetIndex, 0, removed)
+
+  banners.value = reordered
+
+  try {
+    const updated = await reorderBanners(reordered.map((b) => b.id))
+    banners.value = updated.map((b) => ({
+      ...b,
+      title: b.title ?? '',
+      subtitle: b.subtitle ?? '',
+    }))
+    toast.success('Banner order updated.')
+  } catch (err: any) {
+    await loadBanners()
+    toast.error('Failed to update banner order.')
+  }
+}
+
+async function handleDeleteBanner(slide: BannerSlideItem, index: number) {
+  try {
+    await deleteBanner(slide.id)
+    banners.value.splice(index, 1)
+    toast.success('Banner slide deleted.')
+  } catch (err: any) {
+    const msg = err?.response?.data?.message ?? 'Failed to delete banner slide.'
+    toast.error(typeof msg === 'string' ? msg : 'Failed to delete banner slide.')
+  }
+}
 
 onMounted(async () => {
   try {
@@ -312,6 +685,7 @@ onMounted(async () => {
     const roundingMode = (rest?.roundingMode ?? data.roundingMode ?? '100') as 'none' | '100' | '500'
     const taxId = rest?.taxId ?? data.taxId ?? ''
     const invoicePrefix = rest?.invoicePrefix ?? data.invoicePrefix ?? 'POS'
+    const menuTemplate = (rest?.menuTemplate ?? data.restaurant?.menuTemplate ?? 'classic') as 'classic' | 'modern' | 'minimal'
 
     initialSettings.restaurantName = name
     initialSettings.restaurantSlug = slug
@@ -323,11 +697,14 @@ onMounted(async () => {
     initialSettings.roundingMode = roundingMode
     initialSettings.taxId = taxId
     initialSettings.invoicePrefix = invoicePrefix
+    initialSettings.menuTemplate = menuTemplate
 
     Object.assign(settings, initialSettings)
     const currentLogo = rest?.logoUrl ?? ''
     initialLogoUrl.value = currentLogo
     logoPreviewUrl.value = currentLogo
+
+    await loadBanners()
   } catch (err) {
     console.error('Failed to load settings', err)
     toast.error('Failed to load restaurant settings.')
@@ -441,6 +818,7 @@ async function saveSettings() {
       roundingMode: settings.roundingMode,
       taxId: settings.taxId,
       invoicePrefix: settings.invoicePrefix,
+      menuTemplate: settings.menuTemplate,
     })
 
     if (authStore.user) {

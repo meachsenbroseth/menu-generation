@@ -223,6 +223,10 @@ export class MenuService {
             phone: true,
           },
         },
+        bannerSlides: {
+          where: { isActive: true },
+          orderBy: { sortOrder: 'asc' },
+        },
         categories: {
           orderBy: { sortOrder: 'asc' },
           include: {
@@ -248,7 +252,15 @@ export class MenuService {
         logoUrl: restaurant.logoUrl ?? null,
         defaultCurrency: restaurant.defaultCurrency,
         defaultLanguage: restaurant.defaultLanguage,
+        menuTemplate: restaurant.menuTemplate ?? 'classic',
       },
+      banners: (restaurant.bannerSlides || []).map((b) => ({
+        id: b.id,
+        imageUrl: b.imageUrl,
+        title: b.title ?? '',
+        subtitle: b.subtitle ?? '',
+        sortOrder: b.sortOrder,
+      })),
       categories: restaurant.categories.map((cat) => ({
         id: cat.id,
         name: cat.name,

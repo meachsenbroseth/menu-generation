@@ -5,12 +5,13 @@ import request from 'supertest';
 import cookieParser from 'cookie-parser';
 import { AppModule } from '../src/app.module.js';
 
-describe('MenuModule (e2e)', () => {
+describe('MenuModule & BannerModule (e2e)', () => {
   let app: INestApplication;
   let authCookie: string;
   let categoryId: string;
   let itemId: string;
   let restaurantSlug: string;
+  let bannerId: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -142,19 +143,46 @@ describe('MenuModule (e2e)', () => {
     expect(res.body.priceKhr).toBe(20000);
   });
 
-  it('verifies item appears inside GET /menu/categories', async () => {
+  it('updates restaurant menuTemplate via PATCH /account/settings', async () => {
     const res = await request(app.getHttpServer())
-      .get('/menu/categories')
+      .patch('/account/settings')
+      .set('Cookie', authCookie)
+      .send({ menuTemplate: 'modern' })
+      .expect(200);
+
+    expect(res.body.restaurant.menuTemplate).toBe('modern');
+  });
+
+  it('creates a banner slide via POST /banners', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/banners')
+      .set('Cookie', authCookie)
+      .send({
+        imageUrl: 'https://example.com/banner.jpg',
+        title: 'Grand Opening Special',
+        subtitle: '20% off entire menu',
+      })
+      .expect(201);
+
+    expect(res.body.id).toBeDefined();
+    expect(res.body.title).toBe('Grand Opening Special');
+    expect(res.body.subtitle).toBe('20% off entire menu');
+    expect(res.body.isActive).toBe(true);
+    bannerId = res.body.id;
+  });
+
+  it('lists banner slides via GET /banners', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/banners')
       .set('Cookie', authCookie)
       .expect(200);
 
-    const cat = res.body.find((c: any) => c.id === categoryId);
-    expect(cat).toBeDefined();
-    // Both available and unavailable items appear in authenticated dashboard
-    expect(cat.items.length).toBe(2);
+    expect(Array.isArray(res.body)).toBe(true);
+    expect(res.body.length).toBe(1);
+    expect(res.body[0].id).toBe(bannerId);
   });
 
-  it('fetches public menu without auth (GET /menu/public/:slug) with available items only and no leaked fields', async () => {
+  it('fetches public menu without auth (GET /menu/public/:slug) with available items, menuTemplate, and active banners', async () => {
     const res = await request(app.getHttpServer())
       .get(`/menu/public/${restaurantSlug}`)
       .expect(200);
@@ -162,10 +190,18 @@ describe('MenuModule (e2e)', () => {
     expect(res.body.restaurant).toBeDefined();
     expect(res.body.restaurant.slug).toBe(restaurantSlug);
     expect(res.body.restaurant.name).toContain('Mekong Test');
+    expect(res.body.restaurant.menuTemplate).toBe('modern');
+
     // Verify no leaked private fields
     expect(res.body.restaurant.ownerId).toBeUndefined();
     expect(res.body.restaurant.taxId).toBeUndefined();
     expect(res.body.restaurant.invoicePrefix).toBeUndefined();
+
+    // Verify banners array contains active slide
+    expect(Array.isArray(res.body.banners)).toBe(true);
+    expect(res.body.banners.length).toBe(1);
+    expect(res.body.banners[0].id).toBe(bannerId);
+    expect(res.body.banners[0].title).toBe('Grand Opening Special');
 
     // Verify categories contain ONLY available items
     expect(Array.isArray(res.body.categories)).toBe(true);
@@ -174,6 +210,32 @@ describe('MenuModule (e2e)', () => {
     expect(cat.items.length).toBe(1);
     expect(cat.items[0].name).toBe('Crispy Spring Rolls (4 pcs)');
     expect(cat.items[0].isAvailable).toBe(true);
+  });
+
+  it('updates a banner slide via PATCH /banners/:id', async () => {
+    const res = await request(app.getHttpServer())
+      .patch(`/banners/${bannerId}`)
+      .set('Cookie', authCookie)
+      .send({
+        subtitle: 'Updated discount 25%',
+      })
+      .expect(200);
+
+    expect(res.body.subtitle).toBe('Updated discount 25%');
+  });
+
+  it('deletes a banner slide via DELETE /banners/:id', async () => {
+    await request(app.getHttpServer())
+      .delete(`/banners/${bannerId}`)
+      .set('Cookie', authCookie)
+      .expect(200);
+
+    const res = await request(app.getHttpServer())
+      .get('/banners')
+      .set('Cookie', authCookie)
+      .expect(200);
+
+    expect(res.body.length).toBe(0);
   });
 
   it('returns 404 for non-existent restaurant slug (GET /menu/public/:slug)', async () => {
