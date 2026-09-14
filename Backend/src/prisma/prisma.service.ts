@@ -28,6 +28,8 @@ export class PrismaService implements OnModuleInit {
   get bannerSlide() { return this.client.bannerSlide; }
   get refreshToken() { return this.client.refreshToken; }
   get passwordResetToken() { return this.client.passwordResetToken; }
+  get invoice() { return this.client.invoice; }
+  get invoiceItem() { return this.client.invoiceItem; }
 
   get $transaction(): InstanceType<typeof PrismaClient>['$transaction'] {
     return this.client.$transaction.bind(this.client);

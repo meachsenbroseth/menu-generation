@@ -1,18 +1,18 @@
-<!-- InvoiceGenerator.vue (thin parent) -->
+<!-- invoice.vue -->
 <template>
   <div class="mx-auto flex max-w-5xl flex-col gap-6 p-4 md:p-6">
     <InvoiceBuilderView v-if="!builder.generatedInvoice.value" :builder="builder" />
     <PosReceiptView
       v-else
       :invoice="builder.generatedInvoice.value"
-      :line-items="builder.lineItems.value"
-      :table-number="builder.tableNumber.value"
-      :server-name="builder.serverName.value"
-      :payment-method="builder.paymentMethod.value"
-      :subtotal-khr="builder.subtotalKhr.value"
-      :tax-khr="builder.taxKhr.value"
-      :payable-total="builder.payableTotal.value"
-      :rounding-adjustment="builder.roundingAdjustment.value"
+      :line-items="builder.receiptLineItems.value"
+      :table-number="builder.receiptTableNumber.value || builder.tableNumber.value"
+      :server-name="builder.receiptServerName.value || builder.serverName.value"
+      :payment-method="builder.receiptPaymentMethod.value || builder.paymentMethod.value"
+      :subtotal-khr="builder.receiptSubtotalKhr.value"
+      :tax-khr="builder.receiptTaxKhr.value"
+      :payable-total="builder.receiptPayableTotal.value"
+      :rounding-adjustment="builder.receiptRoundingAdjustment.value"
       :format-khr="builder.formatKhr"
       :format-rounding="builder.formatRounding"
       @back="builder.backToBuilder"

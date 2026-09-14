@@ -1,5 +1,8 @@
 // composables/useInvoiceBuilder.ts
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, getCurrentInstance } from 'vue'
+import { toast } from 'vue-sonner'
+import { fetchCatalog, createInvoice } from '@/api/invoice'
+import type { InvoiceRecord, CreateInvoicePayload } from '@/types/invoice'
 
 export interface MenuItem {
   id: string
@@ -8,65 +11,105 @@ export interface MenuItem {
   priceKhr: number
   image: string
 }
-export interface LineItem extends MenuItem { qty: number }
-export interface GeneratedInvoice { invoiceNo: string; date: string }
-
-const menuCatalog: MenuItem[] = [
-  { id: '1', name: 'Khmer Spring Rolls', category: 'Appetizers', priceKhr: 26000, image: 'https://picsum.photos/seed/spring-rolls/200/200' },
-  { id: '2', name: 'Crispy Fried Calamari', category: 'Appetizers', priceKhr: 32000, image: 'https://picsum.photos/seed/calamari/200/200' },
-  { id: '3', name: 'Lok Lak', category: 'Main Course', priceKhr: 30000, image: 'https://picsum.photos/seed/lok-lak/200/200' },
-  { id: '4', name: 'Amok Trey', category: 'Main Course', priceKhr: 34000, image: 'https://picsum.photos/seed/amok-trey/200/200' },
-  { id: '5', name: 'Sticky Rice with Mango', category: 'Desserts', priceKhr: 14000, image: 'https://picsum.photos/seed/sticky-rice/200/200' },
-  { id: '6', name: 'Iced Coffee', category: 'Drinks', priceKhr: 8000, image: 'https://picsum.photos/seed/iced-coffee/200/200' },
-]
+export interface LineItem extends MenuItem {
+  qty: number
+}
+export interface GeneratedInvoice {
+  invoiceNo: string
+  date: string
+}
 
 export function useInvoiceBuilder() {
+  const menuCatalog = ref<MenuItem[]>([])
+  const isLoadingCatalog = ref(false)
+  const isSubmitting = ref(false)
+
   const searchQuery = ref('')
   const activeCategory = ref('All')
   const lineItems = ref<LineItem[]>([])
   const tableNumber = ref('')
   const serverName = ref('')
   const paymentMethod = ref<'KHQR' | 'Cash' | 'Card'>('KHQR')
-  const generatedInvoice = ref<GeneratedInvoice | null>(null)
 
-  const categories = computed(() => ['All', ...new Set(menuCatalog.map(i => i.category))])
+  // State from server response after invoice creation
+  const serverInvoice = ref<InvoiceRecord | null>(null)
+  const generatedInvoice = ref<GeneratedInvoice | null>(null)
+  const receiptLineItems = ref<LineItem[]>([])
+  const receiptSubtotalKhr = ref(0)
+  const receiptTaxKhr = ref(0)
+  const receiptPayableTotal = ref(0)
+  const receiptRoundingAdjustment = ref(0)
+  const receiptTableNumber = ref('')
+  const receiptServerName = ref('')
+  const receiptPaymentMethod = ref('')
+
+  async function loadCatalog() {
+    isLoadingCatalog.value = true
+    try {
+      const res = await fetchCatalog()
+      menuCatalog.value = (res.items || []).map((item) => ({
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        priceKhr: item.priceKhr,
+        image: item.image || item.imageUrl || '',
+      }))
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to load menu catalog'
+      toast.error(msg)
+    } finally {
+      isLoadingCatalog.value = false
+    }
+  }
+
+  if (getCurrentInstance()) {
+    onMounted(() => {
+      loadCatalog()
+    })
+  }
+
+  const categories = computed(() => ['All', ...new Set(menuCatalog.value.map((i) => i.category))])
 
   const filteredCatalog = computed(() => {
     const q = searchQuery.value.trim().toLowerCase()
-    return menuCatalog.filter(item => {
+    return menuCatalog.value.filter((item) => {
       const matchesQuery = !q || item.name.toLowerCase().includes(q)
       const matchesCategory = activeCategory.value === 'All' || item.category === activeCategory.value
       return matchesQuery && matchesCategory
     })
   })
 
-  const isAdded = (id: string) => lineItems.value.some(li => li.id === id)
+  const isAdded = (id: string) => lineItems.value.some((li) => li.id === id)
 
   function addItem(item: MenuItem) {
-    const existing = lineItems.value.find(li => li.id === item.id)
+    const existing = lineItems.value.find((li) => li.id === item.id)
     existing ? existing.qty++ : lineItems.value.push({ ...item, qty: 1 })
   }
 
   function setQty(id: string, qty: number) {
-    const item = lineItems.value.find(li => li.id === id)
+    const item = lineItems.value.find((li) => li.id === id)
     if (!item) return
     qty <= 0 ? removeLineItem(id) : (item.qty = qty)
   }
 
   function incrementQty(id: string) {
-    const item = lineItems.value.find(li => li.id === id)
+    const item = lineItems.value.find((li) => li.id === id)
     if (item) item.qty++
   }
 
   function decrementQty(id: string) {
-    const item = lineItems.value.find(li => li.id === id)
+    const item = lineItems.value.find((li) => li.id === id)
     if (!item) return
     item.qty--
     if (item.qty <= 0) removeLineItem(id)
   }
 
-  const removeLineItem = (id: string) => { lineItems.value = lineItems.value.filter(li => li.id !== id) }
-  const clearOrder = () => { lineItems.value = [] }
+  const removeLineItem = (id: string) => {
+    lineItems.value = lineItems.value.filter((li) => li.id !== id)
+  }
+  const clearOrder = () => {
+    lineItems.value = []
+  }
 
   const taxRate = 0.1
   const subtotalKhr = computed(() => lineItems.value.reduce((sum, i) => sum + i.qty * i.priceKhr, 0))
@@ -75,30 +118,130 @@ export function useInvoiceBuilder() {
   const payableTotal = computed(() => Math.round(totalKhr.value / 100) * 100)
   const roundingAdjustment = computed(() => payableTotal.value - totalKhr.value)
 
-  const canGenerate = computed(() =>
-    lineItems.value.length > 0 && tableNumber.value.trim() !== '' && serverName.value.trim() !== ''
+  const canGenerate = computed(
+    () =>
+      lineItems.value.length > 0 &&
+      tableNumber.value.trim() !== '' &&
+      serverName.value.trim() !== '',
   )
 
-  function generateInvoice() {
-    if (!canGenerate.value) return
-    const now = new Date()
-    const invoiceNo = `POS-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(Math.floor(Math.random() * 900) + 100)}`
-    generatedInvoice.value = {
-      invoiceNo,
-      date: now.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }),
+  async function submitInvoice() {
+    if (!canGenerate.value) {
+      toast.error('Please enter table number and server name.')
+      return
+    }
+
+    isSubmitting.value = true
+    try {
+      const payload: CreateInvoicePayload = {
+        items: lineItems.value.map((item) => ({
+          menuItemId: item.id,
+          quantity: item.qty,
+        })),
+        paymentMethod: paymentMethod.value.toLowerCase(),
+        tableNumber: tableNumber.value.trim() || undefined,
+        serverName: serverName.value.trim() || undefined,
+      }
+
+      const saved = await createInvoice(payload)
+      serverInvoice.value = saved
+
+      // Populate receipt view state strictly from the server's persisted numbers & snapshots
+      receiptLineItems.value = saved.items.map((item) => ({
+        id: item.menuItemId || item.id,
+        name: item.nameSnapshot || item.name,
+        category: item.category || '',
+        priceKhr: item.priceKhr,
+        image: item.image || '',
+        qty: item.quantity,
+      }))
+
+      receiptSubtotalKhr.value = saved.subtotalKhr
+      receiptTaxKhr.value = saved.taxKhr
+      receiptPayableTotal.value = saved.payableTotal ?? saved.totalKhr
+      receiptRoundingAdjustment.value = saved.roundingAdjustment
+      receiptTableNumber.value = saved.tableNumber || tableNumber.value
+      receiptServerName.value = saved.serverName || serverName.value
+      receiptPaymentMethod.value = (saved.paymentMethod || paymentMethod.value).toUpperCase()
+
+      generatedInvoice.value = {
+        invoiceNo: saved.invoiceNumber || saved.invoiceNo,
+        date:
+          saved.date ||
+          new Date(saved.createdAt).toLocaleString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          }),
+      }
+
+      toast.success(`Invoice ${saved.invoiceNumber || saved.invoiceNo} created successfully`)
+    } catch (err: any) {
+      const message = err?.response?.data?.message || 'Failed to create invoice'
+      toast.error(message)
+      generatedInvoice.value = null
+    } finally {
+      isSubmitting.value = false
     }
   }
 
-  const backToBuilder = () => { generatedInvoice.value = null }
-  const formatKhr = (v: number) => v.toLocaleString('en-US')
-  const formatRounding = (v: number) => (v === 0 ? '0' : `${v > 0 ? '+' : ''}${v.toLocaleString('en-US')}`)
+  const generateInvoice = submitInvoice
+
+  function backToBuilder() {
+    generatedInvoice.value = null
+    serverInvoice.value = null
+    clearOrder()
+    tableNumber.value = ''
+    serverName.value = ''
+  }
+
+  const formatKhr = (v: number) => (v || 0).toLocaleString('en-US')
+  const formatRounding = (v: number) =>
+    v === 0 ? '0' : `${v > 0 ? '+' : ''}${(v || 0).toLocaleString('en-US')}`
 
   return {
-    menuCatalog, categories, activeCategory, searchQuery, filteredCatalog,
-    lineItems, isAdded, addItem, setQty, incrementQty, decrementQty, removeLineItem, clearOrder,
-    tableNumber, serverName, paymentMethod,
-    subtotalKhr, taxKhr, totalKhr, payableTotal, roundingAdjustment,
-    canGenerate, generatedInvoice, generateInvoice, backToBuilder,
-    formatKhr, formatRounding,
+    menuCatalog,
+    isLoadingCatalog,
+    isSubmitting,
+    loadCatalog,
+    categories,
+    activeCategory,
+    searchQuery,
+    filteredCatalog,
+    lineItems,
+    isAdded,
+    addItem,
+    setQty,
+    incrementQty,
+    decrementQty,
+    removeLineItem,
+    clearOrder,
+    tableNumber,
+    serverName,
+    paymentMethod,
+    subtotalKhr,
+    taxKhr,
+    totalKhr,
+    payableTotal,
+    roundingAdjustment,
+    canGenerate,
+    serverInvoice,
+    generatedInvoice,
+    receiptLineItems,
+    receiptSubtotalKhr,
+    receiptTaxKhr,
+    receiptPayableTotal,
+    receiptRoundingAdjustment,
+    receiptTableNumber,
+    receiptServerName,
+    receiptPaymentMethod,
+    submitInvoice,
+    generateInvoice,
+    backToBuilder,
+    formatKhr,
+    formatRounding,
   }
 }

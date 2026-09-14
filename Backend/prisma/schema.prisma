@@ -50,6 +50,7 @@ model Restaurant {
   categories Category[]
   menuItems  MenuItem[]
   bannerSlides BannerSlide[]
+  invoices   Invoice[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -96,6 +97,7 @@ model MenuItem {
   category     Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  invoiceItems InvoiceItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -123,4 +125,35 @@ model PasswordResetToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  invoiceNumber String        @unique
+  restaurantId  String
+  restaurant    Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  items         InvoiceItem[]
+  subtotalUsd   Decimal
+  taxUsd        Decimal
+  totalUsd      Decimal
+  subtotalKhr   Int
+  taxKhr        Int
+  totalKhr      Int
+  paymentMethod String        // "khqr" | "cash" | "card"
+  status        String        @default("completed")
+  tableNumber   String?
+  serverName    String?
+  createdAt     DateTime      @default(now())
+}
+
+model InvoiceItem {
+  id               String    @id @default(cuid())
+  invoiceId        String
+  invoice          Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  menuItemId       String?
+  menuItem         MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  nameSnapshot     String
+  priceUsdSnapshot Decimal
+  quantity         Int
+  lineTotalUsd     Decimal
 }

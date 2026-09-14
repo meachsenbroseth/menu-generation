@@ -27,7 +27,21 @@
           </Badge>
         </div>
 
-        <div class="flex max-h-[55vh] flex-col gap-2 overflow-y-auto pr-2">
+        <!-- Skeleton loading state -->
+        <div v-if="b.isLoadingCatalog.value" class="flex flex-col gap-2">
+          <div v-for="i in 4" :key="i" class="flex items-center justify-between rounded-lg border p-3">
+            <div class="flex items-center gap-3">
+              <Skeleton class="size-12 rounded-md" />
+              <div class="space-y-1">
+                <Skeleton class="h-4 w-28" />
+                <Skeleton class="h-3 w-16" />
+              </div>
+            </div>
+            <Skeleton class="h-4 w-16" />
+          </div>
+        </div>
+
+        <div v-else class="flex max-h-[55vh] flex-col gap-2 overflow-y-auto pr-2">
           <button
             v-for="item in b.filteredCatalog.value"
             :key="item.id"
@@ -36,7 +50,10 @@
             @click="b.addItem(item)"
           >
             <div class="flex items-center gap-3">
-              <img :src="item.image" :alt="item.name" class="size-12 rounded-md object-cover" />
+              <img v-if="item.image" :src="item.image" :alt="item.name" class="size-12 rounded-md object-cover" />
+              <div v-else class="flex size-12 items-center justify-center rounded-md border bg-muted text-muted-foreground">
+                <Utensils class="size-5" />
+              </div>
               <div>
                 <p class="font-medium text-foreground">{{ item.name }}</p>
                 <Badge variant="outline" class="mt-1 text-xs font-normal text-muted-foreground capitalize">
@@ -137,8 +154,15 @@
           Table No. and Server are required.
         </p>
 
-        <Button :disabled="!b.canGenerate.value" size="lg" class="w-full" @click="b.generateInvoice">
-          <FileText class="size-4" /> Generate Invoice
+        <Button
+          :disabled="!b.canGenerate.value || b.isSubmitting.value"
+          size="lg"
+          class="w-full"
+          @click="b.generateInvoice"
+        >
+          <Loader2 v-if="b.isSubmitting.value" class="mr-2 size-4 animate-spin" />
+          <FileText v-else class="mr-2 size-4" />
+          {{ b.isSubmitting.value ? 'Generating Invoice...' : 'Generate Invoice' }}
         </Button>
       </CardContent>
     </Card>
@@ -152,8 +176,9 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Plus, Minus, Trash2, Search, SearchX, Check, FileText } from '@lucide/vue'
+import { Plus, Minus, Trash2, Search, SearchX, Check, FileText, Loader2, Utensils } from '@lucide/vue'
 import { useInvoiceBuilder } from '@/composables/useInvoiceBuilder'
 
 const props = defineProps<{ builder: ReturnType<typeof useInvoiceBuilder> }>()
