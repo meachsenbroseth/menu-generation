@@ -17,6 +17,10 @@ export interface LineItem extends MenuItem {
 export interface GeneratedInvoice {
   invoiceNo: string
   date: string
+  restaurantNameSnapshot?: string | null
+  restaurantAddressSnapshot?: string | null
+  restaurantPhoneSnapshot?: string | null
+  restaurantTaxIdSnapshot?: string | null
 }
 
 export function useInvoiceBuilder() {
@@ -176,6 +180,10 @@ export function useInvoiceBuilder() {
             minute: '2-digit',
             hour12: false,
           }),
+        restaurantNameSnapshot: saved.restaurantNameSnapshot ?? null,
+        restaurantAddressSnapshot: saved.restaurantAddressSnapshot ?? null,
+        restaurantPhoneSnapshot: saved.restaurantPhoneSnapshot ?? null,
+        restaurantTaxIdSnapshot: saved.restaurantTaxIdSnapshot ?? null,
       }
 
       toast.success(`Invoice ${saved.invoiceNumber || saved.invoiceNo} created successfully`)

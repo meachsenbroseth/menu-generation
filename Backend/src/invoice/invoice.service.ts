@@ -52,6 +52,10 @@ export class InvoiceService {
       invoiceNumber: invoice.invoiceNumber,
       invoiceNo: invoice.invoiceNumber, // alias for PosReceiptView
       restaurantId: invoice.restaurantId,
+      restaurantNameSnapshot: invoice.restaurantNameSnapshot ?? null,
+      restaurantAddressSnapshot: invoice.restaurantAddressSnapshot ?? null,
+      restaurantPhoneSnapshot: invoice.restaurantPhoneSnapshot ?? null,
+      restaurantTaxIdSnapshot: invoice.restaurantTaxIdSnapshot ?? null,
       subtotalUsd: Number(invoice.subtotalUsd),
       taxUsd: Number(invoice.taxUsd),
       totalUsd: Number(invoice.totalUsd),
@@ -129,6 +133,7 @@ export class InvoiceService {
   async createInvoice(restaurantId: string, dto: CreateInvoiceDto) {
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { id: restaurantId },
+      include: { owner: true },
     });
 
     if (!restaurant) {
@@ -235,6 +240,10 @@ export class InvoiceService {
           status: 'completed',
           tableNumber: dto.tableNumber?.trim() || null,
           serverName: dto.serverName?.trim() || null,
+          restaurantNameSnapshot: restaurant.name,
+          restaurantAddressSnapshot: restaurant.address ?? null,
+          restaurantPhoneSnapshot: restaurant.owner?.phone ?? null,
+          restaurantTaxIdSnapshot: restaurant.taxId ?? null,
           items: {
             create: preparedItems.map((pi) => ({
               menuItemId: pi.menuItemId,

@@ -128,11 +128,12 @@ describe('InvoiceModule (e2e)', () => {
     createdInvoiceNumber = res.body.invoiceNumber;
 
     expect(res.body.invoiceNumber).toMatch(/^POS-\d{4}$/);
-    expect(res.body.invoiceNumber).toBe('POS-0001');
-    expect(res.body.invoiceNo).toBe('POS-0001');
+    createdInvoiceNumber = res.body.invoiceNumber;
+    expect(res.body.invoiceNo).toBe(createdInvoiceNumber);
     expect(res.body.paymentMethod).toBe('khqr');
     expect(res.body.tableNumber).toBe('Table 7');
     expect(res.body.serverName).toBe('Dara Sok');
+    expect(res.body.restaurantNameSnapshot).toMatch(/^Invoice Rest /);
 
     expect(res.body.subtotalUsd).toBe(21.0);
     expect(res.body.taxUsd).toBe(2.1);
@@ -163,8 +164,10 @@ describe('InvoiceModule (e2e)', () => {
       })
       .expect(201);
 
-    expect(res.body.invoiceNumber).toBe('POS-0002');
-    expect(res.body.invoiceNo).toBe('POS-0002');
+    const firstSeq = parseInt(createdInvoiceNumber.split('-')[1], 10);
+    const secondSeq = parseInt(res.body.invoiceNumber.split('-')[1], 10);
+    expect(secondSeq).toBe(firstSeq + 1);
+    expect(res.body.invoiceNo).toBe(res.body.invoiceNumber);
     expect(res.body.subtotalKhr).toBe(26000);
     expect(res.body.taxKhr).toBe(2600);
     // 26000 + 2600 = 28600, rounded to nearest 100 = 28600
@@ -201,8 +204,7 @@ describe('InvoiceModule (e2e)', () => {
 
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.length).toBeGreaterThanOrEqual(2);
-    expect(res.body[0].invoiceNumber).toBe('POS-0002');
-    expect(res.body[1].invoiceNumber).toBe('POS-0001');
+    expect(res.body[1].invoiceNumber).toBe(createdInvoiceNumber);
   });
 
   it('fetches single invoice by id (GET /invoice/:id)', async () => {

@@ -60,6 +60,10 @@ export interface InvoiceRecord {
   invoiceNumber: string
   invoiceNo: string
   restaurantId: string
+  restaurantNameSnapshot?: string | null
+  restaurantAddressSnapshot?: string | null
+  restaurantPhoneSnapshot?: string | null
+  restaurantTaxIdSnapshot?: string | null
   subtotalUsd: number
   taxUsd: number
   totalUsd: number

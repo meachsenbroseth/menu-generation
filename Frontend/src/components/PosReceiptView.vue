@@ -3,19 +3,27 @@
   <div class="mb-4 flex items-center justify-between">
     <Button variant="ghost" size="sm" @click="emit('back')">← Back to builder</Button>
     <div class="flex gap-2">
-        <Button variant="outline" size="sm" @click="handlePrint">
-            <Printer class="size-4" /> Print
-        </Button>
+      <Button variant="outline" size="sm" @click="handlePrint">
+        <Printer class="size-4" /> Print
+      </Button>
       <Button size="sm" @click="emit('download')"><Download class="size-4" /> Download PDF</Button>
     </div>
   </div>
 
   <div id="invoice-print-area" class="mx-auto w-full max-w-[400px] bg-white p-8 font-mono text-black shadow-xl print:max-w-none print:p-0 print:shadow-none">
     <div class="text-center">
-      <h2 class="text-xl font-bold uppercase tracking-wide">{{ restaurant.name }}</h2>
-      <p class="text-xs text-gray-600">{{ restaurant.address }}</p>
-      <p class="text-xs text-gray-600">Tel: {{ restaurant.phone }}</p>
-      <p class="text-xs text-gray-600">VAT/TIN: 002-8765-4321</p>
+      <h2 class="text-xl font-bold uppercase tracking-wide">
+        {{ invoice.restaurantNameSnapshot || '—' }}
+      </h2>
+      <p v-if="invoice.restaurantAddressSnapshot" class="text-xs text-gray-600">
+        {{ invoice.restaurantAddressSnapshot }}
+      </p>
+      <p v-if="invoice.restaurantPhoneSnapshot" class="text-xs text-gray-600">
+        Tel: {{ invoice.restaurantPhoneSnapshot }}
+      </p>
+      <p v-if="invoice.restaurantTaxIdSnapshot" class="text-xs text-gray-600">
+        VAT/TIN: {{ invoice.restaurantTaxIdSnapshot }}
+      </p>
     </div>
 
     <div class="my-4 border-t border-dashed border-gray-400" />
@@ -62,17 +70,9 @@
 
     <div class="my-4 border-t border-dashed border-gray-400" />
 
-    <div class="flex flex-col items-center gap-2 text-center">
-      <img :src="qrImageUrl" alt="KHQR Code" class="size-24" />
-      <p class="text-xs font-bold uppercase tracking-wider text-green-600">*** PAID ***</p>
-      <p class="text-xs text-gray-600">Scan QR to verify payment</p>
-    </div>
-
-    <div class="my-4 border-t border-dashed border-gray-400" />
-
     <div class="text-center text-xs">
       <p class="font-medium uppercase">Thank You For Dining With Us!</p>
-      <p class="mt-1 text-gray-500">Powered by MenuGen Pro</p>
+      <p class="mt-1 text-gray-500">Powered by {{ appName }}</p>
     </div>
   </div>
 </template>
@@ -103,8 +103,7 @@ function handlePrint() {
 
 const emit = defineEmits<{ back: []; download: [] }>()
 
-const restaurant = { name: 'Mekong Table', address: '#12, St. 240, Phnom Penh, Cambodia', phone: '+855 12 345 678' }
-const qrImageUrl = props.qrImageUrl ?? 'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=KHQR-000-855-1234567890'
+const appName = import.meta.env.VITE_APP_NAME
 </script>
 
 <style scoped>

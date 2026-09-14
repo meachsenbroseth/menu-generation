@@ -140,8 +140,12 @@ describe('InvoiceService', () => {
     it('calculates totals, generates invoiceNumber POS-0001, and creates invoice', async () => {
       prismaMock.restaurant.findUnique.mockResolvedValue({
         id: 'rest_1',
+        name: 'Mekong Kitchen',
+        address: 'St 240, Phnom Penh',
+        taxId: 'TIN-12345',
         invoicePrefix: 'POS',
         vatRate: 10,
+        owner: { phone: '+85512345678' },
       });
 
       prismaMock.menuItem.findMany.mockResolvedValue([
@@ -161,6 +165,10 @@ describe('InvoiceService', () => {
         id: 'inv_1',
         invoiceNumber: 'POS-0001',
         restaurantId: 'rest_1',
+        restaurantNameSnapshot: 'Mekong Kitchen',
+        restaurantAddressSnapshot: 'St 240, Phnom Penh',
+        restaurantPhoneSnapshot: '+85512345678',
+        restaurantTaxIdSnapshot: 'TIN-12345',
         subtotalUsd: 15.0,
         taxUsd: 1.5,
         totalUsd: 16.5,
@@ -200,6 +208,10 @@ describe('InvoiceService', () => {
           data: expect.objectContaining({
             invoiceNumber: 'POS-0001',
             restaurantId: 'rest_1',
+            restaurantNameSnapshot: 'Mekong Kitchen',
+            restaurantAddressSnapshot: 'St 240, Phnom Penh',
+            restaurantPhoneSnapshot: '+85512345678',
+            restaurantTaxIdSnapshot: 'TIN-12345',
             subtotalUsd: 15.0,
             taxUsd: 1.5,
             totalUsd: 16.5,
@@ -215,6 +227,10 @@ describe('InvoiceService', () => {
 
       expect(result.invoiceNumber).toBe('POS-0001');
       expect(result.invoiceNo).toBe('POS-0001');
+      expect(result.restaurantNameSnapshot).toBe('Mekong Kitchen');
+      expect(result.restaurantAddressSnapshot).toBe('St 240, Phnom Penh');
+      expect(result.restaurantPhoneSnapshot).toBe('+85512345678');
+      expect(result.restaurantTaxIdSnapshot).toBe('TIN-12345');
       expect(result.payableTotal).toBe(66000);
       expect(result.roundingAdjustment).toBe(0);
       expect(result.items).toHaveLength(1);

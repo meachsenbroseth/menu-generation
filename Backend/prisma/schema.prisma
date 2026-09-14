@@ -143,6 +143,10 @@ model Invoice {
   status        String        @default("completed")
   tableNumber   String?
   serverName    String?
+  restaurantNameSnapshot    String?
+  restaurantAddressSnapshot String?
+  restaurantPhoneSnapshot   String?
+  restaurantTaxIdSnapshot   String?
   createdAt     DateTime      @default(now())
 }
 
