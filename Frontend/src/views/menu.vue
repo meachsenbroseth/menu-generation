@@ -78,12 +78,18 @@
                 :disabled="isSavingCategory"
                 @keyup.enter="addCategory"
               />
+              <p v-if="categoryNameError" class="text-xs text-destructive">
+                {{ categoryNameError }}
+              </p>
             </div>
             <DialogFooter>
               <Button variant="outline" :disabled="isSavingCategory" @click="categoryDialogOpen = false">
                 Cancel
               </Button>
-              <Button :disabled="isSavingCategory || !newCategoryName.trim()" @click="addCategory">
+              <Button
+                :disabled="isSavingCategory || !newCategoryName.trim() || !!categoryNameError"
+                @click="addCategory"
+              >
                 {{ isSavingCategory ? 'Adding...' : 'Add category' }}
               </Button>
             </DialogFooter>
@@ -162,14 +168,38 @@
             <Button variant="ghost" size="icon" @click="openEditItem(item)">
               <Pencil class="size-4" />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              class="text-muted-foreground hover:text-destructive"
-              @click="removeItem(item.id)"
-            >
-              <Trash2 class="size-4" />
-            </Button>
+            
+            <!-- Delete Confirmation via AlertDialog -->
+            <AlertDialog>
+              <AlertDialogTrigger as-child>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="text-muted-foreground hover:text-destructive"
+                  title="Delete item"
+                >
+                  <Trash2 class="size-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete "{{ item.name }}"?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Delete '{{ item.name }}'? This can't be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    @click="removeItem(item.id)"
+                  >
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+
             <Button variant="ghost" size="icon" class="cursor-grab text-muted-foreground">
               <GripVertical class="size-4" />
             </Button>
@@ -199,7 +229,15 @@
         <div class="grid gap-4 py-2">
           <div class="grid gap-2">
             <Label for="item-name">Name</Label>
-            <Input id="item-name" v-model="itemForm.name" placeholder="e.g. Lok Lak" />
+            <Input
+              id="item-name"
+              v-model="itemForm.name"
+              placeholder="e.g. Lok Lak"
+              @blur="itemTouched.name = true"
+            />
+            <p v-if="(itemTouched.name || itemSubmitted) && nameError" class="text-xs text-destructive">
+              {{ nameError }}
+            </p>
           </div>
 
           <div class="grid gap-2">
@@ -214,7 +252,10 @@
 
           <div v-if="categories.length > 0" class="grid gap-2">
             <Label for="item-category">Category</Label>
-            <Select v-model="itemForm.category">
+            <Select
+              v-model="itemForm.category"
+              @update:model-value="itemTouched.category = true"
+            >
               <SelectTrigger id="item-category">
                 <SelectValue placeholder="Select a category" />
               </SelectTrigger>
@@ -224,11 +265,23 @@
                 </SelectItem>
               </SelectContent>
             </Select>
+            <p v-if="(itemTouched.category || itemSubmitted) && categoryError" class="text-xs text-destructive">
+              {{ categoryError }}
+            </p>
           </div>
 
           <div class="grid gap-2">
             <Label for="item-price-khr">Price (KHR)</Label>
-            <Input id="item-price-khr" v-model.number="itemForm.priceKhr" type="number" placeholder="0" />
+            <Input
+              id="item-price-khr"
+              v-model.number="itemForm.priceKhr"
+              type="number"
+              placeholder="0"
+              @blur="itemTouched.priceKhr = true"
+            />
+            <p v-if="(itemTouched.priceKhr || itemSubmitted) && priceError" class="text-xs text-destructive">
+              {{ priceError }}
+            </p>
           </div>
 
           <!-- File Upload for Image -->
@@ -266,8 +319,10 @@
         </div>
 
         <DialogFooter>
-          <Button variant="outline" :disabled="isSavingItem || isUploadingImage" @click="itemDialogOpen = false">Cancel</Button>
-          <Button :disabled="isSavingItem || isUploadingImage" @click="saveItem">
+          <Button variant="outline" :disabled="isSavingItem || isUploadingImage" @click="itemDialogOpen = false">
+            Cancel
+          </Button>
+          <Button :disabled="!canSubmitItem" @click="saveItem">
             {{ isSavingItem ? 'Saving...' : editingItemId ? 'Save changes' : 'Add item' }}
           </Button>
         </DialogFooter>
@@ -277,7 +332,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -290,6 +345,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -394,7 +460,7 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 interface ItemFormData {
   name: string
   description: string
-  priceKhr: number
+  priceKhr: number | ''
   image: string
   imagePublicId?: string
   category: string
@@ -404,14 +470,76 @@ interface ItemFormData {
 const emptyItemForm = (): ItemFormData => ({
   name: '',
   description: '',
-  priceKhr: 0,
+  priceKhr: '',
   image: '',
   imagePublicId: '',
-  category: activeCategory.value === 'all' ? (categories.value[0]?.id ?? '') : activeCategory.value,
+  category: activeCategory.value === 'all' ? '' : activeCategory.value,
   tags: [],
 })
 
 const itemForm = ref<ItemFormData>(emptyItemForm())
+
+const itemTouched = reactive({
+  name: false,
+  priceKhr: false,
+  category: false,
+})
+const itemSubmitted = ref(false)
+
+const nameError = computed(() => {
+  if (!itemForm.value.name.trim()) {
+    return 'Name is required.'
+  }
+  return ''
+})
+
+const priceError = computed(() => {
+  const val = itemForm.value.priceKhr
+  if (val === '' || val === null || val === undefined) {
+    return 'Enter a valid price greater than 0.'
+  }
+  const num = Number(val)
+  if (isNaN(num) || num <= 0) {
+    return 'Enter a valid price greater than 0.'
+  }
+  return ''
+})
+
+const categoryError = computed(() => {
+  if (categories.value.length > 0 && !itemForm.value.category) {
+    return 'Please choose a category.'
+  }
+  return ''
+})
+
+const hasItemErrors = computed(() => {
+  return Boolean(nameError.value || priceError.value || categoryError.value)
+})
+
+const isAnyItemFieldTouched = computed(() => {
+  return itemTouched.name || itemTouched.priceKhr || itemTouched.category
+})
+
+const canSubmitItem = computed(() => {
+  if (isSavingItem.value || isUploadingImage.value) return false
+  if (hasItemErrors.value && (isAnyItemFieldTouched.value || itemSubmitted.value)) {
+    return false
+  }
+  return true
+})
+
+function resetItemValidation() {
+  itemTouched.name = false
+  itemTouched.priceKhr = false
+  itemTouched.category = false
+  itemSubmitted.value = false
+}
+
+watch(itemDialogOpen, (open) => {
+  if (!open) {
+    resetItemValidation()
+  }
+})
 
 function triggerImageUpload() {
   if (!isUploadingImage.value) {
@@ -422,6 +550,7 @@ function triggerImageUpload() {
 function openAddItem() {
   editingItemId.value = null
   isUploadingImage.value = false
+  resetItemValidation()
   itemForm.value = emptyItemForm()
   itemDialogOpen.value = true
 }
@@ -429,6 +558,7 @@ function openAddItem() {
 function openEditItem(item: MenuItem) {
   editingItemId.value = item.id
   isUploadingImage.value = false
+  resetItemValidation()
   itemForm.value = {
     name: item.name,
     description: item.description ?? '',
@@ -479,27 +609,27 @@ async function handleImageUpload(event: Event) {
 }
 
 async function saveItem() {
-  if (!itemForm.value.name.trim() || !itemForm.value.priceKhr) {
-    toast.error('Please enter a name and valid price')
+  if (categories.value.length === 0) {
+    toast.error('Please add a category first before creating menu items')
     return
   }
 
-  // Default to currently selected category if adding from a specific category, or first category if on 'all'
-  if (!itemForm.value.category) {
-    if (categories.value.length === 0) {
-      toast.error('Please add a category first before creating menu items')
-      return
-    }
-    itemForm.value.category = categories.value[0].id
+  itemSubmitted.value = true
+
+  if (hasItemErrors.value) {
+    return
   }
+
+  const priceKhr = Number(itemForm.value.priceKhr)
+  const trimmedName = itemForm.value.name.trim()
 
   isSavingItem.value = true
   try {
     if (editingItemId.value) {
       const updated = await updateMenuItem(editingItemId.value, {
-        name: itemForm.value.name.trim(),
+        name: trimmedName,
         description: itemForm.value.description,
-        priceKhr: itemForm.value.priceKhr,
+        priceKhr,
         categoryId: itemForm.value.category,
         imageUrl: itemForm.value.image,
       })
@@ -510,9 +640,9 @@ async function saveItem() {
       toast.success(`Updated "${updated.name}"`)
     } else {
       const created = await createMenuItem({
-        name: itemForm.value.name.trim(),
+        name: trimmedName,
         description: itemForm.value.description,
-        priceKhr: itemForm.value.priceKhr,
+        priceKhr,
         categoryId: itemForm.value.category,
         imageUrl: itemForm.value.image,
       })
@@ -546,9 +676,27 @@ async function removeItem(id: string) {
 const categoryDialogOpen = ref(false)
 const newCategoryName = ref('')
 
+const categoryNameError = computed(() => {
+  const trimmed = newCategoryName.value.trim().toLowerCase()
+  if (!trimmed) return ''
+  const isDuplicate = categories.value.some(
+    (c) => c.name.trim().toLowerCase() === trimmed,
+  )
+  if (isDuplicate) {
+    return 'A category with this name already exists.'
+  }
+  return ''
+})
+
+watch(categoryDialogOpen, (open) => {
+  if (!open) {
+    newCategoryName.value = ''
+  }
+})
+
 async function addCategory() {
   const trimmed = newCategoryName.value.trim()
-  if (!trimmed) return
+  if (!trimmed || categoryNameError.value) return
 
   isSavingCategory.value = true
   try {
