@@ -162,13 +162,13 @@
                 </div>
               </div>
 
-              <!-- Right: Active toggle & Delete -->
+              <!-- Right: Active toggle & Delete with confirmation -->
               <div class="flex flex-col sm:flex-row items-end sm:items-center gap-3 shrink-0 self-center pl-2">
                 <div class="flex items-center gap-2">
                   <Switch
                     :id="`active-${slide.id}`"
-                    :checked="slide.isActive"
-                    @update:checked="handleToggleBannerActive(slide)"
+                    :model-value="slide.isActive"
+                    @update:model-value="(val: boolean) => handleToggleBannerActive(slide, val)"
                   />
                   <Label
                     :for="`active-${slide.id}`"
@@ -178,14 +178,35 @@
                   </Label>
                 </div>
 
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                  @click="handleDeleteBanner(slide, index)"
-                >
-                  <Trash2 class="size-4" />
-                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger as-child>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                      title="Delete slide"
+                    >
+                      <Trash2 class="size-4" />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete this banner slide?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This can't be undone. This banner slide and its image will be permanently deleted.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        @click="handleDeleteBanner(slide, index)"
+                      >
+                        Delete
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
             </div>
           </div>
@@ -204,6 +225,17 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import {
   ExternalLink,
   Loader2,
@@ -324,14 +356,15 @@ async function handleUpdateBannerText(slide: BannerSlideItem) {
   }
 }
 
-async function handleToggleBannerActive(slide: BannerSlideItem) {
-  const nextActive = !slide.isActive
-  slide.isActive = nextActive
+async function handleToggleBannerActive(slide: BannerSlideItem, nextActive?: boolean) {
+  const targetActive = nextActive !== undefined ? nextActive : !slide.isActive
+  const prevActive = slide.isActive
+  slide.isActive = targetActive
   try {
-    await updateBanner(slide.id, { isActive: nextActive })
-    toast.success(nextActive ? 'Banner slide enabled.' : 'Banner slide hidden.')
+    await updateBanner(slide.id, { isActive: targetActive })
+    toast.success(targetActive ? 'Banner slide enabled.' : 'Banner slide hidden.')
   } catch (err: any) {
-    slide.isActive = !nextActive
+    slide.isActive = prevActive
     const msg = err?.response?.data?.message ?? 'Failed to toggle banner slide.'
     toast.error(typeof msg === 'string' ? msg : 'Failed to toggle banner slide.')
   }
