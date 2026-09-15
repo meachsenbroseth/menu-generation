@@ -16,7 +16,6 @@ export interface AccountRestaurantData {
   address: string
   logoUrl: string
   defaultCurrency: 'KHR' | 'USD' | string
-  vatRate: number
   defaultLanguage: 'bilingual' | 'en' | 'km' | string
   roundingMode: 'none' | '100' | '500' | string
   taxId: string
@@ -36,7 +35,6 @@ export interface AccountData {
   address: string
   logoUrl: string
   defaultCurrency: 'KHR' | 'USD' | string
-  vatRate: number
   defaultLanguage: 'bilingual' | 'en' | 'km' | string
   roundingMode: 'none' | '100' | '500' | string
   taxId: string

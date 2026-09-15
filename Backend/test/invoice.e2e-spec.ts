@@ -102,13 +102,13 @@ describe('InvoiceModule (e2e)', () => {
     expect(springRolls.priceKhr).toBe(26000);
   });
 
-  it('creates an invoice with server-verified totals and POS-0001 sequence (POST /invoice)', async () => {
+  it('creates an invoice with server-verified totals without tax and POS-0001 sequence (POST /invoice)', async () => {
     // 2 x Spring Rolls ($6.50 each = $13.00, 52,000 KHR)
     // 1 x Calamari ($8.00 each = $8.00, 32,000 KHR)
     // Subtotal: $21.00 (84,000 KHR)
-    // Tax (10%): $2.10 (8,400 KHR)
-    // Total USD: $23.10
-    // Total KHR: 92,400 KHR
+    // Tax: none
+    // Total USD: $21.00
+    // Total KHR: 84,000 KHR
     const res = await request(app.getHttpServer())
       .post('/invoice')
       .set('Cookie', authCookie)
@@ -136,13 +136,13 @@ describe('InvoiceModule (e2e)', () => {
     expect(res.body.restaurantNameSnapshot).toMatch(/^Invoice Rest /);
 
     expect(res.body.subtotalUsd).toBe(21.0);
-    expect(res.body.taxUsd).toBe(2.1);
-    expect(res.body.totalUsd).toBe(23.1);
+    expect(res.body.taxUsd).toBe(0);
+    expect(res.body.totalUsd).toBe(21.0);
 
     expect(res.body.subtotalKhr).toBe(84000);
-    expect(res.body.taxKhr).toBe(8400);
-    expect(res.body.totalKhr).toBe(92400);
-    expect(res.body.payableTotal).toBe(92400);
+    expect(res.body.taxKhr).toBe(0);
+    expect(res.body.totalKhr).toBe(84000);
+    expect(res.body.payableTotal).toBe(84000);
     expect(res.body.roundingAdjustment).toBe(0);
 
     expect(res.body.items).toHaveLength(2);
@@ -169,9 +169,9 @@ describe('InvoiceModule (e2e)', () => {
     expect(secondSeq).toBe(firstSeq + 1);
     expect(res.body.invoiceNo).toBe(res.body.invoiceNumber);
     expect(res.body.subtotalKhr).toBe(26000);
-    expect(res.body.taxKhr).toBe(2600);
-    // 26000 + 2600 = 28600, rounded to nearest 100 = 28600
-    expect(res.body.totalKhr).toBe(28600);
+    expect(res.body.taxKhr).toBe(0);
+    // 26000 with nearest 100 rounding = 26000
+    expect(res.body.totalKhr).toBe(26000);
   });
 
   it('rejects invoice with nonexistent menu item', async () => {

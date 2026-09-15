@@ -40,7 +40,6 @@ export function useInvoiceBuilder() {
   const generatedInvoice = ref<GeneratedInvoice | null>(null)
   const receiptLineItems = ref<LineItem[]>([])
   const receiptSubtotalKhr = ref(0)
-  const receiptTaxKhr = ref(0)
   const receiptPayableTotal = ref(0)
   const receiptRoundingAdjustment = ref(0)
   const receiptTableNumber = ref('')
@@ -115,10 +114,8 @@ export function useInvoiceBuilder() {
     lineItems.value = []
   }
 
-  const taxRate = 0.1
   const subtotalKhr = computed(() => lineItems.value.reduce((sum, i) => sum + i.qty * i.priceKhr, 0))
-  const taxKhr = computed(() => Math.round(subtotalKhr.value * taxRate))
-  const totalKhr = computed(() => subtotalKhr.value + taxKhr.value)
+  const totalKhr = computed(() => subtotalKhr.value)
   const payableTotal = computed(() => Math.round(totalKhr.value / 100) * 100)
   const roundingAdjustment = computed(() => payableTotal.value - totalKhr.value)
 
@@ -156,7 +153,6 @@ export function useInvoiceBuilder() {
       }))
 
       receiptSubtotalKhr.value = saved.subtotalKhr
-      receiptTaxKhr.value = saved.taxKhr
       receiptPayableTotal.value = saved.payableTotal ?? saved.totalKhr
       receiptRoundingAdjustment.value = saved.roundingAdjustment
       receiptTableNumber.value = saved.tableNumber || tableNumber.value
@@ -226,7 +222,6 @@ export function useInvoiceBuilder() {
     serverName,
     paymentMethod,
     subtotalKhr,
-    taxKhr,
     totalKhr,
     payableTotal,
     roundingAdjustment,
@@ -235,7 +230,6 @@ export function useInvoiceBuilder() {
     generatedInvoice,
     receiptLineItems,
     receiptSubtotalKhr,
-    receiptTaxKhr,
     receiptPayableTotal,
     receiptRoundingAdjustment,
     receiptTableNumber,

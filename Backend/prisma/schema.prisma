@@ -37,7 +37,6 @@ model Restaurant {
   address         String?
   logoUrl         String?
   defaultCurrency String   @default("KHR")
-  vatRate         Float    @default(10)
   defaultLanguage String   @default("bilingual")
   roundingMode    String   @default("100")
   taxId           String?
@@ -134,10 +133,10 @@ model Invoice {
   restaurant    Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   items         InvoiceItem[]
   subtotalUsd   Decimal
-  taxUsd        Decimal
+  taxUsd        Decimal?
   totalUsd      Decimal
   subtotalKhr   Int
-  taxKhr        Int
+  taxKhr        Int?
   totalKhr      Int
   paymentMethod String        // "khqr" | "cash" | "card"
   status        String        @default("completed")

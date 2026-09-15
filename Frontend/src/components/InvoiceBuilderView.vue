@@ -102,6 +102,17 @@
           </Select>
         </div>
 
+        <div class="grid grid-cols-2 gap-2">
+          <div class="grid gap-1.5">
+            <Label for="table" class="text-xs">Table number</Label>
+            <Input id="table" v-model="b.tableNumber.value" placeholder="e.g. 4" class="h-9" />
+          </div>
+          <div class="grid gap-1.5">
+            <Label for="server" class="text-xs">Server name</Label>
+            <Input id="server" v-model="b.serverName.value" placeholder="e.g. Sokha" class="h-9" />
+          </div>
+        </div>
+
         <Separator />
 
         <!-- Fixed region: both branches fill the same flex space so the
@@ -140,7 +151,6 @@
           <Separator />
           <div class="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-3 text-sm tabular-nums">
             <div class="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{{ b.formatKhr(b.subtotalKhr.value) }}</span></div>
-            <div class="flex justify-between text-muted-foreground"><span>VAT (10%)</span><span>{{ b.formatKhr(b.taxKhr.value) }}</span></div>
             <div class="mt-1 flex justify-between border-t border-border pt-1.5 text-base font-bold text-foreground"><span>Total</span><span>{{ b.formatKhr(b.totalKhr.value) }}</span></div>
           </div>
         </template>

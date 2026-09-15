@@ -8,7 +8,6 @@
       :line-items="builder.receiptLineItems.value"
       :payment-method="builder.receiptPaymentMethod.value || builder.paymentMethod.value"
       :subtotal-khr="builder.receiptSubtotalKhr.value"
-      :tax-khr="builder.receiptTaxKhr.value"
       :payable-total="builder.receiptPayableTotal.value"
       :rounding-adjustment="builder.receiptRoundingAdjustment.value"
       :format-khr="builder.formatKhr"

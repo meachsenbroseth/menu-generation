@@ -104,10 +104,6 @@
           <span>Subtotal:</span>
           <span>{{ formatKhr(subtotalKhr) }}</span>
         </div>
-        <div class="flex justify-between text-gray-600">
-          <span>VAT (10%):</span>
-          <span>{{ formatKhr(taxKhr) }}</span>
-        </div>
         <div class="flex justify-between text-gray-400">
           <span>Rounding Off:</span>
           <span>{{ formatRounding(roundingAdjustment) }}</span>
@@ -154,7 +150,6 @@ const props = defineProps<{
   serverName?: string
   paymentMethod: string
   subtotalKhr: number
-  taxKhr: number
   payableTotal: number
   roundingAdjustment: number
   formatKhr: (v: number) => string

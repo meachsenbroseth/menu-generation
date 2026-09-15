@@ -143,10 +143,6 @@
                 </Select>
               </div>
               <div class="grid gap-1.5">
-                <Label for="vat-rate">VAT rate (%)</Label>
-                <Input id="vat-rate" v-model.number="settings.vatRate" type="number" min="0" max="100" step="0.5" />
-              </div>
-              <div class="grid gap-1.5">
                 <Label for="language">Default menu language</Label>
                 <Select v-model="settings.defaultLanguage">
                   <SelectTrigger id="language"><SelectValue /></SelectTrigger>
@@ -289,7 +285,6 @@ const initialSettings = reactive({
   phone: '',
   address: '',
   defaultCurrency: 'KHR' as 'KHR' | 'USD',
-  vatRate: 10,
   defaultLanguage: 'bilingual' as 'en' | 'km' | 'bilingual',
   roundingMode: '100' as 'none' | '100' | '500',
   taxId: '',
@@ -308,7 +303,6 @@ onMounted(async () => {
     const phone = data.user?.phone ?? data.phone ?? ''
     const address = rest?.address ?? data.address ?? ''
     const currency = (rest?.defaultCurrency ?? data.defaultCurrency ?? 'KHR') as 'KHR' | 'USD'
-    const vatRate = Number(rest?.vatRate ?? data.vatRate ?? 10)
     const language = (rest?.defaultLanguage ?? data.defaultLanguage ?? 'bilingual') as 'en' | 'km' | 'bilingual'
     const roundingMode = (rest?.roundingMode ?? data.roundingMode ?? '100') as 'none' | '100' | '500'
     const taxId = rest?.taxId ?? data.taxId ?? ''
@@ -320,7 +314,6 @@ onMounted(async () => {
     initialSettings.phone = phone
     initialSettings.address = address
     initialSettings.defaultCurrency = currency
-    initialSettings.vatRate = vatRate
     initialSettings.defaultLanguage = language
     initialSettings.roundingMode = roundingMode
     initialSettings.taxId = taxId
@@ -439,7 +432,6 @@ async function saveSettings() {
       address: settings.address,
       logoUrl: logoPreviewUrl.value,
       defaultCurrency: settings.defaultCurrency,
-      vatRate: settings.vatRate,
       defaultLanguage: settings.defaultLanguage,
       roundingMode: settings.roundingMode,
       taxId: settings.taxId,

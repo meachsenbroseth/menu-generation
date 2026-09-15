@@ -294,7 +294,6 @@ describe('MenuService', () => {
         defaultCurrency: 'KHR',
         defaultLanguage: 'bilingual',
         menuTemplate: 'modern',
-        vatRate: 10,
         taxId: 'SECRET-TAX-ID-123',
         invoicePrefix: 'POS',
         ownerId: 'user_owner_id',

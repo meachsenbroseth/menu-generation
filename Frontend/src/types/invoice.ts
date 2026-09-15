@@ -65,10 +65,10 @@ export interface InvoiceRecord {
   restaurantPhoneSnapshot?: string | null
   restaurantTaxIdSnapshot?: string | null
   subtotalUsd: number
-  taxUsd: number
+  taxUsd?: number
   totalUsd: number
   subtotalKhr: number
-  taxKhr: number
+  taxKhr?: number
   totalKhr: number
   payableTotal: number
   roundingAdjustment: number

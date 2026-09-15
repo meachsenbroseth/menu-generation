@@ -19,7 +19,6 @@ export interface UpdateSettingsDto {
   logoUrl?: string
   defaultCurrency?: string
   currency?: string
-  vatRate?: number
   defaultLanguage?: string
   language?: string
   roundingMode?: string

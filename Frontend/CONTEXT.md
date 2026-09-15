@@ -1,7 +1,7 @@
 # Context: MenuGen Pro
 
 ## What this project is
-A bilingual (English/Khmer) restaurant SaaS app for Cambodian restaurants. It lets restaurant owners manage their menu items and categories, generate POS-style invoices with KHQR/Cash/Card payment and 10% VAT, create print-ready QR codes linking to a public customer-facing menu, and manage their account. The customer-facing menu is a separate public route (`/m/:restaurantSlug`) showing items with dual-currency pricing (USD + KHR).
+A bilingual (English/Khmer) restaurant SaaS app for Cambodian restaurants. It lets restaurant owners manage their menu items and categories, generate POS-style invoices with KHQR/Cash/Card payment, create print-ready QR codes linking to a public customer-facing menu, and manage their account. The customer-facing menu is a separate public route (`/m/:restaurantSlug`) showing items with dual-currency pricing (USD + KHR).
 
 ## Tech stack
 - **Vue 3** (^3.5.38) + **TypeScript** (~6.0.2)
@@ -35,12 +35,12 @@ A bilingual (English/Khmer) restaurant SaaS app for Cambodian restaurants. It le
 - **Types/interfaces**: Defined inline per-component or composable. No shared `src/types/` directory.
 - **No Pinia stores** exist yet. State is local `ref`/`reactive`. Auth user/hardcoded in `AppSidebar.vue`.
 - **Currency**: Dual display. KHR formatted with `toLocaleString('en-US')`. USD formatted as `$X.XX`.
-- **Tax**: 10% VAT hardcoded in `useInvoiceBuilder.ts` (`taxRate = 0.1`). Rounding: total rounded to nearest 100 KHR.
+- **Tax**: No VAT/tax (removed). Rounding: cash total rounded to nearest 100 KHR.
 - **CSS**: Tailwind v4 `@theme inline` and `@layer base`. CSS variables for all colors. No `<style scoped>` except `CustomerMenu.vue` which sets its own scoped `--primary`.
 
 ## Key features already built
 - **Menu management** (`/menu`): CRUD for categories and items, image upload (blob URL), category filtering, item count badges
-- **Invoice generation** (`/invoice`): search + category-filtered catalog, add/remove line items, qty management, KHR subtotal/tax/total/rounding, POS-style receipt with print support
+- **Invoice generation** (`/invoice`): search + category-filtered catalog, add/remove line items, qty management, KHR subtotal/total/rounding, POS-style receipt with print support
 - **QR code generator** (`/qr-codes`): auto-generated public menu URL per restaurant slug, single/batch table QR codes (1–50), foreground/background color picker, size slider (400–1200px), logo overlay with backing, label text, error correction level, download individual/all as PNG, print all
 - **Public customer menu** (`/m/:restaurantSlug`): bilingual (EN/KH) items, dual pricing, sticky category tabs, hero banner, tag badges (Best Seller, Spicy, Chef's Choice), responsive grid
 - **Account management** (`/account`): profile edit (name, email, phone, restaurant name, avatar), password change, account deletion with confirmation dialog

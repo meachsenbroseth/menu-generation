@@ -101,7 +101,6 @@ describe('InvoiceService', () => {
       prismaMock.restaurant.findUnique.mockResolvedValue({
         id: 'rest_1',
         invoicePrefix: 'POS',
-        vatRate: 10,
       });
       prismaMock.menuItem.findMany.mockResolvedValue([]);
 
@@ -117,7 +116,6 @@ describe('InvoiceService', () => {
       prismaMock.restaurant.findUnique.mockResolvedValue({
         id: 'rest_1',
         invoicePrefix: 'POS',
-        vatRate: 10,
       });
       prismaMock.menuItem.findMany.mockResolvedValue([
         {
@@ -137,14 +135,13 @@ describe('InvoiceService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('calculates totals, generates invoiceNumber POS-0001, and creates invoice', async () => {
+    it('calculates totals without tax, generates invoiceNumber POS-0001, and creates invoice', async () => {
       prismaMock.restaurant.findUnique.mockResolvedValue({
         id: 'rest_1',
         name: 'Mekong Kitchen',
         address: 'St 240, Phnom Penh',
         taxId: 'TIN-12345',
         invoicePrefix: 'POS',
-        vatRate: 10,
         owner: { phone: '+85512345678' },
       });
 
@@ -170,11 +167,11 @@ describe('InvoiceService', () => {
         restaurantPhoneSnapshot: '+85512345678',
         restaurantTaxIdSnapshot: 'TIN-12345',
         subtotalUsd: 15.0,
-        taxUsd: 1.5,
-        totalUsd: 16.5,
+        taxUsd: null,
+        totalUsd: 15.0,
         subtotalKhr: 60000,
-        taxKhr: 6000,
-        totalKhr: 66000,
+        taxKhr: null,
+        totalKhr: 60000,
         paymentMethod: 'khqr',
         status: 'completed',
         tableNumber: 'Table 4',
@@ -213,11 +210,11 @@ describe('InvoiceService', () => {
             restaurantPhoneSnapshot: '+85512345678',
             restaurantTaxIdSnapshot: 'TIN-12345',
             subtotalUsd: 15.0,
-            taxUsd: 1.5,
-            totalUsd: 16.5,
+            taxUsd: null,
+            totalUsd: 15.0,
             subtotalKhr: 60000,
-            taxKhr: 6000,
-            totalKhr: 66000,
+            taxKhr: null,
+            totalKhr: 60000,
             paymentMethod: 'khqr',
             tableNumber: 'Table 4',
             serverName: 'Dara',
@@ -231,7 +228,7 @@ describe('InvoiceService', () => {
       expect(result.restaurantAddressSnapshot).toBe('St 240, Phnom Penh');
       expect(result.restaurantPhoneSnapshot).toBe('+85512345678');
       expect(result.restaurantTaxIdSnapshot).toBe('TIN-12345');
-      expect(result.payableTotal).toBe(66000);
+      expect(result.payableTotal).toBe(60000);
       expect(result.roundingAdjustment).toBe(0);
       expect(result.items).toHaveLength(1);
       expect(result.items[0].qty).toBe(2);
@@ -242,7 +239,6 @@ describe('InvoiceService', () => {
       prismaMock.restaurant.findUnique.mockResolvedValue({
         id: 'rest_1',
         invoicePrefix: 'POS',
-        vatRate: 10,
       });
 
       prismaMock.menuItem.findMany.mockResolvedValue([

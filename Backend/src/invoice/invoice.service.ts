@@ -12,7 +12,7 @@ export class InvoiceService {
 
   public serializeInvoice(invoice: any) {
     const subtotalKhr = invoice.subtotalKhr;
-    const taxKhr = invoice.taxKhr;
+    const taxKhr = invoice.taxKhr ?? 0;
     const totalKhr = invoice.totalKhr;
     const roundingAdjustment = totalKhr - (subtotalKhr + taxKhr);
 
@@ -57,7 +57,7 @@ export class InvoiceService {
       restaurantPhoneSnapshot: invoice.restaurantPhoneSnapshot ?? null,
       restaurantTaxIdSnapshot: invoice.restaurantTaxIdSnapshot ?? null,
       subtotalUsd: Number(invoice.subtotalUsd),
-      taxUsd: Number(invoice.taxUsd),
+      taxUsd: invoice.taxUsd != null ? Number(invoice.taxUsd) : 0,
       totalUsd: Number(invoice.totalUsd),
       subtotalKhr,
       taxKhr,
@@ -140,7 +140,6 @@ export class InvoiceService {
       throw new NotFoundException('Restaurant not found.');
     }
 
-    const vatRate = restaurant.vatRate ?? 10;
     const prefix = restaurant.invoicePrefix?.trim() || 'POS';
 
     const menuItemIds = Array.from(new Set(dto.items.map((i) => i.menuItemId)));
@@ -198,11 +197,9 @@ export class InvoiceService {
     }
 
     subtotalUsd = Number(subtotalUsd.toFixed(2));
-    const taxUsd = Number((subtotalUsd * (vatRate / 100)).toFixed(2));
-    const totalUsd = Number((subtotalUsd + taxUsd).toFixed(2));
+    const totalUsd = subtotalUsd;
 
-    const taxKhr = Math.round(subtotalKhr * (vatRate / 100));
-    const rawTotalKhr = subtotalKhr + taxKhr;
+    const rawTotalKhr = subtotalKhr;
     const totalKhr = Math.round(rawTotalKhr / 100) * 100;
 
     const created = await this.prisma.$transaction(async (tx) => {
@@ -231,10 +228,10 @@ export class InvoiceService {
           invoiceNumber,
           restaurantId,
           subtotalUsd,
-          taxUsd,
+          taxUsd: null,
           totalUsd,
           subtotalKhr,
-          taxKhr,
+          taxKhr: null,
           totalKhr,
           paymentMethod: dto.paymentMethod.toLowerCase(),
           status: 'completed',

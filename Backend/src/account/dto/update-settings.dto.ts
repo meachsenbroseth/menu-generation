@@ -2,9 +2,6 @@ import {
   IsOptional,
   IsString,
   Matches,
-  IsNumber,
-  Min,
-  Max,
   IsIn,
 } from 'class-validator';
 
@@ -46,12 +43,6 @@ export class UpdateSettingsDto {
   @IsString()
   @IsOptional()
   defaultCurrency?: string;
-
-  @IsNumber()
-  @Min(0)
-  @Max(100)
-  @IsOptional()
-  vatRate?: number;
 
   @IsString()
   @IsOptional()
