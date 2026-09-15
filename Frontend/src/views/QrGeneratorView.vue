@@ -424,7 +424,7 @@ async function renderQrToCanvas(canvas: HTMLCanvasElement, text: string, label?:
 
   if (label) {
     ctx.fillStyle = config.fgColor
-    ctx.font = `bold ${labelHeight * 0.6}px sans-serif`
+    ctx.font = `bold ${labelHeight * 0.6}px "Inter", "Nokora", sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(label, canvas.width / 2, tempCanvas.height + padding + labelHeight / 2)
@@ -517,7 +517,8 @@ function printBatch() {
         <head>
           <title>Print QR Codes</title>
           <style>
-            body { font-family: sans-serif; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; padding: 20px; }
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nokora:wght@100..900&display=swap');
+            body { font-family: 'Inter', 'Nokora', sans-serif; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; padding: 20px; }
             .qr-card { width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; border: 1px dashed #ccc; }
             img { max-width: 90%; max-height: 90%; }
             @media print { .qr-card { border: none; page-break-inside: avoid; } }

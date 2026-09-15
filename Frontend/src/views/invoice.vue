@@ -1,13 +1,11 @@
 <!-- invoice.vue -->
 <template>
-  <div class="mx-auto flex max-w-5xl flex-col gap-6 p-4 md:p-6">
+  <div class="mx-auto flex w-[980px] max-w-full flex-col gap-6 p-4 md:p-6">
     <InvoiceBuilderView v-if="!builder.generatedInvoice.value" :builder="builder" />
     <PosReceiptView
       v-else
       :invoice="builder.generatedInvoice.value"
       :line-items="builder.receiptLineItems.value"
-      :table-number="builder.receiptTableNumber.value || builder.tableNumber.value"
-      :server-name="builder.receiptServerName.value || builder.serverName.value"
       :payment-method="builder.receiptPaymentMethod.value || builder.paymentMethod.value"
       :subtotal-khr="builder.receiptSubtotalKhr.value"
       :tax-khr="builder.receiptTaxKhr.value"

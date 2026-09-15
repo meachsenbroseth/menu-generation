@@ -1,6 +1,10 @@
 <!-- views/LandingView.vue -->
 <template>
-  <div class="landing-page min-h-screen bg-background text-foreground flex flex-col selection:bg-primary/20 selection:text-primary scroll-smooth">
+  <div
+    class="landing-page min-h-screen bg-background text-foreground flex flex-col selection:bg-primary/20 selection:text-primary scroll-smooth"
+    :lang="currentLang"
+    :class="{ 'font-khmer': currentLang === 'km' }"
+  >
     <!-- ─── 1. Top Navigation Bar ─────────────────────────────────────────── -->
     <header class="sticky top-0 z-50 w-full border-b border-border/80 bg-background/90 backdrop-blur-md transition-all">
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">

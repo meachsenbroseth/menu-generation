@@ -122,16 +122,11 @@ export function useInvoiceBuilder() {
   const payableTotal = computed(() => Math.round(totalKhr.value / 100) * 100)
   const roundingAdjustment = computed(() => payableTotal.value - totalKhr.value)
 
-  const canGenerate = computed(
-    () =>
-      lineItems.value.length > 0 &&
-      tableNumber.value.trim() !== '' &&
-      serverName.value.trim() !== '',
-  )
+  const canGenerate = computed(() => lineItems.value.length > 0)
 
   async function submitInvoice() {
     if (!canGenerate.value) {
-      toast.error('Please enter table number and server name.')
+      toast.error('Please add at least one item to generate an invoice.')
       return
     }
 
