@@ -29,52 +29,19 @@
             </div>
 
             <div class="flex items-center gap-2 rounded-md border bg-muted/40 p-3">
-              <code class="flex-1 truncate text-sm">{{ config.menuUrl }}</code>
+              <code class="flex-1 truncate text-sm">{{ config.menuUrl || '—' }}</code>
               <Button variant="outline" size="icon" class="shrink-0" @click="copyUrl" :disabled="!config.menuUrl">
                 <Copy class="size-4" />
               </Button>
             </div>
-
-            <Separator />
-
-            <div class="flex items-center justify-between rounded-md border p-3">
-              <div>
-                <p class="text-sm font-medium">Table-specific QR codes</p>
-                <p class="text-xs text-muted-foreground">Generate a batch of codes, one per table.</p>
-              </div>
-              <Switch v-model:checked="batchMode" />
-            </div>
-
-            <div v-if="batchMode" class="grid gap-1.5">
-              <Label for="table-numbers">Table numbers</Label>
-              <Input
-                id="table-numbers"
-                v-model="tableNumbersInput"
-                placeholder="e.g. 1-10, 12, 15-18"
-              />
-              <div class="flex flex-wrap gap-1.5">
-                <button
-                  v-for="preset in tablePresets"
-                  :key="preset.label"
-                  type="button"
-                  class="rounded-full border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  @click="tableNumbersInput = preset.value"
-                >
-                  {{ preset.label }}
-                </button>
-              </div>
-              <p class="text-xs" :class="tableParseError ? 'text-destructive' : 'text-muted-foreground'">
-                {{ tableParseError || `${parsedTables.length} table(s) will be generated.` }}
-              </p>
-            </div>
           </CardContent>
         </Card>
 
-        <!-- Style & Label -->
+        <!-- Style -->
         <Card>
           <CardHeader>
-            <CardTitle>Style & Label</CardTitle>
-            <CardDescription>Colors, size, and text overlays for printing.</CardDescription>
+            <CardTitle>Style</CardTitle>
+            <CardDescription>Colors, size, and error correction for printing.</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4">
             <div class="grid grid-cols-2 gap-4">
@@ -100,22 +67,6 @@
             </div>
 
             <Separator />
-
-            <div class="flex items-center justify-between rounded-md border p-3">
-              <div>
-                <p class="text-sm font-medium">Include Text Label</p>
-                <p class="text-xs text-muted-foreground">Add a caption below the QR code.</p>
-              </div>
-              <Switch v-model:checked="config.includeLabel" />
-            </div>
-
-            <div v-if="config.includeLabel && !batchMode" class="grid gap-1.5">
-              <Label for="label-text">Label Text</Label>
-              <Input id="label-text" v-model="config.labelText" placeholder="e.g. Scan for Menu" />
-            </div>
-            <p v-if="config.includeLabel && batchMode" class="text-xs text-muted-foreground">
-              Batch mode automatically labels each code "Table [Number]".
-            </p>
 
             <div class="grid gap-1.5">
               <Label for="ecl">Error correction</Label>
@@ -165,14 +116,6 @@
               <input id="logo-size" v-model.number="config.logoSizeRatio" type="range" min="10" max="30" step="1" class="w-full accent-sidebar-primary" />
               <p class="text-xs text-muted-foreground">Keep under 30% of the code so it still scans.</p>
             </div>
-
-            <div v-if="hasLogo" class="flex items-center justify-between rounded-md border p-3">
-              <div>
-                <p class="text-sm font-medium">White backing behind logo</p>
-                <p class="text-xs text-muted-foreground">Improves scan reliability on busy logos.</p>
-              </div>
-              <Switch v-model:checked="config.logoBacking" />
-            </div>
           </CardContent>
         </Card>
       </div>
@@ -182,8 +125,7 @@
         <Card>
           <CardHeader>
             <CardTitle>Preview</CardTitle>
-            <CardDescription v-if="!batchMode">Scan with your phone to test before printing.</CardDescription>
-            <CardDescription v-else>{{ tableCanvases.length }} table code(s) ready to print.</CardDescription>
+            <CardDescription>Scan with your phone to test before printing.</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col items-center gap-4">
             <div v-if="!config.menuUrl" class="flex h-64 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center">
@@ -191,44 +133,16 @@
               <p class="text-sm text-muted-foreground">Enter a restaurant slug to generate a QR code</p>
             </div>
 
-            <!-- Single Mode -->
-            <template v-else-if="!batchMode">
-              <canvas ref="previewCanvas" class="max-w-full rounded-md border" />
-              <Button class="w-full" @click="downloadSingle">
-                <Download class="mr-1 size-4" /> Download PNG
-              </Button>
-            </template>
-
-            <!-- Batch Mode -->
             <template v-else>
-              <div v-if="tableParseError" class="flex h-64 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center">
-                <TriangleAlert class="size-8 text-muted-foreground/50" />
-                <p class="text-sm text-muted-foreground">Fix the table numbers to see a preview</p>
+              <canvas ref="previewCanvas" class="max-w-full rounded-md border" />
+              <div class="flex w-full gap-2">
+                <Button class="flex-1" @click="downloadSingle">
+                  <Download class="mr-1 size-4" /> Download PNG
+                </Button>
+                <Button variant="outline" class="flex-1" @click="printSingle">
+                  <Printer class="mr-1 size-4" /> Print
+                </Button>
               </div>
-
-              <template v-else>
-                <div class="flex w-full gap-2">
-                  <Button class="flex-1" @click="downloadAllBatch" :disabled="isGenerating || !tableCanvases.length">
-                    <Download class="mr-1 size-4" /> Download All
-                  </Button>
-                  <Button variant="outline" class="flex-1" @click="printBatch" :disabled="isGenerating || !tableCanvases.length">
-                    <Printer class="mr-1 size-4" /> Print All
-                  </Button>
-                </div>
-
-                <div v-if="isGenerating" class="flex w-full justify-center py-10">
-                  <Loader2 class="size-6 animate-spin text-muted-foreground" />
-                </div>
-
-                <div v-else class="grid w-full grid-cols-2 gap-3 max-h-[500px] overflow-y-auto pr-2">
-                  <div v-for="item in tableCanvases" :key="item.table" class="flex flex-col items-center gap-2 rounded-md border p-2 bg-muted/30">
-                    <img :src="item.dataUrl" :alt="`Table ${item.table} QR`" class="w-full rounded bg-white" />
-                    <Button variant="outline" size="sm" class="w-full" @click="downloadTable(item)">
-                      <Download class="mr-1 size-3.5" /> Table {{ item.table }}
-                    </Button>
-                  </div>
-                </div>
-              </template>
             </template>
           </CardContent>
         </Card>
@@ -238,7 +152,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, nextTick, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import QRCode from 'qrcode'
 import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
@@ -246,9 +160,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Upload, Download, QrCode, Copy, Printer, Loader2, TriangleAlert } from '@lucide/vue'
+import { Upload, Download, QrCode, Copy, Printer } from '@lucide/vue'
 import { APP_URL, getPublicMenuUrl } from '@/lib/urls'
 import { useAuthStore } from '@/stores/auth'
 
@@ -279,78 +192,67 @@ function normalizeSlug() {
   slugInput.value = slugify(slugInput.value)
 }
 
-// --- Config ---
+// Slug used for URL generation — always normalized, so mid-typing state
+// (spaces, uppercase) never produces a broken URL
+const activeSlug = computed(() => slugify(slugInput.value))
+
+// --- Config (persisted to localStorage so settings survive reloads) ---
 type ErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H'
 
-const config = reactive({
-  menuUrl: '', // derived below via getPublicMenuUrl
+const STORAGE_KEY = 'qr-generator-config'
+
+interface QrConfig {
+  fgColor: string
+  bgColor: string
+  size: number
+  errorCorrectionLevel: ErrorCorrectionLevel
+  logoSizeRatio: number
+}
+
+const configDefaults: QrConfig = {
   fgColor: '#0A400C',
   bgColor: '#FFFFFF',
   size: 600,
-  errorCorrectionLevel: 'H' as ErrorCorrectionLevel,
+  errorCorrectionLevel: 'H',
   logoSizeRatio: 20,
-  logoBacking: true,
-  includeLabel: true,
-  labelText: 'Scan for Menu',
+}
+
+function loadConfig(): QrConfig {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return { ...configDefaults }
+    const parsed = JSON.parse(raw) as Partial<QrConfig>
+    return { ...configDefaults, ...parsed }
+  } catch {
+    return { ...configDefaults }
+  }
+}
+
+const config = reactive<QrConfig & { menuUrl: string }>({
+  ...loadConfig(),
+  menuUrl: '',
 })
 
 watch(
-  slugInput,
+  config,
+  (value) => {
+    const { menuUrl: _menuUrl, ...persistable } = value
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable))
+    } catch {
+      /* storage full/blocked — non-fatal */
+    }
+  },
+  { deep: true },
+)
+
+watch(
+  activeSlug,
   (slug) => {
     config.menuUrl = slug ? getPublicMenuUrl(slug) : ''
   },
   { immediate: true },
 )
-
-const batchMode = ref(false)
-const isGenerating = ref(false)
-
-// --- Table numbers: flexible "1-10, 12, 15-18" style input ---
-const tableNumbersInput = ref('1-10')
-
-const tablePresets = [
-  { label: '1–10', value: '1-10' },
-  { label: '1–20', value: '1-20' },
-  { label: '1–50', value: '1-50' },
-]
-
-function parseTableNumbers(input: string): { tables: number[]; error: string } {
-  const trimmed = input.trim()
-  if (!trimmed) return { tables: [], error: 'Enter at least one table number.' }
-
-  const set = new Set<number>()
-  const parts = trimmed.split(',').map((p) => p.trim()).filter(Boolean)
-
-  for (const part of parts) {
-    const rangeMatch = part.match(/^(\d+)\s*-\s*(\d+)$/)
-    if (rangeMatch) {
-      const from = parseInt(rangeMatch[1], 10)
-      const to = parseInt(rangeMatch[2], 10)
-      if (from < 1 || to < from) return { tables: [], error: `Invalid range "${part}".` }
-      if (to - from > 200) return { tables: [], error: `Range "${part}" is too large (max 200 at a time).` }
-      for (let n = from; n <= to; n++) set.add(n)
-      continue
-    }
-
-    const singleMatch = part.match(/^(\d+)$/)
-    if (singleMatch) {
-      const n = parseInt(singleMatch[1], 10)
-      if (n < 1) return { tables: [], error: `Invalid table number "${part}".` }
-      set.add(n)
-      continue
-    }
-
-    return { tables: [], error: `Couldn't understand "${part}". Use numbers or ranges like 1-10.` }
-  }
-
-  if (set.size > 200) return { tables: [], error: 'Too many tables at once (max 200).' }
-
-  return { tables: [...set].sort((a, b) => a - b), error: '' }
-}
-
-const parsedResult = computed(() => parseTableNumbers(tableNumbersInput.value))
-const parsedTables = computed(() => parsedResult.value.tables)
-const tableParseError = computed(() => parsedResult.value.error)
 
 // --- Logo upload ---
 const logoInput = ref<HTMLInputElement | null>(null)
@@ -363,8 +265,12 @@ function triggerLogoUpload() {
 }
 
 function onLogoSelected(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
   if (!file) return
+
+  // Revoke the previous object URL to avoid leaking memory
+  if (logoPreviewUrl.value) URL.revokeObjectURL(logoPreviewUrl.value)
 
   const url = URL.createObjectURL(file)
   const img = new Image()
@@ -374,7 +280,14 @@ function onLogoSelected(event: Event) {
     if (config.errorCorrectionLevel !== 'H') config.errorCorrectionLevel = 'H'
     toast.success('Logo uploaded successfully.')
   }
+  img.onerror = () => {
+    URL.revokeObjectURL(url)
+    toast.error('That file could not be loaded as an image.')
+  }
   img.src = url
+
+  // Allow re-selecting the same file later
+  input.value = ''
 }
 
 function removeLogo() {
@@ -384,8 +297,8 @@ function removeLogo() {
   if (logoInput.value) logoInput.value.value = ''
 }
 
-// --- Core render: draws QR + optional logo + text onto a given canvas ---
-async function renderQrToCanvas(canvas: HTMLCanvasElement, text: string, label?: string) {
+// --- Core render: draws QR + optional logo onto the given canvas ---
+async function renderQrToCanvas(canvas: HTMLCanvasElement, text: string) {
   const tempCanvas = document.createElement('canvas')
   await QRCode.toCanvas(tempCanvas, text, {
     width: config.size,
@@ -398,9 +311,8 @@ async function renderQrToCanvas(canvas: HTMLCanvasElement, text: string, label?:
   })
 
   const padding = config.size * 0.05
-  const labelHeight = label ? config.size * 0.12 : 0
   canvas.width = tempCanvas.width + padding * 2
-  canvas.height = tempCanvas.height + padding * 2 + labelHeight
+  canvas.height = tempCanvas.height + padding * 2
 
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -414,126 +326,107 @@ async function renderQrToCanvas(canvas: HTMLCanvasElement, text: string, label?:
     const x = padding + (tempCanvas.width - logoSize) / 2
     const y = padding + (tempCanvas.height - logoSize) / 2
 
-    if (config.logoBacking) {
-      const bPadding = logoSize * 0.12
-      ctx.fillStyle = config.bgColor
-      ctx.fillRect(x - bPadding, y - bPadding, logoSize + bPadding * 2, logoSize + bPadding * 2)
-    }
-    ctx.drawImage(logoImage.value, x, y, logoSize, logoSize)
-  }
+    // Always give the logo a white backing so it stays legible against
+    // the QR modules underneath it.
+    const backingPadding = logoSize * 0.12
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(x - backingPadding, y - backingPadding, logoSize + backingPadding * 2, logoSize + backingPadding * 2)
 
-  if (label) {
-    ctx.fillStyle = config.fgColor
-    ctx.font = `bold ${labelHeight * 0.6}px "Inter", "Nokora", sans-serif`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(label, canvas.width / 2, tempCanvas.height + padding + labelHeight / 2)
+    ctx.drawImage(logoImage.value, x, y, logoSize, logoSize)
   }
 }
 
-// --- Single mode ---
+// --- Stale-render guard: increments a token so an in-flight render is
+// discarded if a newer one starts (e.g. user drags the size slider fast) ---
+let renderToken = 0
+
+async function guardedRender(fn: () => Promise<void>) {
+  const token = ++renderToken
+  try {
+    await fn()
+  } catch (error) {
+    if (token === renderToken) {
+      console.error('QR generation failed:', error)
+      toast.error('Failed to generate the QR code. Try different settings.')
+    }
+  }
+}
+
+// --- Preview ---
 const previewCanvas = ref<HTMLCanvasElement | null>(null)
 
-async function updateSinglePreview() {
-  if (!config.menuUrl || !previewCanvas.value) return
-  const label = config.includeLabel ? config.labelText : undefined
-  await renderQrToCanvas(previewCanvas.value, config.menuUrl, label)
+async function updatePreview() {
+  if (!config.menuUrl) return
+  await renderQrToCanvas(previewCanvas.value!, config.menuUrl)
+}
+
+function downloadCanvas(canvas: HTMLCanvasElement, filename: string) {
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      toast.error('Could not export the image.')
+      return
+    }
+    const link = document.createElement('a')
+    link.download = filename
+    link.href = URL.createObjectURL(blob)
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+  })
 }
 
 function downloadSingle() {
   if (!previewCanvas.value) return
-  const link = document.createElement('a')
-  link.download = 'menu-qr-code.png'
-  link.href = previewCanvas.value.toDataURL('image/png')
-  link.click()
+  downloadCanvas(previewCanvas.value, 'menu-qr-code.png')
   toast.success('QR Code downloaded.')
 }
 
-// --- Batch mode (per-table QR codes) ---
-interface TableQr { table: number; dataUrl: string }
-const tableCanvases = ref<TableQr[]>([])
-
-function tableUrl(table: number) {
-  const base = getPublicMenuUrl(slugInput.value)
-  return `${base}?table=${table}`
+function printSingle() {
+  if (!previewCanvas.value) return
+  printDataUrls([{ dataUrl: previewCanvas.value.toDataURL('image/png'), alt: 'Menu QR' }])
 }
 
-async function updateBatchPreview() {
-  if (!config.menuUrl || tableParseError.value) {
-    tableCanvases.value = []
-    return
-  }
-
-  isGenerating.value = true
-  await nextTick()
-
-  const results: TableQr[] = []
-  for (const table of parsedTables.value) {
-    const canvas = document.createElement('canvas')
-    const label = config.includeLabel ? `Table ${table}` : undefined
-    await renderQrToCanvas(canvas, tableUrl(table), label)
-    results.push({ table, dataUrl: canvas.toDataURL('image/png') })
-  }
-
-  tableCanvases.value = results
-  isGenerating.value = false
-}
-
-function downloadTable(item: TableQr) {
-  const link = document.createElement('a')
-  link.download = `table-${item.table}-qr-code.png`
-  link.href = item.dataUrl
-  link.click()
-}
-
-async function downloadAllBatch() {
-  if (tableCanvases.value.length === 0) return
-  toast.info(`Downloading ${tableCanvases.value.length} QR codes...`)
-  for (const item of tableCanvases.value) {
-    downloadTable(item)
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-}
-
-function printBatch() {
-  if (tableCanvases.value.length === 0) return
-
+// --- Shared print helper: opens a print window, prints, then closes it ---
+function printDataUrls(items: { dataUrl: string; alt: string }[]) {
   const printWindow = window.open('', '_blank')
   if (!printWindow) {
     toast.error('Please allow popups to print QR codes.')
-  } else {
-    const imagesHtml = tableCanvases.value
-      .map(
-        (item) => `
+    return
+  }
+
+  const imagesHtml = items
+    .map(
+      (item) => `
       <div class="qr-card">
-        <img src="${item.dataUrl}" alt="Table ${item.table} QR" />
+        <img src="${item.dataUrl}" alt="${item.alt}" />
       </div>
     `,
-      )
-      .join('')
+    )
+    .join('')
 
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>Print QR Codes</title>
-          <style>
-            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nokora:wght@100..900&display=swap');
-            body { font-family: 'Inter', 'Nokora', sans-serif; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; padding: 20px; }
-            .qr-card { width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; border: 1px dashed #ccc; }
-            img { max-width: 90%; max-height: 90%; }
-            @media print { .qr-card { border: none; page-break-inside: avoid; } }
-          </style>
-        </head>
-        <body>${imagesHtml}</body>
-      </html>
-    `)
-    printWindow.document.close()
-    printWindow.focus()
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Print QR Codes</title>
+        <style>
+          body { font-family: 'Inter', 'Nokora', sans-serif; display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; padding: 20px; }
+          .qr-card { width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; border: 1px dashed #ccc; }
+          img { max-width: 90%; max-height: 90%; }
+          @media print { .qr-card { border: none; page-break-inside: avoid; } }
+        </style>
+      </head>
+      <body>${imagesHtml}</body>
+    </html>
+  `)
+  printWindow.document.close()
+  printWindow.focus()
 
-    setTimeout(() => {
-      printWindow.print()
-    }, 500)
-  }
+  // Close the popup once printing is done (or cancelled)
+  printWindow.addEventListener('afterprint', () => printWindow.close())
+
+  setTimeout(() => {
+    printWindow.print()
+  }, 500)
 }
 
 // --- Utilities ---
@@ -547,7 +440,13 @@ async function copyUrl() {
   }
 }
 
-// --- Reactivity: regenerate whenever relevant config changes ---
+// --- Reactivity: debounced regeneration on any relevant change ---
+let debounceTimer: ReturnType<typeof setTimeout> | undefined
+
+async function regenerate() {
+  await guardedRender(updatePreview)
+}
+
 watch(
   () => [
     config.menuUrl,
@@ -556,25 +455,32 @@ watch(
     config.size,
     config.errorCorrectionLevel,
     config.logoSizeRatio,
-    config.logoBacking,
-    config.includeLabel,
-    config.labelText,
     logoImage.value,
-    batchMode.value,
-    tableNumbersInput.value,
   ],
-  async () => {
-    await nextTick()
-    if (batchMode.value) {
-      await updateBatchPreview()
-    } else {
-      await updateSinglePreview()
-    }
+  () => {
+    // Debounce so dragging the size slider doesn't fire 60 renders/sec
+    clearTimeout(debounceTimer)
+    debounceTimer = setTimeout(regenerate, 150)
   },
-  { immediate: false },
 )
 
+let resizeObserver: ResizeObserver | undefined
+
 onMounted(() => {
-  updateSinglePreview()
+  regenerate()
+
+  // Re-render the preview if its canvas resizes (e.g. sidebar toggle)
+  if (previewCanvas.value) {
+    resizeObserver = new ResizeObserver(() => {
+      if (config.menuUrl) regenerate()
+    })
+    resizeObserver.observe(previewCanvas.value)
+  }
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(debounceTimer)
+  resizeObserver?.disconnect()
+  if (logoPreviewUrl.value) URL.revokeObjectURL(logoPreviewUrl.value)
 })
 </script>
