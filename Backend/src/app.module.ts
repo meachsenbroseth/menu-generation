@@ -10,6 +10,7 @@ import { MenuModule } from './menu/menu.module.js';
 import { UploadModule } from './upload/upload.module.js';
 import { BannerModule } from './banner/banner.module.js';
 import { InvoiceModule } from './invoice/invoice.module.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { InvoiceModule } from './invoice/invoice.module.js';
     UploadModule,
     BannerModule,
     InvoiceModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],
