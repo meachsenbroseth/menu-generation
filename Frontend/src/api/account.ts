@@ -32,8 +32,23 @@ export interface UpdatePasswordDto {
   newPassword: string
 }
 
+export interface SlugAvailabilityResponse {
+  available: boolean
+  reason?: string
+}
+
 export async function fetchAccount(): Promise<AccountData> {
   const { data } = await client.get<AccountData>('/account')
+  return data
+}
+
+export async function checkSlugAvailability(
+  slug: string,
+): Promise<SlugAvailabilityResponse> {
+  const { data } = await client.get<SlugAvailabilityResponse>(
+    '/account/settings/slug-availability',
+    { params: { slug } },
+  )
   return data
 }
 

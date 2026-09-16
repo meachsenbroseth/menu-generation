@@ -4,6 +4,7 @@ import {
   Patch,
   Delete,
   Body,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -26,6 +27,15 @@ export class AccountController {
   async getAccount(@Req() req: Request) {
     const userId = (req.user as any)?.id;
     return this.accountService.getAccount(userId);
+  }
+
+  @Get('settings/slug-availability')
+  async checkSlugAvailability(
+    @Req() req: Request,
+    @Query('slug') slug?: string,
+  ) {
+    const userId = (req.user as any)?.id;
+    return this.accountService.checkSlugAvailability(userId, slug);
   }
 
   @Patch('profile')

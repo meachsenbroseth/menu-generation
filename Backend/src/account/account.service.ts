@@ -74,6 +74,56 @@ export class AccountService {
     };
   }
 
+  // ─── checkSlugAvailability ─────────────────────────────────────────────────
+  async checkSlugAvailability(
+    userId: string,
+    rawSlug?: string,
+  ): Promise<{ available: boolean; reason?: string }> {
+    const slug = typeof rawSlug === 'string' ? rawSlug.trim() : '';
+
+    if (!slug) {
+      return {
+        available: false,
+        reason: 'Slug cannot be empty.',
+      };
+    }
+
+    const SLUG_REGEX = /^[a-z0-9-]+$/;
+    if (!SLUG_REGEX.test(slug)) {
+      return {
+        available: false,
+        reason: 'Slug can only contain lowercase letters, numbers, and hyphens.',
+      };
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { restaurant: true },
+    });
+    if (!user) throw new NotFoundException('User not found.');
+
+    // If the slug belongs to the user's current restaurant, report available
+    if (user.restaurant && user.restaurant.slug === slug) {
+      return { available: true };
+    }
+
+    const existing = await this.prisma.restaurant.findFirst({
+      where: {
+        slug,
+        ...(user.restaurantId ? { id: { not: user.restaurantId } } : {}),
+      },
+    });
+
+    if (existing) {
+      return {
+        available: false,
+        reason: 'This menu URL is already taken. Please choose another.',
+      };
+    }
+
+    return { available: true };
+  }
+
   // ─── updateProfile ──────────────────────────────────────────────────────────
   async updateProfile(userId: string, data: UpdateProfileDto) {
     const user = await this.prisma.user.findUnique({
@@ -139,11 +189,16 @@ export class AccountService {
 
     const targetSlug = data.restaurantSlug ?? data.slug;
     if (targetSlug && targetSlug !== user.restaurant.slug) {
-      const existing = await this.prisma.restaurant.findUnique({
-        where: { slug: targetSlug },
+      const existing = await this.prisma.restaurant.findFirst({
+        where: {
+          slug: targetSlug,
+          id: { not: user.restaurantId },
+        },
       });
-      if (existing && existing.id !== user.restaurantId) {
-        throw new ConflictException('Restaurant slug is already in use.');
+      if (existing) {
+        throw new ConflictException(
+          'This menu URL is already taken. Please choose another.',
+        );
       }
     }
 
@@ -157,37 +212,46 @@ export class AccountService {
     const currency = data.defaultCurrency ?? data.currency;
     const language = data.defaultLanguage ?? data.language;
 
-    const updatedRestaurant = await this.prisma.restaurant.update({
-      where: { id: user.restaurantId },
-      data: {
-        ...(data.restaurantName !== undefined ? { name: data.restaurantName } : {}),
-        ...(targetSlug !== undefined ? { slug: targetSlug } : {}),
-        ...(data.address !== undefined ? { address: data.address } : {}),
-        ...(data.logoUrl !== undefined ? { logoUrl: data.logoUrl } : {}),
-        ...(currency !== undefined ? { defaultCurrency: currency } : {}),
-        ...(language !== undefined ? { defaultLanguage: language } : {}),
-        ...(data.roundingMode !== undefined ? { roundingMode: data.roundingMode } : {}),
-        ...(data.taxId !== undefined ? { taxId: data.taxId } : {}),
-        ...(data.invoicePrefix !== undefined ? { invoicePrefix: data.invoicePrefix } : {}),
-        ...(data.menuTemplate !== undefined ? { menuTemplate: data.menuTemplate } : {}),
-      },
-    });
+    try {
+      const updatedRestaurant = await this.prisma.restaurant.update({
+        where: { id: user.restaurantId },
+        data: {
+          ...(data.restaurantName !== undefined ? { name: data.restaurantName } : {}),
+          ...(targetSlug !== undefined ? { slug: targetSlug } : {}),
+          ...(data.address !== undefined ? { address: data.address } : {}),
+          ...(data.logoUrl !== undefined ? { logoUrl: data.logoUrl } : {}),
+          ...(currency !== undefined ? { defaultCurrency: currency } : {}),
+          ...(language !== undefined ? { defaultLanguage: language } : {}),
+          ...(data.roundingMode !== undefined ? { roundingMode: data.roundingMode } : {}),
+          ...(data.taxId !== undefined ? { taxId: data.taxId } : {}),
+          ...(data.invoicePrefix !== undefined ? { invoicePrefix: data.invoicePrefix } : {}),
+          ...(data.menuTemplate !== undefined ? { menuTemplate: data.menuTemplate } : {}),
+        },
+      });
 
-    return {
-      restaurant: {
-        id: updatedRestaurant.id,
-        name: updatedRestaurant.name,
-        slug: updatedRestaurant.slug,
-        address: updatedRestaurant.address ?? '',
-        logoUrl: updatedRestaurant.logoUrl ?? '',
-        defaultCurrency: updatedRestaurant.defaultCurrency,
-        defaultLanguage: updatedRestaurant.defaultLanguage,
-        roundingMode: updatedRestaurant.roundingMode,
-        taxId: updatedRestaurant.taxId ?? '',
-        invoicePrefix: updatedRestaurant.invoicePrefix,
-        menuTemplate: updatedRestaurant.menuTemplate,
-      },
-    };
+      return {
+        restaurant: {
+          id: updatedRestaurant.id,
+          name: updatedRestaurant.name,
+          slug: updatedRestaurant.slug,
+          address: updatedRestaurant.address ?? '',
+          logoUrl: updatedRestaurant.logoUrl ?? '',
+          defaultCurrency: updatedRestaurant.defaultCurrency,
+          defaultLanguage: updatedRestaurant.defaultLanguage,
+          roundingMode: updatedRestaurant.roundingMode,
+          taxId: updatedRestaurant.taxId ?? '',
+          invoicePrefix: updatedRestaurant.invoicePrefix,
+          menuTemplate: updatedRestaurant.menuTemplate,
+        },
+      };
+    } catch (err: any) {
+      if (err.code === 'P2002') {
+        throw new ConflictException(
+          'This menu URL is already taken. Please choose another.',
+        );
+      }
+      throw err;
+    }
   }
 
   // ─── updatePassword ─────────────────────────────────────────────────────────

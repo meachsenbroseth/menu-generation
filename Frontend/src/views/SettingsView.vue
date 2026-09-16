@@ -72,6 +72,26 @@
                     @blur="normalizeSlug"
                   />
                 </div>
+
+                <!-- Inline slug availability indicator -->
+                <div v-if="isCheckingSlug" class="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Loader2 class="size-3.5 animate-spin" />
+                  <span>Checking availability...</span>
+                </div>
+                <div
+                  v-else-if="settings.restaurantSlug !== initialSettings.restaurantSlug && slugStatus === 'available'"
+                  class="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+                >
+                  <Check class="size-3.5" />
+                  <span>Available</span>
+                </div>
+                <p
+                  v-else-if="settings.restaurantSlug !== initialSettings.restaurantSlug && (slugStatus === 'taken' || slugError)"
+                  class="text-xs text-destructive"
+                >
+                  {{ slugError || 'This menu URL is already taken. Please choose another.' }}
+                </p>
+
                 <p class="text-xs text-muted-foreground">
                   Public menu link: <span class="font-mono text-foreground">{{ getPublicMenuUrl(settings.restaurantSlug) }}</span>
                 </p>
@@ -215,7 +235,7 @@
           :class="{ 'opacity-0 translate-y-4 pointer-events-none': !isDirty }"
         >
           <span v-if="savedAt" class="text-xs text-muted-foreground">Last saved {{ savedAt }}</span>
-          <Button :disabled="!isDirty || saving" @click="saveSettings">
+          <Button :disabled="!isDirty || saving || isCheckingSlug || isSlugTaken" @click="saveSettings">
             <Loader2 v-if="saving" class="mr-1 size-4 animate-spin" />
             Save changes
           </Button>
@@ -226,7 +246,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -245,10 +266,11 @@ import {
   Monitor,
   Upload,
   Store,
+  Check,
 } from '@lucide/vue'
 import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
-import { fetchAccount, updateProfile, updateSettings } from '@/api/account'
+import { fetchAccount, updateProfile, updateSettings, checkSlugAvailability } from '@/api/account'
 import { uploadImage, deleteImage } from '@/api/upload'
 import { APP_URL, getPublicMenuUrl } from '@/lib/urls'
 
@@ -293,6 +315,81 @@ const initialSettings = reactive({
 })
 
 const settings = reactive({ ...initialSettings })
+
+// --- Slug availability validation state ---
+const isCheckingSlug = ref(false)
+const slugStatus = ref<'idle' | 'available' | 'taken'>('idle')
+const slugError = ref('')
+
+const isSlugTaken = computed(() => {
+  if (settings.restaurantSlug === initialSettings.restaurantSlug) return false
+  return slugStatus.value === 'taken' || !!slugError.value
+})
+
+const checkAvailabilityDebounced = useDebounceFn(async (targetSlug: string) => {
+  // If slug has reverted to the initial/loaded slug
+  if (targetSlug === initialSettings.restaurantSlug) {
+    if (settings.restaurantSlug === targetSlug) {
+      isCheckingSlug.value = false
+      slugStatus.value = 'idle'
+      slugError.value = ''
+    }
+    return
+  }
+
+  // Format check: empty
+  if (!targetSlug.trim()) {
+    if (settings.restaurantSlug === targetSlug) {
+      isCheckingSlug.value = false
+      slugStatus.value = 'taken'
+      slugError.value = 'Slug cannot be empty.'
+    }
+    return
+  }
+
+  try {
+    const res = await checkSlugAvailability(targetSlug)
+    if (settings.restaurantSlug === targetSlug) {
+      if (res.available) {
+        slugStatus.value = 'available'
+        slugError.value = ''
+      } else {
+        slugStatus.value = 'taken'
+        slugError.value = res.reason || 'This menu URL is already taken. Please choose another.'
+      }
+    }
+  } catch (err: any) {
+    if (settings.restaurantSlug === targetSlug) {
+      slugStatus.value = 'taken'
+      slugError.value = err?.response?.data?.message || 'Error checking slug availability.'
+    }
+  } finally {
+    if (settings.restaurantSlug === targetSlug) {
+      isCheckingSlug.value = false
+    }
+  }
+}, 450)
+
+watch(
+  () => settings.restaurantSlug,
+  (newSlug) => {
+    if (isLoading.value) return
+
+    // If the slug hasn't changed from what was already loaded, skip check entirely
+    if (newSlug === initialSettings.restaurantSlug) {
+      ;(checkAvailabilityDebounced as any).cancel?.()
+      isCheckingSlug.value = false
+      slugStatus.value = 'idle'
+      slugError.value = ''
+      return
+    }
+
+    isCheckingSlug.value = true
+    slugStatus.value = 'idle'
+    slugError.value = ''
+    checkAvailabilityDebounced(newSlug)
+  },
+)
 
 onMounted(async () => {
   try {
@@ -447,10 +544,20 @@ async function saveSettings() {
     Object.assign(initialSettings, { ...settings })
     initialLogoUrl.value = logoPreviewUrl.value
     savedAt.value = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    isCheckingSlug.value = false
+    slugStatus.value = 'idle'
+    slugError.value = ''
     toast.success('Settings saved successfully.')
   } catch (err: any) {
-    const msg = err?.response?.data?.message ?? 'Failed to save settings.'
-    toast.error(typeof msg === 'string' ? msg : 'Failed to save settings.')
+    if (err?.response?.status === 409) {
+      const msg = err?.response?.data?.message || 'This menu URL is already taken. Please choose another.'
+      slugStatus.value = 'taken'
+      slugError.value = msg
+      toast.error(msg)
+    } else {
+      const msg = err?.response?.data?.message ?? 'Failed to save settings.'
+      toast.error(typeof msg === 'string' ? msg : 'Failed to save settings.')
+    }
   } finally {
     saving.value = false
   }
