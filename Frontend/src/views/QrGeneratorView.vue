@@ -30,7 +30,7 @@
 
             <div class="flex items-center gap-2 rounded-md border bg-muted/40 p-3">
               <code class="flex-1 truncate text-sm">{{ config.menuUrl || '—' }}</code>
-              <Button variant="outline" size="icon" class="shrink-0" @click="copyUrl" :disabled="!config.menuUrl">
+              <Button variant="outline" size="icon" class="shrink-0" :disabled="!config.menuUrl" @click="copyUrl">
                 <Copy class="size-4" />
               </Button>
             </div>
@@ -41,47 +41,24 @@
         <Card>
           <CardHeader>
             <CardTitle>Style</CardTitle>
-            <CardDescription>Colors, size, and error correction for printing.</CardDescription>
+            <CardDescription>Foreground and background colors for printing.</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4">
             <div class="grid grid-cols-2 gap-4">
               <div class="grid gap-1.5">
-                <Label for="fg-color">Foreground</Label>
+                <Label for="fg-color">Foreground (QR modules)</Label>
                 <div class="flex items-center gap-2">
                   <input id="fg-color" v-model="config.fgColor" type="color" class="h-9 w-9 shrink-0 cursor-pointer rounded border" />
-                  <Input v-model="config.fgColor" class="w-full" />
+                  <Input v-model="config.fgColor" class="w-full font-mono text-xs" />
                 </div>
               </div>
               <div class="grid gap-1.5">
                 <Label for="bg-color">Background</Label>
                 <div class="flex items-center gap-2">
                   <input id="bg-color" v-model="config.bgColor" type="color" class="h-9 w-9 shrink-0 cursor-pointer rounded border" />
-                  <Input v-model="config.bgColor" class="w-full" />
+                  <Input v-model="config.bgColor" class="w-full font-mono text-xs" />
                 </div>
               </div>
-            </div>
-
-            <div class="grid gap-1.5">
-              <Label for="size">Resolution: {{ config.size }}px</Label>
-              <input id="size" v-model.number="config.size" type="range" min="400" max="1200" step="100" class="w-full accent-sidebar-primary" />
-            </div>
-
-            <Separator />
-
-            <div class="grid gap-1.5">
-              <Label for="ecl">Error correction</Label>
-              <Select v-model="config.errorCorrectionLevel">
-                <SelectTrigger id="ecl"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="L">Low (7%) — smallest code</SelectItem>
-                  <SelectItem value="M">Medium (15%)</SelectItem>
-                  <SelectItem value="Q">Quartile (25%)</SelectItem>
-                  <SelectItem value="H">High (30%) — recommended with a logo</SelectItem>
-                </SelectContent>
-              </Select>
-              <p v-if="hasLogo && config.errorCorrectionLevel !== 'H'" class="text-xs text-amber-600">
-                A logo covers part of the code — "High" is recommended so it still scans reliably.
-              </p>
             </div>
           </CardContent>
         </Card>
@@ -98,7 +75,7 @@
                 v-if="logoPreviewUrl"
                 class="flex size-14 shrink-0 items-center justify-center rounded-md border bg-muted p-1"
               >
-                <img :src="logoPreviewUrl" alt="Logo preview" class="max-h-full max-w-full rounded" />
+                <img :src="logoPreviewUrl" alt="Logo preview" class="max-h-full max-w-full rounded object-contain" />
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" @click="triggerLogoUpload">
@@ -112,9 +89,14 @@
             </div>
 
             <div v-if="hasLogo" class="grid gap-1.5">
-              <Label for="logo-size">Logo size: {{ config.logoSizeRatio }}%</Label>
-              <input id="logo-size" v-model.number="config.logoSizeRatio" type="range" min="10" max="30" step="1" class="w-full accent-sidebar-primary" />
-              <p class="text-xs text-muted-foreground">Keep under 30% of the code so it still scans.</p>
+              <div class="flex items-center justify-between">
+                <Label for="logo-size">Logo size: {{ config.logoSizeRatio }}%</Label>
+                <span class="text-xs text-muted-foreground">Safe maximum: 24%</span>
+              </div>
+              <input id="logo-size" v-model.number="config.logoSizeRatio" type="range" min="10" max="24" step="1" class="w-full accent-sidebar-primary" />
+              <p class="text-xs text-muted-foreground">
+                Capped at 24% with rounded backing to guarantee the logo stays safely within the 30% error-recovery capacity.
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -125,7 +107,7 @@
         <Card>
           <CardHeader>
             <CardTitle>Preview</CardTitle>
-            <CardDescription>Scan with your phone to test before printing.</CardDescription>
+            <CardDescription>Scan with your phone camera to test before printing.</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col items-center gap-4">
             <div v-if="!config.menuUrl" class="flex h-64 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center">
@@ -134,7 +116,9 @@
             </div>
 
             <template v-else>
-              <canvas ref="previewCanvas" class="max-w-full rounded-md border" />
+              <div class="flex w-full items-center justify-center p-2 bg-muted/20 rounded-lg">
+                <canvas ref="previewCanvas" class="max-w-full aspect-square rounded-md border shadow-xs" />
+              </div>
               <div class="flex w-full gap-2">
                 <Button class="flex-1" @click="downloadSingle">
                   <Download class="mr-1 size-4" /> Download PNG
@@ -159,13 +143,15 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Upload, Download, QrCode, Copy, Printer } from '@lucide/vue'
 import { APP_URL, getPublicMenuUrl } from '@/lib/urls'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
+
+// Fixed sensible defaults: 800px print-ready resolution and High (30%) error correction
+const QR_SIZE = 800
+const QR_ERROR_CORRECTION_LEVEL = 'H'
 
 function slugify(value: string) {
   return value
@@ -197,23 +183,17 @@ function normalizeSlug() {
 const activeSlug = computed(() => slugify(slugInput.value))
 
 // --- Config (persisted to localStorage so settings survive reloads) ---
-type ErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H'
-
 const STORAGE_KEY = 'qr-generator-config'
 
 interface QrConfig {
   fgColor: string
   bgColor: string
-  size: number
-  errorCorrectionLevel: ErrorCorrectionLevel
   logoSizeRatio: number
 }
 
 const configDefaults: QrConfig = {
   fgColor: '#0A400C',
   bgColor: '#FFFFFF',
-  size: 600,
-  errorCorrectionLevel: 'H',
   logoSizeRatio: 20,
 }
 
@@ -260,6 +240,17 @@ const logoPreviewUrl = ref('')
 const logoImage = ref<HTMLImageElement | null>(null)
 const hasLogo = computed(() => !!logoImage.value)
 
+watch(
+  hasLogo,
+  (active) => {
+    // Clamp logo size ratio if saved config had an unsafe value
+    if (active && config.logoSizeRatio > 24) {
+      config.logoSizeRatio = 20
+    }
+  },
+  { immediate: true },
+)
+
 function triggerLogoUpload() {
   logoInput.value?.click()
 }
@@ -277,7 +268,7 @@ function onLogoSelected(event: Event) {
   img.onload = () => {
     logoPreviewUrl.value = url
     logoImage.value = img
-    if (config.errorCorrectionLevel !== 'H') config.errorCorrectionLevel = 'H'
+    if (config.logoSizeRatio > 24) config.logoSizeRatio = 20
     toast.success('Logo uploaded successfully.')
   }
   img.onerror = () => {
@@ -297,47 +288,89 @@ function removeLogo() {
   if (logoInput.value) logoInput.value.value = ''
 }
 
+// Helper: draw rounded rectangle for logo backing to avoid blocking corner modules
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  ctx.beginPath()
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r)
+  } else {
+    ctx.moveTo(x + r, y)
+    ctx.lineTo(x + w - r, y)
+    ctx.arcTo(x + w, y, x + w, y + r, r)
+    ctx.lineTo(x + w, y + h - r)
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r)
+    ctx.lineTo(x + r, y + h)
+    ctx.arcTo(x, y + h, x, y + h - r, r)
+    ctx.lineTo(x, y + r)
+    ctx.arcTo(x, y, x + r, y, r)
+  }
+  ctx.closePath()
+}
+
 // --- Core render: draws QR + optional logo onto the given canvas ---
 async function renderQrToCanvas(canvas: HTMLCanvasElement, text: string) {
+  const sanitizedUrl = encodeURI(text.trim())
+
+  // Render QR symbol with ISO/IEC 18004 compliant 4-module quiet zone (margin: 4)
+  // Hardcoded fixed resolution of 800px and 'H' (30%) error correction for optimal print & scan reliability
   const tempCanvas = document.createElement('canvas')
-  await QRCode.toCanvas(tempCanvas, text, {
-    width: config.size,
-    margin: 2,
-    errorCorrectionLevel: config.errorCorrectionLevel,
+  await QRCode.toCanvas(tempCanvas, sanitizedUrl, {
+    width: QR_SIZE,
+    margin: 4, // 4-module quiet zone standard for reliable camera detection
+    errorCorrectionLevel: QR_ERROR_CORRECTION_LEVEL,
     color: {
       dark: config.fgColor,
       light: config.bgColor,
     },
   })
 
-  const padding = config.size * 0.05
-  canvas.width = tempCanvas.width + padding * 2
-  canvas.height = tempCanvas.height + padding * 2
+  // Keep canvas buffer synchronized with requested resolution
+  if (canvas.width !== tempCanvas.width || canvas.height !== tempCanvas.height) {
+    canvas.width = tempCanvas.width
+    canvas.height = tempCanvas.height
+  }
 
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
   ctx.fillStyle = config.bgColor
   ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.drawImage(tempCanvas, padding, padding)
+  ctx.drawImage(tempCanvas, 0, 0)
 
+  // Overlay centered logo with a soft rounded backing
   if (logoImage.value) {
-    const logoSize = (tempCanvas.width * config.logoSizeRatio) / 100
-    const x = padding + (tempCanvas.width - logoSize) / 2
-    const y = padding + (tempCanvas.height - logoSize) / 2
+    // Clamp logo ratio to max 24% to stay safely under the 30% H-level threshold
+    const safeRatio = Math.min(config.logoSizeRatio, 24)
+    const logoSize = (tempCanvas.width * safeRatio) / 100
+    const x = (tempCanvas.width - logoSize) / 2
+    const y = (tempCanvas.height - logoSize) / 2
 
-    // Always give the logo a white backing so it stays legible against
-    // the QR modules underneath it.
-    const backingPadding = logoSize * 0.12
-    ctx.fillStyle = '#FFFFFF'
-    ctx.fillRect(x - backingPadding, y - backingPadding, logoSize + backingPadding * 2, logoSize + backingPadding * 2)
+    // Rounded backing with 8% padding matches the QR background color
+    const backingPadding = Math.round(logoSize * 0.08)
+    const backingX = x - backingPadding
+    const backingY = y - backingPadding
+    const backingW = logoSize + backingPadding * 2
+    const backingH = logoSize + backingPadding * 2
+    const cornerRadius = Math.max(4, Math.round(backingW * 0.12))
 
+    ctx.fillStyle = config.bgColor || '#FFFFFF'
+    drawRoundedRect(ctx, backingX, backingY, backingW, backingH, cornerRadius)
+    ctx.fill()
+
+    // Draw the logo image
     ctx.drawImage(logoImage.value, x, y, logoSize, logoSize)
   }
 }
 
 // --- Stale-render guard: increments a token so an in-flight render is
-// discarded if a newer one starts (e.g. user drags the size slider fast) ---
+// discarded if a newer one starts ---
 let renderToken = 0
 
 async function guardedRender(fn: () => Promise<void>) {
@@ -356,8 +389,8 @@ async function guardedRender(fn: () => Promise<void>) {
 const previewCanvas = ref<HTMLCanvasElement | null>(null)
 
 async function updatePreview() {
-  if (!config.menuUrl) return
-  await renderQrToCanvas(previewCanvas.value!, config.menuUrl)
+  if (!config.menuUrl || !previewCanvas.value) return
+  await renderQrToCanvas(previewCanvas.value, config.menuUrl)
 }
 
 function downloadCanvas(canvas: HTMLCanvasElement, filename: string) {
@@ -452,35 +485,21 @@ watch(
     config.menuUrl,
     config.fgColor,
     config.bgColor,
-    config.size,
-    config.errorCorrectionLevel,
     config.logoSizeRatio,
     logoImage.value,
   ],
   () => {
-    // Debounce so dragging the size slider doesn't fire 60 renders/sec
     clearTimeout(debounceTimer)
-    debounceTimer = setTimeout(regenerate, 150)
+    debounceTimer = setTimeout(regenerate, 120)
   },
 )
 
-let resizeObserver: ResizeObserver | undefined
-
 onMounted(() => {
   regenerate()
-
-  // Re-render the preview if its canvas resizes (e.g. sidebar toggle)
-  if (previewCanvas.value) {
-    resizeObserver = new ResizeObserver(() => {
-      if (config.menuUrl) regenerate()
-    })
-    resizeObserver.observe(previewCanvas.value)
-  }
 })
 
 onBeforeUnmount(() => {
   clearTimeout(debounceTimer)
-  resizeObserver?.disconnect()
   if (logoPreviewUrl.value) URL.revokeObjectURL(logoPreviewUrl.value)
 })
 </script>
