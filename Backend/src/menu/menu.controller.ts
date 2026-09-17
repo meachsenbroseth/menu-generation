@@ -26,7 +26,11 @@ export class MenuController {
   constructor(private readonly menuService: MenuService) {}
 
   private getRestaurantId(req: Request): string {
-    const restaurantId = (req.user as any)?.restaurantId;
+    const user = (req.user as any);
+    if (user?.role === 'ADMIN') {
+      throw new ForbiddenException('Admin users cannot access restaurant features.');
+    }
+    const restaurantId = user?.restaurantId;
     if (!restaurantId) {
       throw new ForbiddenException('No restaurant associated with this user.');
     }

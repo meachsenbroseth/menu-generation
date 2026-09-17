@@ -1,0 +1,110 @@
+import type { UserRole, UserStatus } from './auth'
+
+export interface Plan {
+  id: string
+  name: string
+  price: number
+  description?: string | null
+  userCount?: number
+}
+
+export interface PlanBreakdown {
+  id: string
+  name: string
+  price: number
+  count: number
+}
+
+export interface AdminSummary {
+  totalUsers: number
+  newSignupsThisWeek: number
+  activeUsers: number
+  suspendedUsers: number
+  totalRestaurants: number
+  totalInvoices: number
+  plansBreakdown: PlanBreakdown[]
+}
+
+export interface AdminUserListItem {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  status: UserStatus
+  phone: string | null
+  avatar: string | null
+  createdAt: string
+  updatedAt: string
+  plan: {
+    id: string
+    name: string
+    price: number
+  }
+  restaurant: {
+    id: string
+    name: string
+    slug: string
+  } | null
+}
+
+export interface AdminInvoiceSnapshot {
+  id: string
+  invoiceNumber: string
+  totalUsd: number | string
+  totalKhr: number
+  paymentMethod: string
+  status: string
+  createdAt: string
+}
+
+export interface AdminUserDetail {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  status: UserStatus
+  phone: string | null
+  avatar: string | null
+  createdAt: string
+  updatedAt: string
+  plan: {
+    id: string
+    name: string
+    price: number
+    description?: string | null
+  }
+  restaurant: {
+    id: string
+    name: string
+    slug: string
+    address: string | null
+    logoUrl: string | null
+    defaultCurrency: string
+    defaultLanguage: string
+    roundingMode: string
+    invoicePrefix: string
+    createdAt: string
+    _count: {
+      categories: number
+      menuItems: number
+      invoices: number
+    }
+    invoices: AdminInvoiceSnapshot[]
+  } | null
+}
+
+export interface AdminUsersQuery {
+  page?: number
+  limit?: number
+  search?: string
+  plan?: string
+  status?: string
+}
+
+export interface PaginatedUsersResponse {
+  users: AdminUserListItem[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}

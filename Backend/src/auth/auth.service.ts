@@ -64,10 +64,23 @@ export class AuthService {
     const count = await this.prisma.restaurant.count({ where: { slug: { startsWith: slug } } });
     if (count > 0) slug = `${slug}-${count}`;
 
+    // Ensure Starter plan exists
+    let starterPlan = await this.prisma.plan.findUnique({ where: { name: 'Starter' } });
+    if (!starterPlan) {
+      starterPlan = await this.prisma.plan.create({
+        data: { name: 'Starter', price: 0, description: 'Free forever plan' },
+      });
+    }
+
     // Interactive transaction using the raw client to avoid typing issues
     const result = await this.prisma.client.$transaction(async (tx) => {
       const newUser = await tx.user.create({
-        data: { email, passwordHash, name },
+        data: {
+          email,
+          passwordHash,
+          name,
+          planId: starterPlan.id,
+        },
       });
       const restaurant = await tx.restaurant.create({
         data: { name: restaurantName, slug, ownerId: newUser.id },
@@ -75,6 +88,7 @@ export class AuthService {
       const updatedUser = await tx.user.update({
         where: { id: newUser.id },
         data: { restaurantId: restaurant.id },
+        include: { plan: true },
       });
       return { user: updatedUser, restaurant };
     });
@@ -84,6 +98,10 @@ export class AuthService {
       id: result.user.id,
       email: result.user.email,
       name: result.user.name,
+      role: result.user.role,
+      status: result.user.status,
+      plan: result.user.plan?.name ?? 'Starter',
+      planPrice: result.user.plan ? Number(result.user.plan.price) : 0,
       restaurantId: result.user.restaurantId,
       restaurantName: result.restaurant.name,
       restaurantSlug: result.restaurant.slug,
@@ -94,9 +112,18 @@ export class AuthService {
   async login(email: string, password: string, res: Response) {
     const user = await this.prisma.user.findUnique({
       where: { email },
-      include: { restaurant: { select: { name: true, slug: true } } },
+      include: {
+        restaurant: { select: { name: true, slug: true } },
+        plan: { select: { id: true, name: true, price: true } },
+      },
     });
-    if (!user) throw new UnauthorizedException('Invalid email or password.');
+    if (!user || user.deletedAt !== null) {
+      throw new UnauthorizedException('Invalid email or password.');
+    }
+
+    if (user.status === 'SUSPENDED') {
+      throw new UnauthorizedException('Your account has been suspended. Please contact support.');
+    }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) throw new UnauthorizedException('Invalid email or password.');
@@ -106,6 +133,10 @@ export class AuthService {
       id: user.id,
       email: user.email,
       name: user.name,
+      role: user.role,
+      status: user.status,
+      plan: user.plan?.name ?? 'Starter',
+      planPrice: user.plan ? Number(user.plan.price) : 0,
       restaurantId: user.restaurantId,
       restaurantName: user.restaurant?.name ?? null,
       restaurantSlug: user.restaurant?.slug ?? null,
@@ -151,6 +182,10 @@ export class AuthService {
     });
 
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: record.userId } });
+    if (user.deletedAt !== null || user.status === 'SUSPENDED') {
+      throw new UnauthorizedException('Invalid or suspended user account.');
+    }
+
     await this.issueTokens(user, res);
     return { ok: true };
   }

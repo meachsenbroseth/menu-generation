@@ -1,0 +1,895 @@
+<template>
+  <div class="flex flex-col gap-8 pb-12">
+    <!-- Header -->
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Super-Admin Dashboard
+          </h1>
+          <Badge variant="outline" class="border-primary/40 bg-primary/10 text-xs font-semibold text-primary">
+            System Admin
+          </Badge>
+        </div>
+        <p class="text-sm text-muted-foreground mt-1">
+          Monitor platform tenants, user accounts, subscription tiers, and system access.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          class="h-9 gap-1.5"
+          :disabled="adminStore.isLoadingUsers || adminStore.isLoadingSummary"
+          @click="refreshData"
+        >
+          <RefreshCw
+            class="size-3.5"
+            :class="{ 'animate-spin': adminStore.isLoadingUsers || adminStore.isLoadingSummary }"
+          />
+          <span>Refresh</span>
+        </Button>
+      </div>
+    </div>
+
+    <!-- ─── 1. Summary Cards ──────────────────────────────────────────────── -->
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <!-- Total Users -->
+      <Card class="border-border/60 shadow-xs">
+        <CardHeader class="flex flex-row items-center justify-between pb-2">
+          <CardTitle class="text-sm font-medium text-muted-foreground">Total Users</CardTitle>
+          <div class="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Users class="size-4" />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div v-if="adminStore.isLoadingSummary" class="space-y-1">
+            <Skeleton class="h-8 w-20" />
+            <Skeleton class="h-4 w-32" />
+          </div>
+          <div v-else>
+            <div class="text-2xl font-bold tracking-tight">
+              {{ adminStore.summary?.totalUsers ?? 0 }}
+            </div>
+            <p class="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+              <span class="font-medium text-foreground">{{ adminStore.summary?.totalRestaurants ?? 0 }}</span>
+              restaurants registered
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <!-- Active Plans Breakdown -->
+      <Card class="border-border/60 shadow-xs">
+        <CardHeader class="flex flex-row items-center justify-between pb-2">
+          <CardTitle class="text-sm font-medium text-muted-foreground">Plans Breakdown</CardTitle>
+          <div class="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
+            <CreditCard class="size-4" />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div v-if="adminStore.isLoadingSummary" class="space-y-1">
+            <Skeleton class="h-8 w-28" />
+            <Skeleton class="h-4 w-36" />
+          </div>
+          <div v-else class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <Badge
+                v-for="plan in adminStore.summary?.plansBreakdown"
+                :key="plan.name"
+                variant="secondary"
+                class="px-2.5 py-0.5 text-xs font-medium"
+                :class="plan.name === 'Grow' ? 'bg-primary/15 text-primary border-primary/20' : 'bg-muted text-muted-foreground'"
+              >
+                {{ plan.name }}: <span class="ml-1 font-bold">{{ plan.count }}</span>
+              </Badge>
+            </div>
+            <p class="text-xs text-muted-foreground">
+              Starter ($0/mo) vs Grow ($19/mo)
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <!-- New Signups This Week -->
+      <Card class="border-border/60 shadow-xs">
+        <CardHeader class="flex flex-row items-center justify-between pb-2">
+          <CardTitle class="text-sm font-medium text-muted-foreground">New Signups (7d)</CardTitle>
+          <div class="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
+            <UserPlus class="size-4" />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div v-if="adminStore.isLoadingSummary" class="space-y-1">
+            <Skeleton class="h-8 w-16" />
+            <Skeleton class="h-4 w-28" />
+          </div>
+          <div v-else>
+            <div class="text-2xl font-bold tracking-tight">
+              +{{ adminStore.summary?.newSignupsThisWeek ?? 0 }}
+            </div>
+            <p class="text-xs text-muted-foreground mt-1">
+              Registered in the past 7 days
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <!-- Account Status Ratio -->
+      <Card class="border-border/60 shadow-xs">
+        <CardHeader class="flex flex-row items-center justify-between pb-2">
+          <CardTitle class="text-sm font-medium text-muted-foreground">Account Status</CardTitle>
+          <div class="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
+            <ShieldCheck class="size-4" />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div v-if="adminStore.isLoadingSummary" class="space-y-1">
+            <Skeleton class="h-8 w-24" />
+            <Skeleton class="h-4 w-32" />
+          </div>
+          <div v-else>
+            <div class="flex items-center gap-2">
+              <span class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+                {{ adminStore.summary?.activeUsers ?? 0 }}
+              </span>
+              <span class="text-xs text-muted-foreground">active</span>
+              <span class="text-muted-foreground">/</span>
+              <span class="text-lg font-semibold text-destructive">
+                {{ adminStore.summary?.suspendedUsers ?? 0 }}
+              </span>
+              <span class="text-xs text-muted-foreground">suspended</span>
+            </div>
+            <p class="text-xs text-muted-foreground mt-1">
+              All platform tenants
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+
+    <!-- ─── 2. Search, Filter & Users Table ───────────────────────────────── -->
+    <Card class="border-border/70 shadow-xs overflow-hidden">
+      <CardHeader class="border-b border-border/40 pb-4">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle class="text-lg font-semibold">User Management</CardTitle>
+            <CardDescription class="text-xs mt-0.5">
+              Search by user name, email, restaurant name, or slug.
+            </CardDescription>
+          </div>
+
+          <!-- Controls: Search & Filters -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Search bar -->
+            <div class="relative w-full sm:w-64">
+              <Search class="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+              <Input
+                v-model="searchQueryInput"
+                placeholder="Search users or restaurants..."
+                class="h-9 pl-8 text-xs sm:text-sm"
+                @keyup.enter="handleSearch"
+              />
+            </div>
+
+            <!-- Plan Filter -->
+            <Select v-model="adminStore.selectedPlan" @update:model-value="handleFilterChange">
+              <SelectTrigger class="h-9 w-32 text-xs">
+                <SelectValue placeholder="All Plans" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Plans</SelectItem>
+                <SelectItem value="Starter">Starter ($0)</SelectItem>
+                <SelectItem value="Grow">Grow ($19)</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <!-- Status Filter -->
+            <Select v-model="adminStore.selectedStatus" @update:model-value="handleFilterChange">
+              <SelectTrigger class="h-9 w-32 text-xs">
+                <SelectValue placeholder="All Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="ACTIVE">Active</SelectItem>
+                <SelectItem value="SUSPENDED">Suspended</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Button
+              v-if="hasActiveFilters"
+              variant="ghost"
+              size="sm"
+              class="h-9 text-xs text-muted-foreground hover:text-foreground"
+              @click="resetFilters"
+            >
+              Reset
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent class="p-0">
+        <!-- Loading state -->
+        <div v-if="adminStore.isLoadingUsers" class="space-y-3 p-6">
+          <div v-for="i in 5" :key="i" class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <Skeleton class="size-9 rounded-full" />
+              <div class="space-y-1">
+                <Skeleton class="h-4 w-36" />
+                <Skeleton class="h-3 w-48" />
+              </div>
+            </div>
+            <Skeleton class="h-6 w-20 rounded-full" />
+            <Skeleton class="h-6 w-16 rounded-full" />
+            <Skeleton class="h-8 w-20" />
+          </div>
+        </div>
+
+        <!-- Empty state -->
+        <div
+          v-else-if="adminStore.users.length === 0"
+          class="flex flex-col items-center justify-center py-16 text-center px-4"
+        >
+          <div class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground mb-3">
+            <Users class="size-6" />
+          </div>
+          <h3 class="text-sm font-semibold text-foreground">No users found</h3>
+          <p class="text-xs text-muted-foreground max-w-sm mt-1">
+            No user records match your search criteria or filter conditions.
+          </p>
+          <Button
+            v-if="hasActiveFilters"
+            variant="outline"
+            size="sm"
+            class="mt-4 text-xs"
+            @click="resetFilters"
+          >
+            Clear Filters
+          </Button>
+        </div>
+
+        <!-- Users Table -->
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="border-b border-border/50 bg-muted/40 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <tr>
+                <th class="py-3.5 pl-6 pr-3">User</th>
+                <th class="px-3 py-3.5">Restaurant</th>
+                <th class="px-3 py-3.5">Plan</th>
+                <th class="px-3 py-3.5">Status</th>
+                <th class="px-3 py-3.5">Role</th>
+                <th class="px-3 py-3.5">Joined Date</th>
+                <th class="py-3.5 pl-3 pr-6 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border/40">
+              <tr
+                v-for="user in adminStore.users"
+                :key="user.id"
+                class="hover:bg-muted/30 transition-colors group cursor-pointer"
+                @click="adminStore.openUserDrawer(user.id)"
+              >
+                <!-- User Name & Email -->
+                <td class="py-3.5 pl-6 pr-3">
+                  <div class="flex items-center gap-3">
+                    <Avatar class="size-8 rounded-full border border-border/60">
+                      <AvatarImage :src="user.avatar || ''" :alt="user.name" />
+                      <AvatarFallback class="text-xs font-semibold uppercase bg-primary/10 text-primary">
+                        {{ getInitials(user.name) }}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div class="flex flex-col min-w-0">
+                      <span class="font-medium text-foreground truncate group-hover:text-primary transition-colors">
+                        {{ user.name }}
+                      </span>
+                      <span class="text-xs text-muted-foreground truncate">
+                        {{ user.email }}
+                      </span>
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Restaurant Name & Slug -->
+                <td class="px-3 py-3.5">
+                  <div v-if="user.restaurant" class="flex flex-col">
+                    <span class="font-medium text-foreground truncate max-w-[180px]">
+                      {{ user.restaurant.name }}
+                    </span>
+                    <a
+                      :href="`/m/${user.restaurant.slug}`"
+                      target="_blank"
+                      class="text-xs text-primary hover:underline flex items-center gap-0.5"
+                      @click.stop
+                    >
+                      /m/{{ user.restaurant.slug }}
+                      <ArrowUpRight class="size-3" />
+                    </a>
+                  </div>
+                  <span v-else class="text-xs text-muted-foreground italic">
+                    None
+                  </span>
+                </td>
+
+                <!-- Subscription Plan -->
+                <td class="px-3 py-3.5">
+                  <Badge
+                    :variant="user.plan.name === 'Grow' ? 'default' : 'secondary'"
+                    class="font-medium text-xs rounded-md"
+                    :class="user.plan.name === 'Grow' ? 'bg-[#0A400C] text-white hover:bg-[#0A400C]/90' : 'bg-muted text-muted-foreground'"
+                  >
+                    {{ user.plan.name }}
+                    <span v-if="user.plan.name === 'Grow'" class="ml-1 text-[10px] opacity-80">($19)</span>
+                    <span v-else class="ml-1 text-[10px] opacity-70">($0)</span>
+                  </Badge>
+                </td>
+
+                <!-- Status -->
+                <td class="px-3 py-3.5">
+                  <Badge
+                    v-if="user.status === 'ACTIVE'"
+                    variant="outline"
+                    class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1.5 text-xs font-medium"
+                  >
+                    <span class="size-1.5 rounded-full bg-emerald-500"></span>
+                    Active
+                  </Badge>
+                  <Badge
+                    v-else
+                    variant="outline"
+                    class="border-destructive/30 bg-destructive/10 text-destructive gap-1.5 text-xs font-medium"
+                  >
+                    <span class="size-1.5 rounded-full bg-destructive"></span>
+                    Suspended
+                  </Badge>
+                </td>
+
+                <!-- Role -->
+                <td class="px-3 py-3.5">
+                  <Badge
+                    v-if="user.role === 'ADMIN'"
+                    variant="secondary"
+                    class="border-primary/30 bg-primary/10 text-primary text-xs font-semibold"
+                  >
+                    ADMIN
+                  </Badge>
+                  <span v-else class="text-xs text-muted-foreground">User</span>
+                </td>
+
+                <!-- Created Date -->
+                <td class="px-3 py-3.5 text-xs text-muted-foreground">
+                  {{ formatDate(user.createdAt) }}
+                </td>
+
+                <!-- Actions -->
+                <td class="py-3.5 pl-3 pr-6 text-right" @click.stop>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    class="h-8 gap-1 text-xs"
+                    @click="adminStore.openUserDrawer(user.id)"
+                  >
+                    <Eye class="size-3.5 text-muted-foreground" />
+                    <span>Manage</span>
+                  </Button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ─── 3. Pagination Controls ────────────────────────────────────── -->
+        <div class="flex items-center justify-between border-t border-border/50 px-6 py-3.5">
+          <p class="text-xs text-muted-foreground">
+            Showing <span class="font-medium text-foreground">{{ paginationStart }}</span> to
+            <span class="font-medium text-foreground">{{ paginationEnd }}</span> of
+            <span class="font-medium text-foreground">{{ adminStore.total }}</span> users
+          </p>
+
+          <div class="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              class="h-8 px-2.5 text-xs"
+              :disabled="adminStore.page <= 1 || adminStore.isLoadingUsers"
+              @click="changePage(adminStore.page - 1)"
+            >
+              <ChevronLeft class="size-3.5 mr-1" />
+              Previous
+            </Button>
+
+            <span class="text-xs font-medium text-foreground px-2">
+              Page {{ adminStore.page }} of {{ adminStore.totalPages || 1 }}
+            </span>
+
+            <Button
+              variant="outline"
+              size="sm"
+              class="h-8 px-2.5 text-xs"
+              :disabled="adminStore.page >= adminStore.totalPages || adminStore.isLoadingUsers"
+              @click="changePage(adminStore.page + 1)"
+            >
+              Next
+              <ChevronRight class="size-3.5 ml-1" />
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+
+    <!-- ─── 4. User Detail Drawer (Sheet) ─────────────────────────────────── -->
+    <Sheet v-model:open="adminStore.isDrawerOpen">
+      <SheetContent side="right" class="w-full sm:max-w-md md:max-w-lg overflow-y-auto p-6 flex flex-col gap-6">
+        <SheetHeader class="text-left border-b border-border/40 pb-4">
+          <div class="flex items-center justify-between min-h-6">
+            <template v-if="detailUser">
+              <Badge
+                :variant="detailUser.role === 'ADMIN' ? 'default' : 'secondary'"
+                class="text-xs font-semibold"
+                :class="detailUser.role === 'ADMIN' ? 'bg-primary text-primary-foreground' : ''"
+              >
+                {{ detailUser.role }}
+              </Badge>
+
+              <Badge
+                v-if="detailUser.status === 'ACTIVE'"
+                variant="outline"
+                class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 text-xs"
+              >
+                Active
+              </Badge>
+              <Badge
+                v-else
+                variant="outline"
+                class="border-destructive/30 bg-destructive/10 text-destructive text-xs"
+              >
+                Suspended
+              </Badge>
+            </template>
+          </div>
+          <SheetTitle class="text-xl font-bold mt-2">
+            {{ detailUser?.name || 'User Profile' }}
+          </SheetTitle>
+          <SheetDescription class="text-xs">
+            User ID: {{ detailUser?.id || '-' }}
+          </SheetDescription>
+        </SheetHeader>
+
+        <!-- Loading state in drawer -->
+        <div v-if="adminStore.isLoadingUserDetail" class="space-y-4 py-4">
+          <Skeleton class="h-16 w-full rounded-lg" />
+          <Skeleton class="h-24 w-full rounded-lg" />
+          <Skeleton class="h-32 w-full rounded-lg" />
+        </div>
+
+        <div v-else-if="detailUser" class="flex flex-col gap-6 flex-1">
+          <!-- Profile Card -->
+          <div class="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-3">
+            <div class="flex items-center gap-3">
+              <Avatar class="size-12 rounded-lg border border-border/60">
+                <AvatarImage :src="detailUser.avatar || ''" :alt="detailUser.name" />
+                <AvatarFallback class="text-base font-bold bg-primary/10 text-primary">
+                  {{ getInitials(detailUser.name) }}
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <h3 class="font-semibold text-foreground text-sm">{{ detailUser.name }}</h3>
+                <p class="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                  <Mail class="size-3" />
+                  {{ detailUser.email }}
+                </p>
+                <p v-if="detailUser.phone" class="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                  <Phone class="size-3" />
+                  {{ detailUser.phone }}
+                </p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-border/40 text-xs">
+              <div>
+                <span class="text-muted-foreground block">Registered</span>
+                <span class="font-medium text-foreground">{{ formatDate(detailUser.createdAt) }}</span>
+              </div>
+              <div>
+                <span class="text-muted-foreground block">Last Updated</span>
+                <span class="font-medium text-foreground">{{ formatDate(detailUser.updatedAt) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Restaurant & Usage Card -->
+          <div class="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Store class="size-3.5 text-primary" />
+                Restaurant Details
+              </h4>
+              <a
+                v-if="detailUser.restaurant"
+                :href="`/m/${detailUser.restaurant.slug}`"
+                target="_blank"
+                class="text-xs text-primary hover:underline flex items-center gap-0.5 font-medium"
+              >
+                Visit Menu
+                <ArrowUpRight class="size-3" />
+              </a>
+            </div>
+
+            <div v-if="detailUser.restaurant" class="space-y-2">
+              <div class="flex justify-between text-sm">
+                <span class="text-muted-foreground text-xs">Name:</span>
+                <span class="font-medium text-foreground text-xs">{{ detailUser.restaurant.name }}</span>
+              </div>
+              <div class="flex justify-between text-sm">
+                <span class="text-muted-foreground text-xs">Slug:</span>
+                <span class="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">{{ detailUser.restaurant.slug }}</span>
+              </div>
+              <div class="flex justify-between text-sm">
+                <span class="text-muted-foreground text-xs">Currency:</span>
+                <span class="font-medium text-foreground text-xs">{{ detailUser.restaurant.defaultCurrency }}</span>
+              </div>
+
+              <!-- Usage Counters -->
+              <div class="grid grid-cols-3 gap-2 pt-2 border-t border-border/40 text-center">
+                <div class="p-2 rounded-lg bg-background border border-border/40">
+                  <span class="text-lg font-bold text-foreground block">{{ detailUser.restaurant._count.categories }}</span>
+                  <span class="text-[10px] text-muted-foreground uppercase">Categories</span>
+                </div>
+                <div class="p-2 rounded-lg bg-background border border-border/40">
+                  <span class="text-lg font-bold text-foreground block">{{ detailUser.restaurant._count.menuItems }}</span>
+                  <span class="text-[10px] text-muted-foreground uppercase">Menu Items</span>
+                </div>
+                <div class="p-2 rounded-lg bg-background border border-border/40">
+                  <span class="text-lg font-bold text-foreground block">{{ detailUser.restaurant._count.invoices }}</span>
+                  <span class="text-[10px] text-muted-foreground uppercase">Invoices</span>
+                </div>
+              </div>
+            </div>
+            <div v-else class="text-xs text-muted-foreground py-2 text-center">
+              No restaurant associated with this account.
+            </div>
+          </div>
+
+          <!-- Plan Management Section -->
+          <div class="rounded-xl border border-border/60 p-4 space-y-3">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <CreditCard class="size-3.5 text-primary" />
+              Subscription Tier
+            </h4>
+
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-semibold text-foreground">
+                  Current Plan: <span class="text-primary">{{ detailUser.plan.name }}</span>
+                </p>
+                <p class="text-xs text-muted-foreground">
+                  ${{ detailUser.plan.price }} / month
+                </p>
+              </div>
+
+              <Badge
+                :variant="detailUser.plan.name === 'Grow' ? 'default' : 'secondary'"
+                class="text-xs"
+                :class="detailUser.plan.name === 'Grow' ? 'bg-[#0A400C] text-white' : ''"
+              >
+                {{ detailUser.plan.name }}
+              </Badge>
+            </div>
+
+            <!-- Change Plan Dropdown -->
+            <div class="pt-2 border-t border-border/40 space-y-2">
+              <Label class="text-xs">Change Plan</Label>
+              <div class="flex items-center gap-2">
+                <Select v-model="selectedNewPlan">
+                  <SelectTrigger class="h-9 flex-1 text-xs">
+                    <SelectValue :placeholder="detailUser.plan.name" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Starter">Starter ($0 / month)</SelectItem>
+                    <SelectItem value="Grow">Grow ($19 / month)</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Button
+                  size="sm"
+                  class="h-9 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
+                  :disabled="adminStore.isUpdating || selectedNewPlan === detailUser.plan.name"
+                  @click="handlePlanUpdate"
+                >
+                  <Loader2 v-if="adminStore.isUpdating" class="size-3.5 animate-spin mr-1" />
+                  Apply
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Danger & Security Actions -->
+          <div class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 space-y-3 mt-auto">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-destructive flex items-center gap-1.5">
+              <AlertTriangle class="size-3.5" />
+              Account Administration
+            </h4>
+
+            <div class="flex flex-col gap-2">
+              <!-- Suspend / Reactivate Action with Confirmation Dialog -->
+              <Dialog v-model:open="statusDialogOpen">
+                <DialogTrigger as-child>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    class="w-full justify-center h-9 text-xs"
+                    :class="detailUser.status === 'ACTIVE' ? 'border-amber-500/40 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/20' : 'border-emerald-500/40 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/20'"
+                  >
+                    <ShieldAlert v-if="detailUser.status === 'ACTIVE'" class="size-3.5 mr-1.5" />
+                    <ShieldCheck v-else class="size-3.5 mr-1.5" />
+                    {{ detailUser.status === 'ACTIVE' ? 'Suspend User Account' : 'Reactivate User Account' }}
+                  </Button>
+                </DialogTrigger>
+                <DialogContent class="sm:max-w-[420px]">
+                  <DialogHeader>
+                    <DialogTitle>
+                      {{ detailUser.status === 'ACTIVE' ? 'Suspend' : 'Reactivate' }} "{{ detailUser.name }}"?
+                    </DialogTitle>
+                    <DialogDescription class="text-xs">
+                      <template v-if="detailUser.status === 'ACTIVE'">
+                        Suspending this user will immediately revoke all active sessions and prevent them from logging into MenuGen Pro until reactivated.
+                      </template>
+                      <template v-else>
+                        Reactivating this account will restore access and allow the user to log in again.
+                      </template>
+                    </DialogDescription>
+                  </DialogHeader>
+                  <DialogFooter class="mt-3">
+                    <Button variant="outline" size="sm" @click="statusDialogOpen = false">
+                      Cancel
+                    </Button>
+                    <Button
+                      size="sm"
+                      :variant="detailUser.status === 'ACTIVE' ? 'destructive' : 'default'"
+                      :disabled="adminStore.isUpdating"
+                      @click="handleStatusUpdate"
+                    >
+                      <Loader2 v-if="adminStore.isUpdating" class="size-3.5 animate-spin mr-1" />
+                      {{ detailUser.status === 'ACTIVE' ? 'Confirm Suspension' : 'Confirm Reactivation' }}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              <!-- Delete User Action with AlertDialog (matching menu.vue pattern) -->
+              <AlertDialog>
+                <AlertDialogTrigger as-child>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    class="w-full justify-center h-9 text-xs gap-1.5"
+                  >
+                    <Trash2 class="size-3.5" />
+                    Delete User
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete "{{ detailUser.name }}"?</AlertDialogTitle>
+                    <AlertDialogDescription class="text-xs leading-relaxed">
+                      Are you sure you want to delete this user? Their account will be soft-deleted, access revoked, and sessions terminated immediately.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      @click="handleDeleteUser"
+                    >
+                      Delete
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, watch } from 'vue'
+import { toast } from 'vue-sonner'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import {
+  Users,
+  CreditCard,
+  UserPlus,
+  ShieldCheck,
+  ShieldAlert,
+  Search,
+  RefreshCw,
+  Eye,
+  Trash2,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Store,
+  Mail,
+  Phone,
+  AlertTriangle,
+  Loader2,
+} from '@lucide/vue'
+import { useAdminStore } from '@/stores/admin'
+
+const adminStore = useAdminStore()
+
+const searchQueryInput = ref('')
+const selectedNewPlan = ref('Starter')
+const statusDialogOpen = ref(false)
+
+const detailUser = computed(() => adminStore.selectedUserDetail)
+
+const hasActiveFilters = computed(() => {
+  return (
+    !!adminStore.searchQuery ||
+    (!!adminStore.selectedPlan && adminStore.selectedPlan !== 'all') ||
+    (!!adminStore.selectedStatus && adminStore.selectedStatus !== 'all')
+  )
+})
+
+const paginationStart = computed(() => {
+  if (adminStore.total === 0) return 0
+  return (adminStore.page - 1) * adminStore.limit + 1
+})
+
+const paginationEnd = computed(() => {
+  return Math.min(adminStore.page * adminStore.limit, adminStore.total)
+})
+
+watch(
+  () => detailUser.value?.plan?.name,
+  (name) => {
+    if (name) {
+      selectedNewPlan.value = name
+    }
+  },
+  { immediate: true },
+)
+
+function getInitials(name: string): string {
+  if (!name) return 'U'
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+}
+
+function formatDate(dateStr: string): string {
+  if (!dateStr) return '-'
+  const date = new Date(dateStr)
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date)
+}
+
+function handleSearch() {
+  adminStore.searchQuery = searchQueryInput.value.trim()
+  adminStore.loadUsers(1)
+}
+
+function handleFilterChange() {
+  adminStore.loadUsers(1)
+}
+
+function resetFilters() {
+  searchQueryInput.value = ''
+  adminStore.searchQuery = ''
+  adminStore.selectedPlan = 'all'
+  adminStore.selectedStatus = 'all'
+  adminStore.loadUsers(1)
+}
+
+function changePage(newPage: number) {
+  adminStore.loadUsers(newPage)
+}
+
+function refreshData() {
+  adminStore.loadSummary()
+  adminStore.loadUsers()
+  toast.success('Dashboard data refreshed')
+}
+
+async function handlePlanUpdate() {
+  if (!detailUser.value) return
+  const newPlan = selectedNewPlan.value
+  try {
+    await adminStore.changePlan(detailUser.value.id, newPlan)
+    toast.success(`Plan updated to ${newPlan}`)
+  } catch {
+    toast.error('Failed to update plan')
+  }
+}
+
+async function handleStatusUpdate() {
+  if (!detailUser.value) return
+  const newStatus = detailUser.value.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+  try {
+    await adminStore.changeStatus(detailUser.value.id, newStatus)
+    statusDialogOpen.value = false
+    toast.success(
+      newStatus === 'SUSPENDED'
+        ? `User account suspended.`
+        : `User account reactivated.`,
+    )
+  } catch {
+    toast.error('Failed to update user status')
+  }
+}
+
+async function handleDeleteUser() {
+  if (!detailUser.value) return
+  const name = detailUser.value.name
+  try {
+    await adminStore.removeUser(detailUser.value.id)
+    toast.success(`User "${name}" has been deleted`)
+  } catch {
+    toast.error('Failed to delete user')
+  }
+}
+
+onMounted(() => {
+  adminStore.loadSummary()
+  adminStore.loadPlans()
+  adminStore.loadUsers()
+})
+</script>

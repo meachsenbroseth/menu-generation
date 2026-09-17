@@ -11,6 +11,7 @@ import { UploadModule } from './upload/upload.module.js';
 import { BannerModule } from './banner/banner.module.js';
 import { InvoiceModule } from './invoice/invoice.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
+import { AdminModule } from './admin/admin.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
     BannerModule,
     InvoiceModule,
     DashboardModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

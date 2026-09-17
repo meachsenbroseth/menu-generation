@@ -1,0 +1,75 @@
+import 'dotenv/config';
+import { PrismaService } from '../dist/prisma/prisma.service.js';
+
+async function main() {
+  const targetEmail = process.argv[2] || 'seth@gmail.com';
+
+  const prismaService = new PrismaService();
+  await prismaService.onModuleInit();
+  const prisma = prismaService.client;
+
+  console.log('--- Initializing Plans & Promoting Admin ---');
+
+  // 1. Ensure Starter plan exists
+  const starterPlan = await prisma.plan.upsert({
+    where: { name: 'Starter' },
+    update: { price: 0 },
+    create: {
+      name: 'Starter',
+      price: 0,
+      description: 'Free forever plan for cafes and single-table testing.',
+    },
+  });
+  console.log(`✓ Starter Plan ready (id: ${starterPlan.id}, price: $${starterPlan.price})`);
+
+  // 2. Ensure Grow plan exists
+  const growPlan = await prisma.plan.upsert({
+    where: { name: 'Grow' },
+    update: { price: 19 },
+    create: {
+      name: 'Grow',
+      price: 19,
+      description: 'Professional growth plan for busy restaurants with batch QR codes.',
+    },
+  });
+  console.log(`✓ Grow Plan ready (id: ${growPlan.id}, price: $${growPlan.price})`);
+
+  // 3. Assign existing users without a plan to Starter
+  const updateResult = await prisma.user.updateMany({
+    where: { planId: null },
+    data: { planId: starterPlan.id },
+  });
+  console.log(`✓ Assigned ${updateResult.count} user(s) to Starter Plan`);
+
+  // 4. Promote target user to ADMIN
+  const user = await prisma.user.findUnique({
+    where: { email: targetEmail },
+  });
+
+  if (!user) {
+    console.warn(`! User with email "${targetEmail}" not found.`);
+    const firstUser = await prisma.user.findFirst();
+    if (firstUser) {
+      console.log(`Promoting first available user "${firstUser.email}" to ADMIN...`);
+      await prisma.user.update({
+        where: { id: firstUser.id },
+        data: { role: 'ADMIN' },
+      });
+      console.log(`✓ User ${firstUser.email} is now an ADMIN.`);
+    }
+  } else {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { role: 'ADMIN' },
+    });
+    console.log(`✓ Successfully promoted ${user.email} (${user.name}) to ADMIN.`);
+  }
+
+  await prismaService.client.$disconnect();
+  console.log('--- Done ---');
+}
+
+main().catch((err) => {
+  console.error('Error in promote-admin:', err);
+  process.exit(1);
+});

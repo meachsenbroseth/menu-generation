@@ -5,7 +5,7 @@
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" as-child>
-              <router-link to="/dashboard">
+              <router-link :to="authStore.user?.role === 'ADMIN' ? '/admin' : '/dashboard'">
                 <div class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <Store class="size-4" />
                 </div>
@@ -20,7 +20,8 @@
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
+        <!-- Platform section, visible ONLY to users with role === 'USER' -->
+        <SidebarGroup v-if="authStore.user?.role === 'USER'">
           <SidebarGroupLabel>Platform</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -29,6 +30,23 @@
                   <router-link :to="item.url">
                     <component :is="item.icon" />
                     <span>{{ item.title }}</span>
+                  </router-link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <!-- Super-Admin section, visible ONLY to users with role === 'ADMIN' -->
+        <SidebarGroup v-if="authStore.user?.role === 'ADMIN'">
+          <SidebarGroupLabel>Administration</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton as-child :is-active="isActive('/admin')">
+                  <router-link to="/admin">
+                    <ShieldCheck class="size-4 text-primary" />
+                    <span class="font-medium">Super-Admin</span>
                   </router-link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -70,13 +88,27 @@
                       <AvatarFallback class="rounded-lg">{{ userInitials }}</AvatarFallback>
                     </Avatar>
                     <div class="grid flex-1 text-left text-sm leading-tight">
-                      <span class="truncate font-semibold">{{ authStore.user.name }}</span>
+                      <div class="flex items-center gap-1.5">
+                        <span class="truncate font-semibold">{{ authStore.user.name }}</span>
+                        <span
+                          v-if="authStore.user.role === 'ADMIN'"
+                          class="rounded bg-primary/10 px-1 py-0.2 text-[10px] font-bold text-primary"
+                        >
+                          ADMIN
+                        </span>
+                      </div>
                       <span class="truncate text-xs text-muted-foreground">{{ authStore.user.email }}</span>
                     </div>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
+                  <DropdownMenuItem v-if="authStore.user.role === 'ADMIN'" as-child>
+                    <router-link to="/admin">
+                      <ShieldCheck class="mr-2 size-4 text-primary" />
+                      Super-Admin
+                    </router-link>
+                  </DropdownMenuItem>
                   <DropdownMenuItem as-child>
                     <router-link to="/account">
                       <BadgeCheck class="mr-2 size-4" />
@@ -179,6 +211,7 @@ import {
   QrCodeIcon,
   SettingsIcon,
   LayoutTemplate,
+  ShieldCheck,
 } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -197,8 +230,6 @@ const navItems = [
 const isActive = (url: string) => computed(() => route.path === url).value
 
 // --- Breadcrumbs: driven by route.meta, falls back to the nav items above ---
-// Set `meta: { breadcrumb: ['Platform', 'Account'] }` per-route in your router
-// for pages not in the sidebar (e.g. /account, /billing).
 interface Crumb { label: string; to: string | null }
 
 const breadcrumbs = computed<Crumb[]>(() => {
@@ -207,8 +238,15 @@ const breadcrumbs = computed<Crumb[]>(() => {
   if (metaCrumbs?.length) {
     return metaCrumbs.map((label, index) => ({
       label,
-      to: index === metaCrumbs.length - 1 ? null : null, // group label never links; adjust if you add section routes
+      to: index === metaCrumbs.length - 1 ? null : null,
     }))
+  }
+
+  if (authStore.user?.role === 'ADMIN') {
+    return [
+      { label: 'Admin', to: null },
+      { label: route.name?.toString() ?? 'Super-Admin', to: null },
+    ]
   }
 
   // Fallback: derive from the matching sidebar nav item

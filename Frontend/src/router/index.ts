@@ -13,6 +13,7 @@ import RegisterView from '@/views/RegisterView.vue'
 import SettingsView from '@/views/SettingsView.vue'
 import ForgotPasswordView from '@/views/ForgotPasswordView.vue'
 import ResetPasswordView from '@/views/ResetPasswordView.vue'
+import AdminDashboardView from '@/views/AdminDashboardView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -26,7 +27,7 @@ const router = createRouter({
       component: LandingView,
     },
 
-    // ─── Authenticated dashboard routes ───────────────────────────────────────
+    // ─── Authenticated dashboard & admin routes (shares DashboardLayout) ─────
     {
       path: '/dashboard',
       component: DashboardLayout,
@@ -35,17 +36,17 @@ const router = createRouter({
         {
           path: '',
           component: Dashboard,
-          meta: { requiresAuth: true, breadcrumb: ['Platform', 'Dashboard'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Dashboard'] },
         },
         {
           path: '/menu',
           component: Menu,
-          meta: { requiresAuth: true, breadcrumb: ['Platform', 'Menu'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Menu'] },
         },
         {
           path: '/invoice',
           component: Invoice,
-          meta: { requiresAuth: true, breadcrumb: ['Platform', 'Invoice'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Invoice'] },
         },
         {
           path: '/account',
@@ -60,12 +61,18 @@ const router = createRouter({
         {
           path: '/qr-codes',
           component: QrGeneratorView,
-          meta: { requiresAuth: true, breadcrumb: ['Platform', 'QR Codes'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'QR Codes'] },
         },
         {
           path: '/menu-design',
           component: MenuDesignView,
-          meta: { requiresAuth: true, breadcrumb: ['Platform', 'Menu Design'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Menu Design'] },
+        },
+        {
+          path: '/admin',
+          name: 'admin-dashboard',
+          component: AdminDashboardView,
+          meta: { requiresAuth: true, requiresAdmin: true, breadcrumb: ['Admin', 'Super-Admin'] },
         },
       ],
     },
@@ -124,13 +131,22 @@ router.beforeEach((to) => {
     }
   }
 
-  // ── Step 2: enforce guestOnly ────────────────────────────────────────────────
-  if (to.meta.guestOnly && auth.isAuthenticated) {
+  // ── Step 2: enforce requiresAdmin ────────────────────────────────────────────
+  if (to.meta.requiresAdmin && auth.user?.role !== 'ADMIN') {
     return { path: '/dashboard' }
   }
 
-  // ── Step 3: default — allow navigation ───────────────────────────────────────
-  // Returning undefined (implicit) is equivalent to next()
+  // ── Step 2b: enforce requiresRole (e.g. USER-only tenant routes) ─────────────
+  if (to.meta.requiresRole === 'USER' && auth.user?.role === 'ADMIN') {
+    return { path: '/admin' }
+  }
+
+  // ── Step 3: enforce guestOnly ────────────────────────────────────────────────
+  if (to.meta.guestOnly && auth.isAuthenticated) {
+    return auth.user?.role === 'ADMIN' ? { path: '/admin' } : { path: '/dashboard' }
+  }
+
+  // ── Step 4: default — allow navigation ───────────────────────────────────────
 })
 
 export default router

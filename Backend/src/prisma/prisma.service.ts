@@ -22,6 +22,7 @@ export class PrismaService implements OnModuleInit {
 
   // Expose delegates as pass-throughs so call-sites can use this.prisma.user, etc.
   get user() { return this.client.user; }
+  get plan() { return this.client.plan; }
   get restaurant() { return this.client.restaurant; }
   get category() { return this.client.category; }
   get menuItem() { return this.client.menuItem; }

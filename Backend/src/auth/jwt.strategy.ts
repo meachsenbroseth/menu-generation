@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { Strategy, ExtractJwt } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
@@ -34,19 +34,35 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         id: true,
         email: true,
         name: true,
+        role: true,
+        status: true,
+        deletedAt: true,
         restaurantId: true,
+        planId: true,
+        plan: { select: { id: true, name: true, price: true } },
         restaurant: { select: { name: true, slug: true } },
       },
     });
-    if (!row) return null;
+
+    if (!row || row.deletedAt !== null) {
+      return null;
+    }
+
+    if (row.status === 'SUSPENDED') {
+      throw new UnauthorizedException('Your account has been suspended.');
+    }
+
     return {
       id: row.id,
       email: row.email,
       name: row.name,
+      role: row.role,
+      status: row.status,
       restaurantId: row.restaurantId,
       restaurantName: row.restaurant?.name ?? null,
       restaurantSlug: row.restaurant?.slug ?? null,
+      plan: row.plan?.name ?? 'Starter',
+      planPrice: row.plan ? Number(row.plan.price) : 0,
     };
   }
-
 }
