@@ -1,11 +1,13 @@
 import {
   Controller,
   Get,
+  Post,
   Patch,
   Delete,
   Param,
   Query,
   Body,
+  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -16,6 +18,9 @@ import { AdminService } from './admin.service.js';
 import { AdminUsersQueryDto } from './dto/admin-users-query.dto.js';
 import { UpdatePlanDto } from './dto/update-plan.dto.js';
 import { UpdateStatusDto } from './dto/update-status.dto.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
+import { UpdateRoleDto } from './dto/update-role.dto.js';
+import { UpdateUserDto } from './dto/update-user.dto.js';
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, AdminGuard)
@@ -40,6 +45,31 @@ export class AdminController {
   @Get('users/:id')
   async getUserById(@Param('id') id: string) {
     return this.adminService.getUserById(id);
+  }
+
+  @Post('users')
+  @HttpCode(HttpStatus.CREATED)
+  async createUser(@Body() dto: CreateUserDto) {
+    return this.adminService.createUser(dto);
+  }
+
+  @Patch('users/:id/role')
+  @HttpCode(HttpStatus.OK)
+  async updateUserRole(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: UpdateRoleDto,
+  ) {
+    return this.adminService.updateUserRole(req.user.id, id, dto);
+  }
+
+  @Patch('users/:id')
+  @HttpCode(HttpStatus.OK)
+  async updateUser(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserDto,
+  ) {
+    return this.adminService.updateUser(id, dto);
   }
 
   @Patch('users/:id/plan')

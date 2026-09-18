@@ -46,6 +46,10 @@ export class AuthService {
     private readonly mailer: MailerService,
   ) {}
 
+  async hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, BCRYPT_ROUNDS);
+  }
+
   // ─── register ────────────────────────────────────────────────────────────────
   async register(
     email: string,
@@ -57,7 +61,7 @@ export class AuthService {
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) throw new ConflictException('Email already in use.');
 
-    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const passwordHash = await this.hashPassword(password);
 
     // Build unique slug
     let slug = slugify(restaurantName);

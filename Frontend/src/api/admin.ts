@@ -2,11 +2,15 @@ import client from './client'
 import type {
   AdminSummary,
   AdminUserDetail,
+  AdminUserListItem,
   AdminUsersQuery,
+  CreateUserPayload,
   PaginatedUsersResponse,
   Plan,
+  UpdateRolePayload,
+  UpdateUserPayload,
 } from '@/types/admin'
-import type { UserStatus } from '@/types/auth'
+import type { UserRole, UserStatus } from '@/types/auth'
 
 export async function fetchAdminSummary(): Promise<AdminSummary> {
   const { data } = await client.get<AdminSummary>('/admin/summary')
@@ -32,6 +36,33 @@ export async function fetchAdminUser(id: string): Promise<AdminUserDetail> {
   return data
 }
 
+export async function createAdminUser(
+  payload: CreateUserPayload,
+): Promise<AdminUserListItem> {
+  const { data } = await client.post<AdminUserListItem>('/admin/users', payload)
+  return data
+}
+
+export async function updateAdminUserRole(
+  id: string,
+  role: UserRole,
+): Promise<{ id: string; role: UserRole }> {
+  const payload: UpdateRolePayload = { role }
+  const { data } = await client.patch<{ id: string; role: UserRole }>(
+    `/admin/users/${id}/role`,
+    payload,
+  )
+  return data
+}
+
+export async function updateAdminUser(
+  id: string,
+  payload: UpdateUserPayload,
+): Promise<AdminUserDetail> {
+  const { data } = await client.patch<AdminUserDetail>(`/admin/users/${id}`, payload)
+  return data
+}
+
 export async function updateUserPlan(
   id: string,
   payload: { planId?: string; planName?: string },
@@ -52,3 +83,4 @@ export async function deleteAdminUser(id: string): Promise<{ message: string }> 
   const { data } = await client.delete<{ message: string }>(`/admin/users/${id}`)
   return data
 }
+

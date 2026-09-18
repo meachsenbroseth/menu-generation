@@ -99,6 +99,25 @@ export interface AdminUsersQuery {
   search?: string
   plan?: string
   status?: string
+  role?: string
+}
+
+export interface CreateUserPayload {
+  name: string
+  email: string
+  password: string
+  role?: UserRole
+  restaurantName?: string
+}
+
+export interface UpdateRolePayload {
+  role: UserRole
+}
+
+export interface UpdateUserPayload {
+  name?: string
+  email?: string
+  phone?: string
 }
 
 export interface PaginatedUsersResponse {
@@ -108,3 +127,4 @@ export interface PaginatedUsersResponse {
   limit: number
   totalPages: number
 }
+

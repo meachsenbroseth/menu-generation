@@ -197,6 +197,18 @@
               </SelectContent>
             </Select>
 
+            <!-- Role Filter -->
+            <Select v-model="adminStore.selectedRole" @update:model-value="handleFilterChange">
+              <SelectTrigger class="h-9 w-28 text-xs">
+                <SelectValue placeholder="All Roles" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Roles</SelectItem>
+                <SelectItem value="USER">Users</SelectItem>
+                <SelectItem value="ADMIN">Admins</SelectItem>
+              </SelectContent>
+            </Select>
+
             <Button
               v-if="hasActiveFilters"
               variant="ghost"
@@ -205,6 +217,16 @@
               @click="resetFilters"
             >
               Reset
+            </Button>
+
+            <!-- Add User Button -->
+            <Button
+              size="sm"
+              class="h-9 gap-1.5 text-xs bg-primary text-primary-foreground hover:bg-primary/90 ml-auto sm:ml-0"
+              @click="openCreateUserDialog"
+            >
+              <UserPlus class="size-3.5" />
+              <span>Add User</span>
             </Button>
           </div>
         </div>
@@ -464,7 +486,7 @@
         </div>
 
         <div v-else-if="detailUser" class="flex flex-col gap-6 flex-1">
-          <!-- Profile Card -->
+          <!-- Profile Card with Editable Fields -->
           <div class="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-3">
             <div class="flex items-center gap-3">
               <Avatar class="size-12 rounded-lg border border-border/60">
@@ -483,6 +505,36 @@
                   <Phone class="size-3" />
                   {{ detailUser.phone }}
                 </p>
+              </div>
+            </div>
+
+            <!-- Edit Profile Inputs -->
+            <div class="pt-2 border-t border-border/40 space-y-2.5">
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Edit User Details
+              </h4>
+              <div class="space-y-1">
+                <Label class="text-xs">Full Name</Label>
+                <Input v-model="editName" placeholder="Full name" class="h-8 text-xs" />
+              </div>
+              <div class="space-y-1">
+                <Label class="text-xs">Email Address</Label>
+                <Input v-model="editEmail" type="email" placeholder="Email address" class="h-8 text-xs" />
+              </div>
+              <div class="space-y-1">
+                <Label class="text-xs">Phone (optional)</Label>
+                <Input v-model="editPhone" placeholder="Phone number" class="h-8 text-xs" />
+              </div>
+              <div class="flex justify-end pt-1">
+                <Button
+                  size="sm"
+                  class="h-8 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
+                  :disabled="!hasProfileChanges || isSavingProfile"
+                  @click="handleSaveProfile"
+                >
+                  <Loader2 v-if="isSavingProfile" class="size-3.5 animate-spin mr-1" />
+                  Save Profile Changes
+                </Button>
               </div>
             </div>
 
@@ -551,6 +603,72 @@
             </div>
           </div>
 
+          <!-- Role Management Section -->
+          <div class="rounded-xl border border-border/60 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <ShieldCheck class="size-3.5 text-primary" />
+                Account Role
+              </h4>
+              <Badge
+                :variant="detailUser.role === 'ADMIN' ? 'default' : 'secondary'"
+                class="text-xs font-semibold"
+                :class="detailUser.role === 'ADMIN' ? 'bg-primary text-primary-foreground' : ''"
+              >
+                {{ detailUser.role }}
+              </Badge>
+            </div>
+
+            <!-- Self-lockout prevention notice -->
+            <div
+              v-if="isSelf"
+              class="rounded-lg bg-muted/60 p-2.5 text-xs text-muted-foreground flex items-center gap-2 border border-border/40"
+            >
+              <ShieldAlert class="size-4 shrink-0 text-amber-500" />
+              <span>You cannot modify your own role to prevent locking yourself out of the Super-Admin panel.</span>
+            </div>
+
+            <!-- Role Change Controls -->
+            <div v-else class="space-y-2">
+              <Label class="text-xs">Change Role</Label>
+              <div class="flex items-center gap-2">
+                <Select v-model="selectedRole">
+                  <SelectTrigger class="h-9 flex-1 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="USER">User</SelectItem>
+                    <SelectItem value="ADMIN">ADMIN</SelectItem>  
+                  </SelectContent>
+                </Select>
+
+                <Button
+                  size="sm"
+                  class="h-9 text-xs"
+                  :disabled="selectedRole === detailUser.role || isChangingRole"
+                  @click="handleRoleChangeRequest"
+                >
+                  <Loader2 v-if="isChangingRole" class="size-3.5 animate-spin mr-1" />
+                  Apply
+                </Button>
+              </div>
+
+              <!-- Warning Banner when selecting ADMIN -->
+              <div
+                v-if="selectedRole === 'ADMIN' && detailUser.role !== 'ADMIN'"
+                class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300 space-y-1"
+              >
+                <p class="font-medium flex items-center gap-1">
+                  <AlertTriangle class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                  Promoting to Super-Admin:
+                </p>
+                <p class="leading-relaxed">
+                  This grants Super-Admin panel access. By design, ADMIN accounts lose access to restaurant workspace features (Menu, Invoices, QR Generator, and Menu Design).
+                </p>
+              </div>
+            </div>
+          </div>
+
           <!-- Plan Management Section -->
           <div class="rounded-xl border border-border/60 p-4 space-y-3">
             <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
@@ -558,48 +676,54 @@
               Subscription Tier
             </h4>
 
-            <div class="flex items-center justify-between">
-              <div>
-                <p class="text-sm font-semibold text-foreground">
-                  Current Plan: <span class="text-primary">{{ detailUser.plan.name }}</span>
-                </p>
-                <p class="text-xs text-muted-foreground">
-                  ${{ detailUser.plan.price }} / month
-                </p>
-              </div>
-
-              <Badge
-                :variant="detailUser.plan.name === 'Grow' ? 'default' : 'secondary'"
-                class="text-xs"
-                :class="detailUser.plan.name === 'Grow' ? 'bg-[#0A400C] text-white' : ''"
-              >
-                {{ detailUser.plan.name }}
-              </Badge>
+            <div v-if="detailUser.role === 'ADMIN'" class="text-xs text-muted-foreground py-1">
+              Super-Admin accounts do not have tenant subscription plans.
             </div>
 
-            <!-- Change Plan Dropdown -->
-            <div class="pt-2 border-t border-border/40 space-y-2">
-              <Label class="text-xs">Change Plan</Label>
-              <div class="flex items-center gap-2">
-                <Select v-model="selectedNewPlan">
-                  <SelectTrigger class="h-9 flex-1 text-xs">
-                    <SelectValue :placeholder="detailUser.plan.name" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Starter">Starter ($0 / month)</SelectItem>
-                    <SelectItem value="Grow">Grow ($19 / month)</SelectItem>
-                  </SelectContent>
-                </Select>
+            <div v-else class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-sm font-semibold text-foreground">
+                    Current Plan: <span class="text-primary">{{ detailUser.plan.name }}</span>
+                  </p>
+                  <p class="text-xs text-muted-foreground">
+                    ${{ detailUser.plan.price }} / month
+                  </p>
+                </div>
 
-                <Button
-                  size="sm"
-                  class="h-9 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
-                  :disabled="adminStore.isUpdating || selectedNewPlan === detailUser.plan.name"
-                  @click="handlePlanUpdate"
+                <Badge
+                  :variant="detailUser.plan.name === 'Grow' ? 'default' : 'secondary'"
+                  class="text-xs"
+                  :class="detailUser.plan.name === 'Grow' ? 'bg-[#0A400C] text-white' : ''"
                 >
-                  <Loader2 v-if="adminStore.isUpdating" class="size-3.5 animate-spin mr-1" />
-                  Apply
-                </Button>
+                  {{ detailUser.plan.name }}
+                </Badge>
+              </div>
+
+              <!-- Change Plan Dropdown -->
+              <div class="pt-2 border-t border-border/40 space-y-2">
+                <Label class="text-xs">Change Plan</Label>
+                <div class="flex items-center gap-2">
+                  <Select v-model="selectedNewPlan">
+                    <SelectTrigger class="h-9 flex-1 text-xs">
+                      <SelectValue :placeholder="detailUser.plan.name" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Starter">Starter ($0 / month)</SelectItem>
+                      <SelectItem value="Grow">Grow ($19 / month)</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Button
+                    size="sm"
+                    class="h-9 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
+                    :disabled="adminStore.isUpdating || selectedNewPlan === detailUser.plan.name"
+                    @click="handlePlanUpdate"
+                  >
+                    <Loader2 v-if="adminStore.isUpdating" class="size-3.5 animate-spin mr-1" />
+                    Apply
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
@@ -612,86 +736,235 @@
             </h4>
 
             <div class="flex flex-col gap-2">
-              <!-- Suspend / Reactivate Action with Confirmation Dialog -->
-              <Dialog v-model:open="statusDialogOpen">
-                <DialogTrigger as-child>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    class="w-full justify-center h-9 text-xs"
-                    :class="detailUser.status === 'ACTIVE' ? 'border-amber-500/40 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/20' : 'border-emerald-500/40 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/20'"
-                  >
-                    <ShieldAlert v-if="detailUser.status === 'ACTIVE'" class="size-3.5 mr-1.5" />
-                    <ShieldCheck v-else class="size-3.5 mr-1.5" />
-                    {{ detailUser.status === 'ACTIVE' ? 'Suspend User Account' : 'Reactivate User Account' }}
-                  </Button>
-                </DialogTrigger>
-                <DialogContent class="sm:max-w-[420px]">
-                  <DialogHeader>
-                    <DialogTitle>
-                      {{ detailUser.status === 'ACTIVE' ? 'Suspend' : 'Reactivate' }} "{{ detailUser.name }}"?
-                    </DialogTitle>
-                    <DialogDescription class="text-xs">
-                      <template v-if="detailUser.status === 'ACTIVE'">
-                        Suspending this user will immediately revoke all active sessions and prevent them from logging into MenuGen Pro until reactivated.
-                      </template>
-                      <template v-else>
-                        Reactivating this account will restore access and allow the user to log in again.
-                      </template>
-                    </DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter class="mt-3">
-                    <Button variant="outline" size="sm" @click="statusDialogOpen = false">
-                      Cancel
-                    </Button>
+              <div v-if="isSelf" class="text-xs text-muted-foreground text-center py-1">
+                Self-suspension and self-deletion are disabled on your active account.
+              </div>
+              <template v-else>
+                <!-- Suspend / Reactivate Action with Confirmation Dialog -->
+                <Dialog v-model:open="statusDialogOpen">
+                  <DialogTrigger as-child>
                     <Button
+                      variant="outline"
                       size="sm"
-                      :variant="detailUser.status === 'ACTIVE' ? 'destructive' : 'default'"
-                      :disabled="adminStore.isUpdating"
-                      @click="handleStatusUpdate"
+                      class="w-full justify-center h-9 text-xs"
+                      :class="detailUser.status === 'ACTIVE' ? 'border-amber-500/40 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/20' : 'border-emerald-500/40 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/20'"
                     >
-                      <Loader2 v-if="adminStore.isUpdating" class="size-3.5 animate-spin mr-1" />
-                      {{ detailUser.status === 'ACTIVE' ? 'Confirm Suspension' : 'Confirm Reactivation' }}
+                      <ShieldAlert v-if="detailUser.status === 'ACTIVE'" class="size-3.5 mr-1.5" />
+                      <ShieldCheck v-else class="size-3.5 mr-1.5" />
+                      {{ detailUser.status === 'ACTIVE' ? 'Suspend User Account' : 'Reactivate User Account' }}
                     </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+                  </DialogTrigger>
+                  <DialogContent class="sm:max-w-[420px]">
+                    <DialogHeader>
+                      <DialogTitle>
+                        {{ detailUser.status === 'ACTIVE' ? 'Suspend' : 'Reactivate' }} "{{ detailUser.name }}"?
+                      </DialogTitle>
+                      <DialogDescription class="text-xs">
+                        <template v-if="detailUser.status === 'ACTIVE'">
+                          Suspending this user will immediately revoke all active sessions and prevent them from logging into MenuGen Pro until reactivated.
+                        </template>
+                        <template v-else>
+                          Reactivating this account will restore access and allow the user to log in again.
+                        </template>
+                      </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter class="mt-3">
+                      <Button variant="outline" size="sm" @click="statusDialogOpen = false">
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        :variant="detailUser.status === 'ACTIVE' ? 'destructive' : 'default'"
+                        :disabled="adminStore.isUpdating"
+                        @click="handleStatusUpdate"
+                      >
+                        <Loader2 v-if="adminStore.isUpdating" class="size-3.5 animate-spin mr-1" />
+                        {{ detailUser.status === 'ACTIVE' ? 'Confirm Suspension' : 'Confirm Reactivation' }}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
 
-              <!-- Delete User Action with AlertDialog (matching menu.vue pattern) -->
-              <AlertDialog>
-                <AlertDialogTrigger as-child>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    class="w-full justify-center h-9 text-xs gap-1.5"
-                  >
-                    <Trash2 class="size-3.5" />
-                    Delete User
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Delete "{{ detailUser.name }}"?</AlertDialogTitle>
-                    <AlertDialogDescription class="text-xs leading-relaxed">
-                      Are you sure you want to delete this user? Their account will be soft-deleted, access revoked, and sessions terminated immediately.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                      @click="handleDeleteUser"
+                <!-- Delete User Action with AlertDialog (matching menu.vue pattern) -->
+                <AlertDialog>
+                  <AlertDialogTrigger as-child>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      class="w-full justify-center h-9 text-xs gap-1.5"
                     >
-                      Delete
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                      <Trash2 class="size-3.5" />
+                      Delete User
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete "{{ detailUser.name }}"?</AlertDialogTitle>
+                      <AlertDialogDescription class="text-xs leading-relaxed">
+                        Are you sure you want to delete this user? Their account will be soft-deleted, access revoked, and sessions terminated immediately.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        @click="handleDeleteUser"
+                      >
+                        Delete
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </template>
             </div>
           </div>
         </div>
       </SheetContent>
     </Sheet>
+
+    <!-- Dialog for Confirming Promotion to ADMIN -->
+    <Dialog v-model:open="roleConfirmDialogOpen">
+      <DialogContent class="sm:max-w-[420px]">
+        <DialogHeader>
+          <DialogTitle class="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+            <AlertTriangle class="size-5" />
+            Grant Super-Admin Access?
+          </DialogTitle>
+          <DialogDescription class="text-xs leading-relaxed mt-2">
+            Are you sure you want to promote <strong>{{ detailUser?.name }}</strong> to <strong>ADMIN</strong>?
+            <br /><br />
+            This gives full platform administration permissions. Admin accounts lose access to restaurant workspaces (Menu, Invoices, QR Generator, and Menu Design). Active sessions will be refreshed.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter class="mt-3">
+          <Button variant="outline" size="sm" @click="roleConfirmDialogOpen = false">
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            class="bg-primary text-primary-foreground hover:bg-primary/90"
+            :disabled="isChangingRole"
+            @click="executeRoleChange"
+          >
+            <Loader2 v-if="isChangingRole" class="size-3.5 animate-spin mr-1" />
+            Confirm Promotion
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <!-- Create User Dialog -->
+    <Dialog v-model:open="createDialogOpen">
+      <DialogContent class="sm:max-w-[460px]">
+        <DialogHeader>
+          <DialogTitle class="flex items-center gap-2">
+            <UserPlus class="size-5 text-primary" />
+            Create User Account
+          </DialogTitle>
+          <DialogDescription class="text-xs">
+            Add a new user directly to MenuGen Pro.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form @submit.prevent="handleCreateUser" class="space-y-4 py-2">
+          <div class="space-y-1.5">
+            <Label class="text-xs font-medium">Full Name</Label>
+            <Input
+              v-model="createForm.name"
+              placeholder="e.g. Sokha Chan"
+              class="h-9 text-xs"
+              required
+            />
+          </div>
+
+          <div class="space-y-1.5">
+            <Label class="text-xs font-medium">Email Address</Label>
+            <Input
+              v-model="createForm.email"
+              type="email"
+              placeholder="e.g. sokha@example.com"
+              class="h-9 text-xs"
+              required
+            />
+          </div>
+
+          <div class="space-y-1.5">
+            <Label class="text-xs font-medium">Password</Label>
+            <Input
+              v-model="createForm.password"
+              type="password"
+              placeholder="Minimum 6 characters"
+              class="h-9 text-xs"
+              required
+              minlength="6"
+            />
+          </div>
+
+          <div class="space-y-1.5">
+            <Label class="text-xs font-medium">Account Role</Label>
+            <Select v-model="createForm.role">
+              <SelectTrigger class="h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="USER">User</SelectItem>
+                <SelectItem value="ADMIN">ADMIN</SelectItem>  
+              </SelectContent>
+            </Select>
+          </div>
+
+          <!-- Warning if Role is ADMIN -->
+          <div
+            v-if="createForm.role === 'ADMIN'"
+            class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300 space-y-1"
+          >
+            <div class="flex items-center gap-1.5 font-semibold">
+              <AlertTriangle class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>Super-Admin Access Warning</span>
+            </div>
+            <p class="leading-relaxed">
+              Granting Super-Admin role provides full platform management access. Admin accounts do not have restaurant workspace features (Menu, Invoice Builder, QR Generator, and Menu Design).
+            </p>
+          </div>
+
+          <!-- Optional restaurant name if USER -->
+          <div v-if="createForm.role === 'USER'" class="space-y-1.5 pt-1">
+            <div class="flex items-center justify-between">
+              <Label class="text-xs font-medium">Restaurant Name</Label>
+              <span class="text-[10px] text-muted-foreground uppercase">Optional</span>
+            </div>
+            <Input
+              v-model="createForm.restaurantName"
+              placeholder="e.g. Angkor Bistro (optional)"
+              class="h-9 text-xs"
+            />
+            <p class="text-[11px] text-muted-foreground">
+              If omitted, user can create their restaurant during their first login.
+            </p>
+          </div>
+
+          <DialogFooter class="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              @click="createDialogOpen = false"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              class="bg-primary text-primary-foreground hover:bg-primary/90"
+              :disabled="isCreatingUser"
+            >
+              <Loader2 v-if="isCreatingUser" class="size-3.5 animate-spin mr-1.5" />
+              Create User
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>
 
@@ -765,20 +1038,56 @@ import {
   Loader2,
 } from '@lucide/vue'
 import { useAdminStore } from '@/stores/admin'
+import { useAuthStore } from '@/stores/auth'
+import type { UserRole } from '@/types/auth'
 
 const adminStore = useAdminStore()
+const authStore = useAuthStore()
 
 const searchQueryInput = ref('')
 const selectedNewPlan = ref('Starter')
 const statusDialogOpen = ref(false)
 
 const detailUser = computed(() => adminStore.selectedUserDetail)
+const isSelf = computed(() => !!detailUser.value && detailUser.value.id === authStore.user?.id)
+
+// Edit Profile state
+const editName = ref('')
+const editEmail = ref('')
+const editPhone = ref('')
+const isSavingProfile = ref(false)
+
+// Role Change state
+const selectedRole = ref<UserRole>('USER')
+const roleConfirmDialogOpen = ref(false)
+const isChangingRole = ref(false)
+
+// Create User state
+const createDialogOpen = ref(false)
+const isCreatingUser = ref(false)
+const createForm = ref({
+  name: '',
+  email: '',
+  password: '',
+  role: 'USER' as UserRole,
+  restaurantName: '',
+})
 
 const hasActiveFilters = computed(() => {
   return (
     !!adminStore.searchQuery ||
     (!!adminStore.selectedPlan && adminStore.selectedPlan !== 'all') ||
-    (!!adminStore.selectedStatus && adminStore.selectedStatus !== 'all')
+    (!!adminStore.selectedStatus && adminStore.selectedStatus !== 'all') ||
+    (!!adminStore.selectedRole && adminStore.selectedRole !== 'all')
+  )
+})
+
+const hasProfileChanges = computed(() => {
+  if (!detailUser.value) return false
+  return (
+    editName.value.trim() !== (detailUser.value.name || '').trim() ||
+    editEmail.value.trim().toLowerCase() !== (detailUser.value.email || '').trim().toLowerCase() ||
+    editPhone.value.trim() !== (detailUser.value.phone || '').trim()
   )
 })
 
@@ -792,10 +1101,16 @@ const paginationEnd = computed(() => {
 })
 
 watch(
-  () => detailUser.value?.plan?.name,
-  (name) => {
-    if (name) {
-      selectedNewPlan.value = name
+  () => detailUser.value,
+  (user) => {
+    if (user) {
+      if (user.plan?.name) {
+        selectedNewPlan.value = user.plan.name
+      }
+      editName.value = user.name || ''
+      editEmail.value = user.email || ''
+      editPhone.value = user.phone || ''
+      selectedRole.value = user.role
     }
   },
   { immediate: true },
@@ -836,6 +1151,7 @@ function resetFilters() {
   adminStore.searchQuery = ''
   adminStore.selectedPlan = 'all'
   adminStore.selectedStatus = 'all'
+  adminStore.selectedRole = 'all'
   adminStore.loadUsers(1)
 }
 
@@ -849,14 +1165,102 @@ function refreshData() {
   toast.success('Dashboard data refreshed')
 }
 
+function openCreateUserDialog() {
+  createForm.value = {
+    name: '',
+    email: '',
+    password: '',
+    role: 'USER',
+    restaurantName: '',
+  }
+  createDialogOpen.value = true
+}
+
+async function handleCreateUser() {
+  if (!createForm.value.name.trim() || !createForm.value.email.trim() || !createForm.value.password) {
+    toast.error('Please fill in all required fields')
+    return
+  }
+  if (createForm.value.password.length < 6) {
+    toast.error('Password must be at least 6 characters')
+    return
+  }
+
+  isCreatingUser.value = true
+  try {
+    await adminStore.createUser({
+      name: createForm.value.name.trim(),
+      email: createForm.value.email.trim(),
+      password: createForm.value.password,
+      role: createForm.value.role,
+      restaurantName:
+        createForm.value.role === 'USER' && createForm.value.restaurantName.trim()
+          ? createForm.value.restaurantName.trim()
+          : undefined,
+    })
+    createDialogOpen.value = false
+    toast.success(`User "${createForm.value.name}" created successfully`)
+  } catch (err: any) {
+    toast.error(err?.response?.data?.message || 'Failed to create user')
+  } finally {
+    isCreatingUser.value = false
+  }
+}
+
+async function handleSaveProfile() {
+  if (!detailUser.value) return
+  if (!editName.value.trim() || !editEmail.value.trim()) {
+    toast.error('Name and email are required')
+    return
+  }
+  isSavingProfile.value = true
+  try {
+    await adminStore.updateUser(detailUser.value.id, {
+      name: editName.value.trim(),
+      email: editEmail.value.trim(),
+      phone: editPhone.value.trim() || undefined,
+    })
+    toast.success('User profile updated successfully')
+  } catch (err: any) {
+    toast.error(err?.response?.data?.message || 'Failed to update user profile')
+  } finally {
+    isSavingProfile.value = false
+  }
+}
+
+function handleRoleChangeRequest() {
+  if (!detailUser.value) return
+  if (selectedRole.value === detailUser.value.role) return
+
+  if (selectedRole.value === 'ADMIN') {
+    roleConfirmDialogOpen.value = true
+  } else {
+    executeRoleChange()
+  }
+}
+
+async function executeRoleChange() {
+  if (!detailUser.value) return
+  isChangingRole.value = true
+  try {
+    await adminStore.changeRole(detailUser.value.id, selectedRole.value)
+    roleConfirmDialogOpen.value = false
+    toast.success(`Role updated to ${selectedRole.value}`)
+  } catch (err: any) {
+    toast.error(err?.response?.data?.message || 'Failed to update role')
+  } finally {
+    isChangingRole.value = false
+  }
+}
+
 async function handlePlanUpdate() {
   if (!detailUser.value) return
   const newPlan = selectedNewPlan.value
   try {
     await adminStore.changePlan(detailUser.value.id, newPlan)
     toast.success(`Plan updated to ${newPlan}`)
-  } catch {
-    toast.error('Failed to update plan')
+  } catch (err: any) {
+    toast.error(err?.response?.data?.message || 'Failed to update plan')
   }
 }
 
@@ -871,8 +1275,8 @@ async function handleStatusUpdate() {
         ? `User account suspended.`
         : `User account reactivated.`,
     )
-  } catch {
-    toast.error('Failed to update user status')
+  } catch (err: any) {
+    toast.error(err?.response?.data?.message || 'Failed to update user status')
   }
 }
 
@@ -882,8 +1286,8 @@ async function handleDeleteUser() {
   try {
     await adminStore.removeUser(detailUser.value.id)
     toast.success(`User "${name}" has been deleted`)
-  } catch {
-    toast.error('Failed to delete user')
+  } catch (err: any) {
+    toast.error(err?.response?.data?.message || 'Failed to delete user')
   }
 }
 

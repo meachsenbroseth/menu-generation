@@ -25,4 +25,8 @@ export class AdminUsersQueryDto {
   @IsString()
   @IsOptional()
   status?: string;
+
+  @IsString()
+  @IsOptional()
+  role?: string;
 }

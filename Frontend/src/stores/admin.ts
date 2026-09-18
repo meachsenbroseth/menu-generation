@@ -5,9 +5,11 @@ import type {
   AdminSummary,
   AdminUserDetail,
   AdminUserListItem,
+  CreateUserPayload,
   Plan,
+  UpdateUserPayload,
 } from '@/types/admin'
-import type { UserStatus } from '@/types/auth'
+import type { UserRole, UserStatus } from '@/types/auth'
 
 export const useAdminStore = defineStore('admin', () => {
   const summary = ref<AdminSummary | null>(null)
@@ -21,6 +23,7 @@ export const useAdminStore = defineStore('admin', () => {
   const searchQuery = ref('')
   const selectedPlan = ref('')
   const selectedStatus = ref('')
+  const selectedRole = ref('all')
 
   const isLoadingSummary = ref(false)
   const isLoadingUsers = ref(false)
@@ -60,6 +63,7 @@ export const useAdminStore = defineStore('admin', () => {
         search: searchQuery.value || undefined,
         plan: selectedPlan.value && selectedPlan.value !== 'all' ? selectedPlan.value : undefined,
         status: selectedStatus.value && selectedStatus.value !== 'all' ? selectedStatus.value : undefined,
+        role: selectedRole.value && selectedRole.value !== 'all' ? selectedRole.value : undefined,
       })
 
       users.value = res.users
@@ -87,23 +91,78 @@ export const useAdminStore = defineStore('admin', () => {
     selectedUserDetail.value = null
   }
 
+  async function createUser(payload: CreateUserPayload) {
+    isUpdating.value = true
+    try {
+      const newUser = await adminApi.createAdminUser(payload)
+      await loadUsers(1)
+      await loadSummary()
+      return newUser
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
+  async function changeRole(userId: string, role: UserRole) {
+    isUpdating.value = true
+    try {
+      const updated = await adminApi.updateAdminUserRole(userId, role)
+      const item = users.value.find((u) => u.id === userId)
+      if (item) {
+        item.role = updated.role
+        if (updated.role === 'ADMIN') {
+          item.plan = { id: '', name: 'None', price: 0 }
+        }
+      }
+      if (selectedUserDetail.value && selectedUserDetail.value.id === userId) {
+        selectedUserDetail.value.role = updated.role
+        if (updated.role === 'ADMIN') {
+          selectedUserDetail.value.plan = { id: '', name: 'None', price: 0, description: null }
+        }
+      }
+      await loadSummary()
+      return updated
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
+  async function updateUser(userId: string, payload: UpdateUserPayload) {
+    isUpdating.value = true
+    try {
+      const updated = await adminApi.updateAdminUser(userId, payload)
+      const item = users.value.find((u) => u.id === userId)
+      if (item) {
+        if (updated.name) item.name = updated.name
+        if (updated.email) item.email = updated.email
+        if (updated.phone !== undefined) item.phone = updated.phone
+      }
+      if (selectedUserDetail.value && selectedUserDetail.value.id === userId) {
+        selectedUserDetail.value = {
+          ...selectedUserDetail.value,
+          ...updated,
+        }
+      }
+      return updated
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
   async function changePlan(userId: string, planName: string) {
     isUpdating.value = true
     try {
       const updated = await adminApi.updateUserPlan(userId, { planName })
-      // Update in user list if present
       const item = users.value.find((u) => u.id === userId)
       if (item) {
         item.plan = updated.plan
       }
-      // Update in detail if current
       if (selectedUserDetail.value && selectedUserDetail.value.id === userId) {
         selectedUserDetail.value.plan = {
           ...selectedUserDetail.value.plan,
           ...updated.plan,
         }
       }
-      // Refresh summary
       loadSummary()
     } finally {
       isUpdating.value = false
@@ -131,7 +190,6 @@ export const useAdminStore = defineStore('admin', () => {
     isUpdating.value = true
     try {
       await adminApi.deleteAdminUser(userId)
-      // Remove from list
       users.value = users.value.filter((u) => u.id !== userId)
       total.value = Math.max(0, total.value - 1)
       closeUserDrawer()
@@ -152,6 +210,7 @@ export const useAdminStore = defineStore('admin', () => {
     searchQuery,
     selectedPlan,
     selectedStatus,
+    selectedRole,
     isLoadingSummary,
     isLoadingUsers,
     isUpdating,
@@ -163,6 +222,9 @@ export const useAdminStore = defineStore('admin', () => {
     loadUsers,
     openUserDrawer,
     closeUserDrawer,
+    createUser,
+    changeRole,
+    updateUser,
     changePlan,
     changeStatus,
     removeUser,

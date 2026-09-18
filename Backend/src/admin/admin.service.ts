@@ -2,15 +2,31 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuthService } from '../auth/auth.service.js';
 import { AdminUsersQueryDto } from './dto/admin-users-query.dto.js';
 import { UpdatePlanDto } from './dto/update-plan.dto.js';
 import { UpdateStatusDto } from './dto/update-status.dto.js';
+import { CreateUserDto } from './dto/create-user.dto.js';
+import { UpdateRoleDto } from './dto/update-role.dto.js';
+import { UpdateUserDto } from './dto/update-user.dto.js';
+
+function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly authService: AuthService,
+  ) {}
 
   // ─── getSummary ─────────────────────────────────────────────────────────────
   async getSummary() {
@@ -102,8 +118,15 @@ export class AdminService {
 
     const where: any = {
       deletedAt: null,
-      role: 'USER',
     };
+
+    if (query.role && query.role !== 'all') {
+      where.role = query.role;
+    } else if (query.role === 'all') {
+      // Do not filter by role
+    } else {
+      where.role = 'USER';
+    }
 
     if (query.status) {
       where.status = query.status;
@@ -390,5 +413,277 @@ export class AdminService {
     ]);
 
     return { message: 'User deleted successfully.' };
+  }
+
+  // ─── createUser ─────────────────────────────────────────────────────────────
+  async createUser(dto: CreateUserDto) {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findUnique({
+      where: { email },
+    });
+    if (existing) {
+      throw new ConflictException('Email already in use.');
+    }
+
+    const passwordHash = await this.authService.hashPassword(dto.password);
+    const name = dto.name.trim();
+
+    if (dto.role === 'ADMIN') {
+      const user = await this.prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          name,
+          role: 'ADMIN',
+          status: 'ACTIVE',
+        },
+      });
+
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        phone: user.phone,
+        avatar: user.avatar,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        plan: { id: '', name: 'None', price: 0 },
+        restaurant: null,
+      };
+    }
+
+    // Role is USER: ensure default Starter plan exists
+    let starterPlan = await this.prisma.plan.findUnique({
+      where: { name: 'Starter' },
+    });
+    if (!starterPlan) {
+      starterPlan = await this.prisma.plan.create({
+        data: { name: 'Starter', price: 0, description: 'Free forever plan' },
+      });
+    }
+
+    if (dto.restaurantName && dto.restaurantName.trim()) {
+      const restaurantName = dto.restaurantName.trim();
+      let slug = slugify(restaurantName);
+      const count = await this.prisma.restaurant.count({
+        where: { slug: { startsWith: slug } },
+      });
+      if (count > 0) slug = `${slug}-${count}`;
+
+      const result = await this.prisma.client.$transaction(async (tx: any) => {
+        const newUser = await tx.user.create({
+          data: {
+            email,
+            passwordHash,
+            name,
+            role: 'USER',
+            status: 'ACTIVE',
+            planId: starterPlan.id,
+          },
+        });
+        const restaurant = await tx.restaurant.create({
+          data: { name: restaurantName, slug, ownerId: newUser.id },
+        });
+        const updatedUser = await tx.user.update({
+          where: { id: newUser.id },
+          data: { restaurantId: restaurant.id },
+          include: { plan: true },
+        });
+        return { user: updatedUser, restaurant };
+      });
+
+      return {
+        id: result.user.id,
+        name: result.user.name,
+        email: result.user.email,
+        role: result.user.role,
+        status: result.user.status,
+        phone: result.user.phone,
+        avatar: result.user.avatar,
+        createdAt: result.user.createdAt,
+        updatedAt: result.user.updatedAt,
+        plan: {
+          id: starterPlan.id,
+          name: starterPlan.name,
+          price: Number(starterPlan.price),
+        },
+        restaurant: {
+          id: result.restaurant.id,
+          name: result.restaurant.name,
+          slug: result.restaurant.slug,
+        },
+      };
+    }
+
+    // Role is USER without restaurant
+    const user = await this.prisma.user.create({
+      data: {
+        email,
+        passwordHash,
+        name,
+        role: 'USER',
+        status: 'ACTIVE',
+        planId: starterPlan.id,
+      },
+      include: { plan: true },
+    });
+
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      status: user.status,
+      phone: user.phone,
+      avatar: user.avatar,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      plan: {
+        id: starterPlan.id,
+        name: starterPlan.name,
+        price: Number(starterPlan.price),
+      },
+      restaurant: null,
+    };
+  }
+
+  // ─── updateUserRole ─────────────────────────────────────────────────────────
+  async updateUserRole(currentAdminId: string, targetUserId: string, dto: UpdateRoleDto) {
+    if (currentAdminId === targetUserId) {
+      throw new BadRequestException('You cannot modify your own admin role to prevent locking yourself out.');
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: { id: targetUserId, deletedAt: null },
+      include: { plan: true, restaurant: { select: { id: true, name: true, slug: true } } },
+    });
+    if (!user) throw new NotFoundException('User not found.');
+
+    const newRole = dto.role;
+
+    if (newRole === 'ADMIN') {
+      const updated = await this.prisma.user.update({
+        where: { id: targetUserId },
+        data: { role: 'ADMIN', planId: null },
+        include: { plan: true, restaurant: { select: { id: true, name: true, slug: true } } },
+      });
+
+      // Revoke active refresh tokens
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: targetUserId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      return {
+        id: updated.id,
+        name: updated.name,
+        email: updated.email,
+        role: updated.role,
+        status: updated.status,
+        plan: null,
+        restaurant: updated.restaurant,
+      };
+    } else {
+      // Role demoted to USER: ensure plan is set
+      let starterPlan = await this.prisma.plan.findUnique({
+        where: { name: 'Starter' },
+      });
+      if (!starterPlan) {
+        starterPlan = await this.prisma.plan.create({
+          data: { name: 'Starter', price: 0, description: 'Free forever plan' },
+        });
+      }
+
+      const updated = await this.prisma.user.update({
+        where: { id: targetUserId },
+        data: { role: 'USER', planId: user.planId || starterPlan.id },
+        include: { plan: true, restaurant: { select: { id: true, name: true, slug: true } } },
+      });
+
+      // Revoke active refresh tokens
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: targetUserId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      return {
+        id: updated.id,
+        name: updated.name,
+        email: updated.email,
+        role: updated.role,
+        status: updated.status,
+        plan: updated.plan
+          ? {
+              id: updated.plan.id,
+              name: updated.plan.name,
+              price: Number(updated.plan.price),
+            }
+          : null,
+        restaurant: updated.restaurant,
+      };
+    }
+  }
+
+  // ─── updateUser ─────────────────────────────────────────────────────────────
+  async updateUser(targetUserId: string, dto: UpdateUserDto) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: targetUserId, deletedAt: null },
+      include: { plan: true, restaurant: { select: { id: true, name: true, slug: true } } },
+    });
+    if (!user) throw new NotFoundException('User not found.');
+
+    const dataToUpdate: any = {};
+
+    if (dto.name !== undefined && dto.name.trim()) {
+      dataToUpdate.name = dto.name.trim();
+    }
+
+    if (dto.phone !== undefined) {
+      dataToUpdate.phone = dto.phone ? dto.phone.trim() : null;
+    }
+
+    if (dto.email !== undefined) {
+      const trimmedEmail = dto.email.trim().toLowerCase();
+      if (trimmedEmail !== user.email.toLowerCase()) {
+        const existing = await this.prisma.user.findUnique({
+          where: { email: trimmedEmail },
+        });
+        if (existing) {
+          throw new ConflictException('Email already in use.');
+        }
+        dataToUpdate.email = trimmedEmail;
+      }
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: targetUserId },
+      data: dataToUpdate,
+      include: {
+        plan: true,
+        restaurant: { select: { id: true, name: true, slug: true } },
+      },
+    });
+
+    return {
+      id: updated.id,
+      name: updated.name,
+      email: updated.email,
+      phone: updated.phone,
+      avatar: updated.avatar,
+      role: updated.role,
+      status: updated.status,
+      createdAt: updated.createdAt,
+      updatedAt: updated.updatedAt,
+      plan: updated.plan
+        ? {
+            id: updated.plan.id,
+            name: updated.plan.name,
+            price: Number(updated.plan.price),
+          }
+        : null,
+      restaurant: updated.restaurant,
+    };
   }
 }

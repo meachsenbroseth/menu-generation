@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AdminService } from './admin.service.js';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { RoleDtoEnum } from './dto/create-user.dto.js';
 
 describe('AdminService', () => {
   let service: AdminService;
   let prismaMock: any;
+  let authServiceMock: any;
 
   beforeEach(() => {
     prismaMock = {
@@ -12,15 +14,19 @@ describe('AdminService', () => {
         count: vi.fn(),
         findMany: vi.fn(),
         findFirst: vi.fn(),
+        findUnique: vi.fn(),
+        create: vi.fn(),
         update: vi.fn(),
       },
       plan: {
         findMany: vi.fn(),
         findUnique: vi.fn(),
         findFirst: vi.fn(),
+        create: vi.fn(),
       },
       restaurant: {
         count: vi.fn(),
+        create: vi.fn(),
       },
       invoice: {
         count: vi.fn(),
@@ -38,7 +44,11 @@ describe('AdminService', () => {
       },
     };
 
-    service = new AdminService(prismaMock);
+    authServiceMock = {
+      hashPassword: vi.fn(async (p: string) => `hashed_${p}`),
+    };
+
+    service = new AdminService(prismaMock, authServiceMock);
   });
 
   describe('getSummary', () => {
@@ -247,6 +257,283 @@ describe('AdminService', () => {
       prismaMock.user.findFirst.mockResolvedValue({ id: 'admin-1', role: 'ADMIN' });
 
       await expect(service.deleteUser('admin-1')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('createUser', () => {
+    it('creates a USER without restaurant and assigns Starter plan', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.plan.findUnique.mockResolvedValue({ id: 'plan-starter', name: 'Starter', price: 0 });
+      prismaMock.user.create.mockResolvedValue({
+        id: 'new-u1',
+        name: 'New User',
+        email: 'new@example.com',
+        role: 'USER',
+        status: 'ACTIVE',
+        phone: null,
+        avatar: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const res = await service.createUser({
+        name: 'New User',
+        email: 'new@example.com',
+        password: 'password123',
+        role: RoleDtoEnum.USER,
+      });
+
+      expect(res.id).toBe('new-u1');
+      expect(res.role).toBe('USER');
+      expect(res.plan.name).toBe('Starter');
+      expect(authServiceMock.hashPassword).toHaveBeenCalledWith('password123');
+      expect(prismaMock.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            email: 'new@example.com',
+            role: 'USER',
+            planId: 'plan-starter',
+          }),
+        }),
+      );
+    });
+
+    it('creates an ADMIN user with plan None and no restaurant', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.create.mockResolvedValue({
+        id: 'admin-u2',
+        name: 'New Admin',
+        email: 'admin2@example.com',
+        role: 'ADMIN',
+        status: 'ACTIVE',
+        phone: null,
+        avatar: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const res = await service.createUser({
+        name: 'New Admin',
+        email: 'admin2@example.com',
+        password: 'adminpassword',
+        role: RoleDtoEnum.ADMIN,
+      });
+
+      expect(res.id).toBe('admin-u2');
+      expect(res.role).toBe('ADMIN');
+      expect(res.plan.name).toBe('None');
+      expect(prismaMock.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            email: 'admin2@example.com',
+            role: 'ADMIN',
+          }),
+        }),
+      );
+    });
+
+    it('creates a USER with restaurant in interactive transaction', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.plan.findUnique.mockResolvedValue({ id: 'plan-starter', name: 'Starter', price: 0 });
+      prismaMock.restaurant.count.mockResolvedValue(0);
+
+      const txUser = {
+        id: 'u-with-resto',
+        name: 'Resto Owner',
+        email: 'owner@example.com',
+        role: 'USER',
+        status: 'ACTIVE',
+        restaurantId: 'resto-1',
+        phone: null,
+        avatar: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const txResto = {
+        id: 'resto-1',
+        name: 'Phnom Penh Diner',
+        slug: 'phnom-penh-diner',
+      };
+
+      prismaMock.client.$transaction = vi.fn(async (cb) => {
+        const txMock = {
+          user: {
+            create: vi.fn().mockResolvedValue(txUser),
+            update: vi.fn().mockResolvedValue(txUser),
+          },
+          restaurant: {
+            create: vi.fn().mockResolvedValue(txResto),
+          },
+        };
+        return cb(txMock);
+      });
+
+      const res = await service.createUser({
+        name: 'Resto Owner',
+        email: 'owner@example.com',
+        password: 'password123',
+        role: RoleDtoEnum.USER,
+        restaurantName: 'Phnom Penh Diner',
+      });
+
+      expect(res.id).toBe('u-with-resto');
+      expect(res.restaurant?.slug).toBe('phnom-penh-diner');
+    });
+
+    it('throws ConflictException if email already in use', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'existing-id' });
+
+      await expect(
+        service.createUser({
+          name: 'Existing',
+          email: 'dup@example.com',
+          password: 'password123',
+          role: RoleDtoEnum.USER,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('updateUserRole', () => {
+    it('blocks admin from demoting/removing their own role', async () => {
+      await expect(
+        service.updateUserRole('admin-1', 'admin-1', { role: RoleDtoEnum.USER }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('promotes USER to ADMIN, clears planId, and revokes refresh tokens', async () => {
+      prismaMock.user.findFirst.mockResolvedValue({
+        id: 'u-1',
+        role: 'USER',
+        deletedAt: null,
+        planId: 'plan-1',
+      });
+      prismaMock.user.update.mockResolvedValue({
+        id: 'u-1',
+        name: 'Seth',
+        email: 'seth@example.com',
+        role: 'ADMIN',
+        status: 'ACTIVE',
+        plan: null,
+        restaurant: null,
+      });
+
+      const res = await service.updateUserRole('current-admin', 'u-1', {
+        role: RoleDtoEnum.ADMIN,
+      });
+
+      expect(res.role).toBe('ADMIN');
+      expect(prismaMock.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'u-1' },
+          data: { role: 'ADMIN', planId: null },
+        }),
+      );
+      expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u-1', revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+    });
+
+    it('demotes ADMIN to USER, assigns Starter plan, and revokes refresh tokens', async () => {
+      prismaMock.user.findFirst.mockResolvedValue({
+        id: 'u-2',
+        role: 'ADMIN',
+        deletedAt: null,
+        planId: null,
+      });
+      prismaMock.plan.findUnique.mockResolvedValue({ id: 'plan-starter', name: 'Starter', price: 0 });
+      prismaMock.user.update.mockResolvedValue({
+        id: 'u-2',
+        name: 'Ex-Admin',
+        email: 'exadmin@example.com',
+        role: 'USER',
+        status: 'ACTIVE',
+        plan: { id: 'plan-starter', name: 'Starter', price: 0 },
+        restaurant: null,
+      });
+
+      const res = await service.updateUserRole('current-admin', 'u-2', {
+        role: RoleDtoEnum.USER,
+      });
+
+      expect(res.role).toBe('USER');
+      expect(prismaMock.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'u-2' },
+          data: { role: 'USER', planId: 'plan-starter' },
+        }),
+      );
+      expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u-2', revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+    });
+
+    it('throws NotFoundException if target user does not exist', async () => {
+      prismaMock.user.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.updateUserRole('current-admin', 'non-existent', { role: RoleDtoEnum.ADMIN }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('updateUser', () => {
+    it('updates user name, email, and phone', async () => {
+      prismaMock.user.findFirst.mockResolvedValue({
+        id: 'u-1',
+        name: 'Old Name',
+        email: 'old@example.com',
+        phone: null,
+      });
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.update.mockResolvedValue({
+        id: 'u-1',
+        name: 'New Name',
+        email: 'newemail@example.com',
+        phone: '012345678',
+        role: 'USER',
+        status: 'ACTIVE',
+        avatar: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        plan: { id: 'p1', name: 'Starter', price: 0 },
+        restaurant: null,
+      });
+
+      const res = await service.updateUser('u-1', {
+        name: 'New Name',
+        email: 'newemail@example.com',
+        phone: '012345678',
+      });
+
+      expect(res.name).toBe('New Name');
+      expect(res.email).toBe('newemail@example.com');
+      expect(res.phone).toBe('012345678');
+    });
+
+    it('throws ConflictException if updated email is already in use by another user', async () => {
+      prismaMock.user.findFirst.mockResolvedValue({
+        id: 'u-1',
+        email: 'old@example.com',
+      });
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'other-user',
+        email: 'taken@example.com',
+      });
+
+      await expect(
+        service.updateUser('u-1', { email: 'taken@example.com' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('throws NotFoundException if user not found', async () => {
+      prismaMock.user.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.updateUser('missing-user', { name: 'Something' }),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });
