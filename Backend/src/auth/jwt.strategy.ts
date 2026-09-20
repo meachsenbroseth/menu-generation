@@ -39,7 +39,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         deletedAt: true,
         restaurantId: true,
         planId: true,
-        plan: { select: { id: true, name: true, price: true } },
+        plan: { select: { id: true, name: true, price: true, maxMenuItems: true, maxBannerSlides: true } },
         restaurant: { select: { name: true, slug: true } },
       },
     });
@@ -52,6 +52,16 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('Your account has been suspended.');
     }
 
+    const plan = row.plan
+      ? {
+          id: row.plan.id,
+          name: row.plan.name,
+          price: Number(row.plan.price),
+          maxMenuItems: row.plan.maxMenuItems,
+          maxBannerSlides: row.plan.maxBannerSlides,
+        }
+      : null;
+
     return {
       id: row.id,
       email: row.email,
@@ -61,8 +71,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       restaurantId: row.restaurantId,
       restaurantName: row.restaurant?.name ?? null,
       restaurantSlug: row.restaurant?.slug ?? null,
-      plan: row.plan?.name ?? 'Starter',
-      planPrice: row.plan ? Number(row.plan.price) : 0,
+      plan,
+      planPrice: plan ? plan.price : 0,
+      maxMenuItems: plan ? plan.maxMenuItems : null,
+      maxBannerSlides: plan ? plan.maxBannerSlides : null,
     };
   }
 }

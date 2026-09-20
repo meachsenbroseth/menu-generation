@@ -23,11 +23,15 @@ enum UserStatus {
 }
 
 model Plan {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  price       Decimal  @default(0)
-  description String?
-  users       User[]
+  id              String   @id @default(cuid())
+  name            String   @unique
+  price           Decimal  @default(0)
+  billingInterval String   @default("month")
+  description     String?
+  maxMenuItems    Int      @default(20)
+  maxBannerSlides Int      @default(3)
+  isActive        Boolean  @default(true)
+  users           User[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -68,6 +72,13 @@ model Restaurant {
   taxId           String?
   invoicePrefix   String   @default("POS")
   menuTemplate    String   @default("classic")
+  facebookUrl     String?
+  telegramUrl     String?
+  instagramUrl    String?
+  lineUrl         String?
+  tiktokUrl       String?
+  googleMapsUrl   String?
+  phoneNumbers    String?
   ownerId         String   @unique
 
   owner User   @relation("RestaurantOwner", fields: [ownerId], references: [id], onDelete: Cascade)

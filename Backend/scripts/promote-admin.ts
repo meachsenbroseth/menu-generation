@@ -16,11 +16,15 @@ async function main() {
   // 1. Ensure Starter plan exists
   const starterPlan = await prisma.plan.upsert({
     where: { name: 'Starter' },
-    update: { price: 0 },
+    update: { price: 0, maxMenuItems: 20, maxBannerSlides: 3, billingInterval: 'month', isActive: true },
     create: {
       name: 'Starter',
       price: 0,
+      billingInterval: 'month',
       description: 'Free forever plan for cafes and single-table testing.',
+      maxMenuItems: 20,
+      maxBannerSlides: 3,
+      isActive: true,
     },
   });
   console.log(`✓ Starter Plan ready (id: ${starterPlan.id}, price: $${starterPlan.price})`);
@@ -28,11 +32,15 @@ async function main() {
   // 2. Ensure Grow plan exists
   const growPlan = await prisma.plan.upsert({
     where: { name: 'Grow' },
-    update: { price: 19 },
+    update: { price: 19, maxMenuItems: 500, maxBannerSlides: 10, billingInterval: 'month', isActive: true },
     create: {
       name: 'Grow',
       price: 19,
+      billingInterval: 'month',
       description: 'Professional growth plan for busy restaurants with batch QR codes.',
+      maxMenuItems: 500,
+      maxBannerSlides: 10,
+      isActive: true,
     },
   });
   console.log(`✓ Grow Plan ready (id: ${growPlan.id}, price: $${growPlan.price})`);

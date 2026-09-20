@@ -42,15 +42,29 @@
           <div>
             <CardTitle>Hero Banner Slides</CardTitle>
             <CardDescription>
-              Promotional banners displayed as an auto-advancing carousel above your menu items. Max 8 slides.
+              Promotional banners displayed as an auto-advancing carousel above your menu items. Up to {{ maxBannerSlides === null ? '0' : maxBannerSlides === -1 ? 'Unlimited' : maxBannerSlides }} slides.
             </CardDescription>
           </div>
           <div class="flex items-center gap-3">
-            <span class="text-xs text-muted-foreground font-medium">{{ banners.length }} / 8 slides</span>
+            <Badge
+              variant="secondary"
+              class="text-xs font-normal"
+              :class="{ 'text-destructive border-destructive/30': isAtBannerLimit }"
+            >
+              <template v-if="maxBannerSlides === null">
+                {{ banners.length }} slides (No plan)
+              </template>
+              <template v-else-if="maxBannerSlides === -1">
+                {{ banners.length }} / ∞ slides used
+              </template>
+              <template v-else>
+                {{ banners.length }} / {{ maxBannerSlides }} slides used
+              </template>
+            </Badge>
             <Button
               variant="outline"
               size="sm"
-              :disabled="banners.length >= 8 || isUploadingBanner"
+              :disabled="isAtBannerLimit || isUploadingBanner"
               @click="triggerBannerUpload"
             >
               <Loader2 v-if="isUploadingBanner" class="mr-1.5 size-3.5 animate-spin" />
@@ -67,6 +81,15 @@
           </div>
         </CardHeader>
         <CardContent>
+          <!-- Plan limit banner when limit reached -->
+          <div
+            v-if="isAtBannerLimit"
+            class="mb-4 flex items-center gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-400"
+          >
+            <AlertCircle class="size-4 shrink-0" />
+            <span>{{ bannerLimitMessage }}</span>
+          </div>
+
           <div v-if="isLoadingBanners" class="flex flex-col gap-3 py-6">
             <Skeleton class="h-24 w-full rounded-2xl" />
             <Skeleton class="h-24 w-full rounded-2xl" />
@@ -88,7 +111,7 @@
               variant="outline"
               size="sm"
               class="mt-4"
-              :disabled="isUploadingBanner"
+              :disabled="isAtBannerLimit || isUploadingBanner"
               @click="triggerBannerUpload"
             >
               <Upload class="mr-1.5 size-3.5" />
@@ -217,10 +240,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -245,7 +269,9 @@ import {
   ChevronDown,
   Upload,
   LayoutTemplate,
+  AlertCircle,
 } from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
 import { fetchAccount } from '@/api/account'
 import { uploadImage } from '@/api/upload'
 import {
@@ -265,6 +291,21 @@ interface BannerSlideItem extends BannerSlide {
 
 const isLoading = ref(true)
 const restaurantSlug = ref('')
+
+const authStore = useAuthStore()
+const maxBannerSlides = computed<number | null>(() => authStore.user?.plan?.maxBannerSlides ?? null)
+const isAtBannerLimit = computed(() => {
+  if (maxBannerSlides.value === null) return true
+  if (maxBannerSlides.value === -1) return false
+  return banners.value.length >= maxBannerSlides.value
+})
+const bannerLimitMessage = computed(() => {
+  if (maxBannerSlides.value === null) {
+    return 'No active plan found for your account. Please contact support to assign a plan.'
+  }
+  const planName = authStore.user?.plan?.name ?? 'Current Plan'
+  return `Banner slide limit reached for your plan (${planName}: ${maxBannerSlides.value}). Upgrade to add more.`
+})
 
 // --- Banner Slider Management ---
 const banners = ref<BannerSlideItem[]>([])
@@ -289,10 +330,8 @@ async function loadBanners() {
 }
 
 function triggerBannerUpload() {
-  if (banners.value.length >= 8) {
-    toast.error('Maximum banner slides reached', {
-      description: 'You can have at most 8 banner slides.',
-    })
+  if (isAtBannerLimit.value) {
+    toast.error(bannerLimitMessage.value)
     return
   }
   bannerFileInput.value?.click()
@@ -302,10 +341,9 @@ async function onBannerSelected(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
 
-  if (banners.value.length >= 8) {
-    toast.error('Maximum banner slides reached', {
-      description: 'You can have at most 8 banner slides.',
-    })
+  if (isAtBannerLimit.value) {
+    toast.error(bannerLimitMessage.value)
+    if (bannerFileInput.value) bannerFileInput.value.value = ''
     return
   }
 
@@ -407,7 +445,10 @@ async function handleDeleteBanner(slide: BannerSlideItem, index: number) {
 
 onMounted(async () => {
   try {
-    const data = await fetchAccount()
+    const [data] = await Promise.all([
+      fetchAccount(),
+      authStore.fetchMe(true),
+    ])
     const rest = data.restaurant
     restaurantSlug.value = rest?.slug ?? data.user?.restaurantSlug ?? data.restaurantSlug ?? ''
     await loadBanners()

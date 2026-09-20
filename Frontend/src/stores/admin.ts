@@ -5,8 +5,10 @@ import type {
   AdminSummary,
   AdminUserDetail,
   AdminUserListItem,
+  CreatePlanPayload,
   CreateUserPayload,
   Plan,
+  UpdatePlanPayload,
   UpdateUserPayload,
 } from '@/types/admin'
 import type { UserRole, UserStatus } from '@/types/auth'
@@ -26,6 +28,7 @@ export const useAdminStore = defineStore('admin', () => {
   const selectedRole = ref('all')
 
   const isLoadingSummary = ref(false)
+  const isLoadingPlans = ref(false)
   const isLoadingUsers = ref(false)
   const isUpdating = ref(false)
 
@@ -43,10 +46,13 @@ export const useAdminStore = defineStore('admin', () => {
   }
 
   async function loadPlans() {
+    isLoadingPlans.value = true
     try {
       plans.value = await adminApi.fetchAdminPlans()
     } catch {
       // fallback if plans call fails
+    } finally {
+      isLoadingPlans.value = false
     }
   }
 
@@ -199,6 +205,42 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
+  async function createPlan(payload: CreatePlanPayload) {
+    isUpdating.value = true
+    try {
+      const newPlan = await adminApi.createAdminPlan(payload)
+      await loadPlans()
+      await loadSummary()
+      return newPlan
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
+  async function updatePlan(id: string, payload: UpdatePlanPayload) {
+    isUpdating.value = true
+    try {
+      const updated = await adminApi.updateAdminPlan(id, payload)
+      await loadPlans()
+      await loadSummary()
+      return updated
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
+  async function deletePlan(id: string) {
+    isUpdating.value = true
+    try {
+      const res = await adminApi.deleteAdminPlan(id)
+      await loadPlans()
+      await loadSummary()
+      return res
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
   return {
     summary,
     plans,
@@ -212,6 +254,7 @@ export const useAdminStore = defineStore('admin', () => {
     selectedStatus,
     selectedRole,
     isLoadingSummary,
+    isLoadingPlans,
     isLoadingUsers,
     isUpdating,
     selectedUserDetail,
@@ -228,5 +271,8 @@ export const useAdminStore = defineStore('admin', () => {
     changePlan,
     changeStatus,
     removeUser,
+    createPlan,
+    updatePlan,
+    deletePlan,
   }
 })

@@ -4,9 +4,11 @@ import type {
   AdminUserDetail,
   AdminUserListItem,
   AdminUsersQuery,
+  CreatePlanPayload,
   CreateUserPayload,
   PaginatedUsersResponse,
   Plan,
+  UpdatePlanPayload,
   UpdateRolePayload,
   UpdateUserPayload,
 } from '@/types/admin'
@@ -19,6 +21,21 @@ export async function fetchAdminSummary(): Promise<AdminSummary> {
 
 export async function fetchAdminPlans(): Promise<Plan[]> {
   const { data } = await client.get<Plan[]>('/admin/plans')
+  return data
+}
+
+export async function createAdminPlan(payload: CreatePlanPayload): Promise<Plan> {
+  const { data } = await client.post<Plan>('/admin/plans', payload)
+  return data
+}
+
+export async function updateAdminPlan(id: string, payload: UpdatePlanPayload): Promise<Plan> {
+  const { data } = await client.patch<Plan>(`/admin/plans/${id}`, payload)
+  return data
+}
+
+export async function deleteAdminPlan(id: string): Promise<{ success: boolean; message: string }> {
+  const { data } = await client.delete<{ success: boolean; message: string }>(`/admin/plans/${id}`)
   return data
 }
 

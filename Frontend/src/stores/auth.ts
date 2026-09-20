@@ -11,10 +11,10 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => user.value !== null)
 
   // ─── fetchMe ───────────────────────────────────────────────────────────────
-  // Called once on app boot during bootstrap in main.ts.
+  // Called once on app boot during bootstrap in main.ts, or with force=true to refresh.
   // Silently resolves — a 401 just means the user isn't logged in.
-  async function fetchMe(): Promise<void> {
-    if (_fetchedOnce.value) return
+  async function fetchMe(force = false): Promise<void> {
+    if (_fetchedOnce.value && !force) return
     _fetchedOnce.value = true
 
     isLoading.value = true

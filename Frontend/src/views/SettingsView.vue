@@ -144,6 +144,130 @@
           </CardContent>
         </Card>
 
+        <!-- Social & Contact -->
+        <Card v-if="activeTab === 'social'">
+          <CardHeader>
+            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div>
+                <CardTitle>Social & Contact</CardTitle>
+                <CardDescription>Direct links and contact numbers displayed on your customer-facing menu.</CardDescription>
+              </div>
+              <!-- Live preview badges: only show filled-in platforms -->
+              <div v-if="activeSocialCount > 0" class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs text-muted-foreground mr-0.5">Active:</span>
+                <span
+                  v-for="platform in filledPlatforms"
+                  :key="platform.id"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border bg-muted/60 text-foreground"
+                >
+                  <SocialIcon :name="platform.id" class="size-3.5" />
+                  {{ platform.label }}
+                </span>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent class="flex flex-col gap-6">
+            <!-- Contact Phone Numbers -->
+            <div class="grid gap-1.5">
+              <Label for="phone-numbers">Contact phone number(s)</Label>
+              <Input
+                id="phone-numbers"
+                v-model="settings.phoneNumbers"
+                placeholder="e.g. +855 12 345 678 / +855 98 765 432"
+              />
+              <p class="text-xs text-muted-foreground">
+                Multiple numbers can be separated with " / ". Customers can tap any number to call directly.
+              </p>
+            </div>
+
+            <Separator />
+
+            <!-- Social Links Grid -->
+            <div>
+              <h3 class="text-sm font-medium text-foreground mb-3">Social media & channels</h3>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <!-- Facebook -->
+                <div class="grid gap-1.5">
+                  <Label for="facebook-url" class="flex items-center gap-2">
+                    <SocialIcon name="facebook" class="size-4 text-[#1877F2]" />
+                    <span>Facebook URL</span>
+                  </Label>
+                  <Input
+                    id="facebook-url"
+                    v-model="settings.facebookUrl"
+                    placeholder="https://facebook.com/your-restaurant"
+                  />
+                </div>
+
+                <!-- Telegram -->
+                <div class="grid gap-1.5">
+                  <Label for="telegram-url" class="flex items-center gap-2">
+                    <SocialIcon name="telegram" class="size-4 text-[#229ED9]" />
+                    <span>Telegram URL / Username</span>
+                  </Label>
+                  <Input
+                    id="telegram-url"
+                    v-model="settings.telegramUrl"
+                    placeholder="https://t.me/your-channel or @username"
+                  />
+                </div>
+
+                <!-- Instagram -->
+                <div class="grid gap-1.5">
+                  <Label for="instagram-url" class="flex items-center gap-2">
+                    <SocialIcon name="instagram" class="size-4 text-[#E4405F]" />
+                    <span>Instagram URL</span>
+                  </Label>
+                  <Input
+                    id="instagram-url"
+                    v-model="settings.instagramUrl"
+                    placeholder="https://instagram.com/your-restaurant"
+                  />
+                </div>
+
+                <!-- LINE -->
+                <div class="grid gap-1.5">
+                  <Label for="line-url" class="flex items-center gap-2">
+                    <SocialIcon name="line" class="size-4 text-[#06C755]" />
+                    <span>LINE URL / ID</span>
+                  </Label>
+                  <Input
+                    id="line-url"
+                    v-model="settings.lineUrl"
+                    placeholder="https://line.me/R/ti/p/... or @line-id"
+                  />
+                </div>
+
+                <!-- TikTok -->
+                <div class="grid gap-1.5">
+                  <Label for="tiktok-url" class="flex items-center gap-2">
+                    <SocialIcon name="tiktok" class="size-4 text-foreground" />
+                    <span>TikTok URL</span>
+                  </Label>
+                  <Input
+                    id="tiktok-url"
+                    v-model="settings.tiktokUrl"
+                    placeholder="https://tiktok.com/@your-restaurant"
+                  />
+                </div>
+
+                <!-- Google Maps -->
+                <div class="grid gap-1.5">
+                  <Label for="google-maps-url" class="flex items-center gap-2">
+                    <SocialIcon name="googlemaps" class="size-4 text-[#EA4335]" />
+                    <span>Google Maps link</span>
+                  </Label>
+                  <Input
+                    id="google-maps-url"
+                    v-model="settings.googleMapsUrl"
+                    placeholder="https://maps.app.goo.gl/..."
+                  />
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         <!-- General -->
         <Card v-if="activeTab === 'general'">
           <CardHeader>
@@ -267,7 +391,9 @@ import {
   Upload,
   Store,
   Check,
+  Share2,
 } from '@lucide/vue'
+import SocialIcon from '@/components/SocialIcon.vue'
 import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
 import { fetchAccount, updateProfile, updateSettings, checkSlugAvailability } from '@/api/account'
@@ -278,12 +404,28 @@ const authStore = useAuthStore()
 
 const tabs = [
   { id: 'business', label: 'Business', icon: Building2 },
+  { id: 'social', label: 'Social & Contact', icon: Share2 },
   { id: 'general', label: 'General', icon: SlidersHorizontal },
   { id: 'appearance', label: 'Appearance', icon: Palette },
 ] as const
 
-const activeTab = ref<'business' | 'general' | 'appearance'>('business')
+const activeTab = ref<'business' | 'social' | 'general' | 'appearance'>('business')
 const isLoading = ref(true)
+
+const socialPlatforms = [
+  { id: 'facebook', label: 'Facebook', key: 'facebookUrl' as const },
+  { id: 'telegram', label: 'Telegram', key: 'telegramUrl' as const },
+  { id: 'instagram', label: 'Instagram', key: 'instagramUrl' as const },
+  { id: 'line', label: 'LINE', key: 'lineUrl' as const },
+  { id: 'tiktok', label: 'TikTok', key: 'tiktokUrl' as const },
+  { id: 'googlemaps', label: 'Google Maps', key: 'googleMapsUrl' as const },
+]
+
+const filledPlatforms = computed(() => {
+  return socialPlatforms.filter((p) => !!settings[p.key]?.trim())
+})
+
+const activeSocialCount = computed(() => filledPlatforms.value.length)
 
 const themeModes = [
   { id: 'light', label: 'Light', icon: Sun },
@@ -312,6 +454,13 @@ const initialSettings = reactive({
   taxId: '',
   invoicePrefix: 'POS',
   menuTemplate: 'classic',
+  phoneNumbers: '',
+  facebookUrl: '',
+  telegramUrl: '',
+  instagramUrl: '',
+  lineUrl: '',
+  tiktokUrl: '',
+  googleMapsUrl: '',
 })
 
 const settings = reactive({ ...initialSettings })
@@ -405,6 +554,13 @@ onMounted(async () => {
     const taxId = rest?.taxId ?? data.taxId ?? ''
     const invoicePrefix = rest?.invoicePrefix ?? data.invoicePrefix ?? 'POS'
     const menuTemplate = (rest?.menuTemplate ?? data.restaurant?.menuTemplate ?? 'classic') as string
+    const phoneNumbers = rest?.phoneNumbers ?? data.phoneNumbers ?? ''
+    const facebookUrl = rest?.facebookUrl ?? data.facebookUrl ?? ''
+    const telegramUrl = rest?.telegramUrl ?? data.telegramUrl ?? ''
+    const instagramUrl = rest?.instagramUrl ?? data.instagramUrl ?? ''
+    const lineUrl = rest?.lineUrl ?? data.lineUrl ?? ''
+    const tiktokUrl = rest?.tiktokUrl ?? data.tiktokUrl ?? ''
+    const googleMapsUrl = rest?.googleMapsUrl ?? data.googleMapsUrl ?? ''
 
     initialSettings.restaurantName = name
     initialSettings.restaurantSlug = slug
@@ -416,6 +572,13 @@ onMounted(async () => {
     initialSettings.taxId = taxId
     initialSettings.invoicePrefix = invoicePrefix
     initialSettings.menuTemplate = menuTemplate
+    initialSettings.phoneNumbers = phoneNumbers
+    initialSettings.facebookUrl = facebookUrl
+    initialSettings.telegramUrl = telegramUrl
+    initialSettings.instagramUrl = instagramUrl
+    initialSettings.lineUrl = lineUrl
+    initialSettings.tiktokUrl = tiktokUrl
+    initialSettings.googleMapsUrl = googleMapsUrl
 
     Object.assign(settings, initialSettings)
     const currentLogo = rest?.logoUrl ?? ''
@@ -534,6 +697,13 @@ async function saveSettings() {
       taxId: settings.taxId,
       invoicePrefix: settings.invoicePrefix,
       menuTemplate: settings.menuTemplate,
+      phoneNumbers: settings.phoneNumbers,
+      facebookUrl: settings.facebookUrl,
+      telegramUrl: settings.telegramUrl,
+      instagramUrl: settings.instagramUrl,
+      lineUrl: settings.lineUrl,
+      tiktokUrl: settings.tiktokUrl,
+      googleMapsUrl: settings.googleMapsUrl,
     })
 
     if (authStore.user) {

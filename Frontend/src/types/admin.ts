@@ -4,8 +4,34 @@ export interface Plan {
   id: string
   name: string
   price: number
+  billingInterval: string
   description?: string | null
+  maxMenuItems: number
+  maxBannerSlides: number
+  isActive: boolean
   userCount?: number
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface CreatePlanPayload {
+  name: string
+  price: number
+  billingInterval?: string
+  description?: string
+  maxMenuItems?: number
+  maxBannerSlides?: number
+  isActive?: boolean
+}
+
+export interface UpdatePlanPayload {
+  name?: string
+  price?: number
+  billingInterval?: string
+  description?: string
+  maxMenuItems?: number
+  maxBannerSlides?: number
+  isActive?: boolean
 }
 
 export interface PlanBreakdown {

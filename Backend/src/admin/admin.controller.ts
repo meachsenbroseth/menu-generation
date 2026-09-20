@@ -21,6 +21,8 @@ import { UpdateStatusDto } from './dto/update-status.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateRoleDto } from './dto/update-role.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
+import { CreatePlanDto } from './dto/create-plan.dto.js';
+import { UpdatePlanDetailsDto } from './dto/update-plan-details.dto.js';
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, AdminGuard)
@@ -35,6 +37,27 @@ export class AdminController {
   @Get('plans')
   async getPlans() {
     return this.adminService.getPlans();
+  }
+
+  @Post('plans')
+  @HttpCode(HttpStatus.CREATED)
+  async createPlan(@Body() dto: CreatePlanDto) {
+    return this.adminService.createPlan(dto);
+  }
+
+  @Patch('plans/:id')
+  @HttpCode(HttpStatus.OK)
+  async updatePlan(
+    @Param('id') id: string,
+    @Body() dto: UpdatePlanDetailsDto,
+  ) {
+    return this.adminService.updatePlan(id, dto);
+  }
+
+  @Delete('plans/:id')
+  @HttpCode(HttpStatus.OK)
+  async deletePlan(@Param('id') id: string) {
+    return this.adminService.deletePlan(id);
   }
 
   @Get('users')

@@ -66,6 +66,14 @@
               <p v-if="restaurant.address" class="text-xs text-muted-foreground truncate">
                 {{ restaurant.address }}
               </p>
+              <p v-else-if="parsedPhoneNumbers.length > 0" class="text-xs text-muted-foreground truncate">
+                <a
+                  :href="'tel:' + parsedPhoneNumbers[0].clean"
+                  class="hover:text-primary transition-colors hover:underline"
+                >
+                  {{ parsedPhoneNumbers[0].display }}
+                </a>
+              </p>
               <p v-else-if="restaurant.phone" class="text-xs text-muted-foreground truncate">
                 {{ restaurant.phone }}
               </p>
@@ -186,22 +194,22 @@
         >
           <!-- Category Title (Text only - no icons) -->
           <div class="flex items-center gap-3 pt-1">
-            <span class="h-5 w-1 rounded-full bg-gradient-to-b from-primary to-primary/40 shrink-0" />
+            <span class="h-6 w-1.5 rounded-full bg-gradient-to-b from-primary to-primary/30 shrink-0" />
             <h2 class="text-base sm:text-lg font-bold tracking-tight text-foreground">
               {{ catGroup.name }}
             </h2>
           </div>
 
           <!-- Responsive Vertical Cards Grid (2 cols on mobile/tablet, 3 cols on desktop) -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6">
             <div
               v-for="item in catGroup.items"
               :key="item.id"
-              class="group relative rounded-2xl border border-border/60 bg-card overflow-hidden shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 flex flex-col justify-between cursor-pointer"
+              class="group relative rounded-3xl border border-border/60 bg-card overflow-hidden shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:scale-[1.01] hover:border-primary/40 hover:shadow-2xl hover:shadow-primary/10 flex flex-col justify-between cursor-pointer"
               @click="openDetail(item)"
             >
               <!-- Top: Full-Width Square Image (rounded top corners matching card) -->
-              <div class="aspect-[4/3] w-full overflow-hidden bg-muted/60 border-b border-border/40 relative">
+              <div class="aspect-[4/3] lg:aspect-[5/4] w-full overflow-hidden bg-muted/60 relative">
                 <img
                   v-if="item.image"
                   :src="item.image"
@@ -217,7 +225,7 @@
               </div>
 
               <!-- Padded Content Block Below Image -->
-              <div class="p-4 flex flex-col gap-2.5 flex-1 justify-between">
+              <div class="p-5 flex flex-col gap-3 flex-1 justify-between">
                 <div>
                   <!-- Bilingual Stacked Name -->
                   <div class="leading-tight">
@@ -254,7 +262,7 @@
                 </div>
 
                 <!-- Price Block: Horizontal row (USD bold on left, KHR muted on right) -->
-                <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-border/40 mt-1.5">
+                <div class="flex items-center justify-between gap-2 pt-3 border-t border-border/40 mt-2">
                   <span class="rounded-lg bg-primary/10 px-2 py-0.5 text-sm sm:text-base font-bold text-primary">
                     ${{ formatUsd(item.priceUsd) }}
                   </span>
@@ -267,6 +275,78 @@
           </div>
         </div>
       </main>
+
+      <!-- ─── Restaurant Social & Contact Footer ──────────────────────────── -->
+      <footer
+        v-if="hasSocialOrContact"
+        class="mx-auto max-w-xl px-4 pt-8 pb-10 border-t border-border/50 text-center space-y-4"
+      >
+        <!-- Restaurant Identity & Address -->
+        <div class="space-y-1">
+          <h3 class="text-base font-bold tracking-tight text-foreground">
+            {{ restaurant.name }}
+          </h3>
+          <p v-if="restaurant.address" class="text-xs text-muted-foreground max-w-sm mx-auto">
+            <a
+              v-if="restaurant.googleMapsUrl"
+              :href="formatSocialUrl('googlemaps', restaurant.googleMapsUrl)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hover:text-primary transition-colors inline-flex items-center justify-center gap-1 hover:underline"
+            >
+              <MapPin class="size-3.5 shrink-0 text-primary" />
+              <span>{{ restaurant.address }}</span>
+            </a>
+            <span v-else class="inline-flex items-center justify-center gap-1">
+              <MapPin class="size-3.5 shrink-0 text-muted-foreground/70" />
+              <span>{{ restaurant.address }}</span>
+            </span>
+          </p>
+        </div>
+
+        <!-- Social Icon Row (matches screenshot: icon row) -->
+        <div v-if="activeSocialLinks.length > 0" class="flex items-center justify-center gap-3 pt-1">
+          <a
+            v-for="item in activeSocialLinks"
+            :key="item.name"
+            :href="item.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex size-11 items-center justify-center rounded-full border border-border/70 bg-card shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:scale-105 hover:border-primary/50 text-foreground"
+            :class="item.hoverClass"
+            :title="item.label"
+            :aria-label="item.label"
+          >
+            <SocialIcon :name="item.name" class="size-5" />
+          </a>
+        </div>
+
+        <!-- Phone Numbers (matches screenshot: phone numbers below icons) -->
+        <div
+          v-if="parsedPhoneNumbers.length > 0"
+          class="flex flex-wrap items-center justify-center gap-2 text-sm font-medium text-foreground pt-0.5"
+        >
+          <Phone class="size-4 text-primary shrink-0" />
+          <template v-for="(phoneNum, idx) in parsedPhoneNumbers" :key="idx">
+            <a
+              :href="'tel:' + phoneNum.clean"
+              class="hover:text-primary transition-colors hover:underline font-semibold"
+            >
+              {{ phoneNum.display }}
+            </a>
+            <span v-if="idx < parsedPhoneNumbers.length - 1" class="text-muted-foreground/60 select-none">/</span>
+          </template>
+        </div>
+
+        <div class="pt-2 space-y-1">
+          <p class="text-xs font-medium text-muted-foreground/75">
+            Powered by {{ appName }}
+          </p>
+          <p class="text-[11px] text-muted-foreground/50">
+            © {{ currentYear }} {{ restaurant.name }}. All rights reserved.
+          </p>
+        </div>
+      </footer>
 
       <!-- ─── Read-Only Item Detail Modal (Bottom Sheet on Mobile) ──────────── -->
       <transition
@@ -295,7 +375,7 @@
           >
             <div
               v-if="selectedItem"
-              class="relative w-full sm:max-w-md bg-background rounded-t-3xl sm:rounded-3xl max-h-[90vh] overflow-y-auto shadow-2xl z-10"
+              class="relative w-full sm:max-w-lg bg-background rounded-t-3xl sm:rounded-[2rem] max-h-[90vh] overflow-y-auto shadow-2xl z-10"
             >
               <!-- Mobile drag handle -->
               <div class="sm:hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-10">
@@ -311,7 +391,7 @@
               </button>
 
               <!-- Hero image -->
-              <div v-if="selectedItem.image" class="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+              <div v-if="selectedItem.image" class="relative aspect-[16/9] w-full overflow-hidden bg-muted">
                 <img
                   :src="selectedItem.image"
                   :alt="selectedItem.name"
@@ -375,7 +455,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Utensils, X, Store } from '@lucide/vue'
+import { Utensils, X, Store, Phone, MapPin } from '@lucide/vue'
+import SocialIcon from '@/components/SocialIcon.vue'
 import { fetchPublicMenu, type PublicRestaurant, type PublicBannerSlide } from '@/api/menu'
 import type { MenuItem } from '@/types/menu'
 
@@ -403,11 +484,156 @@ const restaurant = ref<PublicRestaurant>({
   slug: '',
   address: '',
   phone: '',
+  phoneNumbers: '',
+  facebookUrl: '',
+  telegramUrl: '',
+  instagramUrl: '',
+  lineUrl: '',
+  tiktokUrl: '',
+  googleMapsUrl: '',
   logoUrl: null,
   defaultCurrency: 'KHR',
   defaultLanguage: 'bilingual',
   menuTemplate: 'card-grid',
 })
+
+// Social & Contact helpers
+function formatSocialUrl(platform: string, raw?: string): string {
+  if (!raw) return ''
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed
+  }
+
+  switch (platform) {
+    case 'facebook':
+      return `https://${trimmed.replace(/^\/+/, '')}`
+    case 'telegram':
+      if (trimmed.startsWith('@')) {
+        return `https://t.me/${trimmed.substring(1)}`
+      }
+      if (trimmed.includes('t.me')) {
+        return `https://${trimmed}`
+      }
+      return `https://t.me/${trimmed}`
+    case 'instagram':
+      if (trimmed.startsWith('@')) {
+        return `https://instagram.com/${trimmed.substring(1)}`
+      }
+      if (trimmed.includes('instagram.com')) {
+        return `https://${trimmed}`
+      }
+      return `https://instagram.com/${trimmed}`
+    case 'line':
+      if (trimmed.startsWith('@')) {
+        return `https://line.me/R/ti/p/~${trimmed}`
+      }
+      if (trimmed.includes('line.me')) {
+        return `https://${trimmed}`
+      }
+      return `https://line.me/R/ti/p/~${trimmed}`
+    case 'tiktok':
+      if (trimmed.startsWith('@')) {
+        return `https://tiktok.com/${trimmed}`
+      }
+      if (trimmed.includes('tiktok.com')) {
+        return `https://${trimmed}`
+      }
+      return `https://tiktok.com/@${trimmed}`
+    case 'googlemaps':
+      return `https://${trimmed}`
+    default:
+      return `https://${trimmed}`
+  }
+}
+
+const parsedPhoneNumbers = computed(() => {
+  const raw = restaurant.value.phoneNumbers || restaurant.value.phone || ''
+  if (!raw.trim()) return []
+
+  return raw
+    .split(/[\/,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((display) => ({
+      display,
+      clean: display.replace(/[^\d+]/g, ''),
+    }))
+})
+
+const activeSocialLinks = computed(() => {
+  const list: Array<{
+    name: string
+    label: string
+    url: string
+    hoverClass: string
+  }> = []
+
+  const r = restaurant.value
+  if (r.facebookUrl?.trim()) {
+    list.push({
+      name: 'facebook',
+      label: 'Facebook',
+      url: formatSocialUrl('facebook', r.facebookUrl),
+      hoverClass: 'hover:text-[#1877F2] hover:bg-[#1877F2]/10',
+    })
+  }
+  if (r.telegramUrl?.trim()) {
+    list.push({
+      name: 'telegram',
+      label: 'Telegram',
+      url: formatSocialUrl('telegram', r.telegramUrl),
+      hoverClass: 'hover:text-[#229ED9] hover:bg-[#229ED9]/10',
+    })
+  }
+  if (r.instagramUrl?.trim()) {
+    list.push({
+      name: 'instagram',
+      label: 'Instagram',
+      url: formatSocialUrl('instagram', r.instagramUrl),
+      hoverClass: 'hover:text-[#E4405F] hover:bg-[#E4405F]/10',
+    })
+  }
+  if (r.lineUrl?.trim()) {
+    list.push({
+      name: 'line',
+      label: 'LINE',
+      url: formatSocialUrl('line', r.lineUrl),
+      hoverClass: 'hover:text-[#06C755] hover:bg-[#06C755]/10',
+    })
+  }
+  if (r.tiktokUrl?.trim()) {
+    list.push({
+      name: 'tiktok',
+      label: 'TikTok',
+      url: formatSocialUrl('tiktok', r.tiktokUrl),
+      hoverClass: 'hover:text-foreground hover:bg-muted',
+    })
+  }
+  if (r.googleMapsUrl?.trim()) {
+    list.push({
+      name: 'googlemaps',
+      label: 'Google Maps',
+      url: formatSocialUrl('googlemaps', r.googleMapsUrl),
+      hoverClass: 'hover:text-[#EA4335] hover:bg-[#EA4335]/10',
+    })
+  }
+
+  return list
+})
+
+const hasSocialOrContact = computed(() => {
+  return (
+    activeSocialLinks.value.length > 0 ||
+    parsedPhoneNumbers.value.length > 0 ||
+    !!restaurant.value.address
+  )
+})
+
+const currentYear = new Date().getFullYear()
+const appName = import.meta.env.VITE_APP_NAME || 'MenuGen'
 
 // Banner Slider state
 const banners = ref<PublicBannerSlide[]>([])
@@ -594,5 +820,25 @@ const formatUsd = (value: number) => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+/* Cards: subtle lift + ring on hover */
+.customer-menu :deep(.group:hover) {
+  will-change: transform;
+}
+
+/* Smoother image hover zoom */
+.group img {
+  backface-visibility: hidden;
+}
+
+/* Tab buttons: slight background highlight on hover */
+nav button:hover {
+  background: linear-gradient(to top, hsl(var(--primary) / 0.06), transparent);
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+
+/* Banner: softer edge blend */
+.banner-slide {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 </style>

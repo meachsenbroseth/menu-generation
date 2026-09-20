@@ -25,6 +25,13 @@ export interface UpdateSettingsDto {
   taxId?: string
   invoicePrefix?: string
   menuTemplate?: string
+  facebookUrl?: string
+  telegramUrl?: string
+  instagramUrl?: string
+  lineUrl?: string
+  tiktokUrl?: string
+  googleMapsUrl?: string
+  phoneNumbers?: string
 }
 
 export interface UpdatePasswordDto {

@@ -77,7 +77,24 @@ describe('BannerService', () => {
 
       await expect(
         service.createBanner('rest_1', { imageUrl: 'https://example.com/overflow.jpg' }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(ForbiddenException);
+      expect(prismaMock.bannerSlide.create).not.toHaveBeenCalled();
+    });
+
+    it('enforces plan maxBannerSlides cap when lower than global max', async () => {
+      prismaMock.bannerSlide.count.mockResolvedValue(3);
+      prismaMock.restaurant = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'rest_1',
+          owner: {
+            plan: { name: 'Starter', maxBannerSlides: 3 },
+          },
+        }),
+      };
+
+      await expect(
+        service.createBanner('rest_1', { imageUrl: 'https://example.com/overflow.jpg' }),
+      ).rejects.toThrow(ForbiddenException);
       expect(prismaMock.bannerSlide.create).not.toHaveBeenCalled();
     });
   });

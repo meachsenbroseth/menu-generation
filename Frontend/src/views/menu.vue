@@ -100,17 +100,47 @@
 
     <!-- Main: Items for active category -->
     <section class="flex flex-1 flex-col gap-4 overflow-y-auto pr-2">
-      <div class="flex items-start justify-between">
+      <div class="flex items-start justify-between gap-4">
         <div>
           <h1 class="text-2xl font-semibold">{{ activeCategoryData?.name }}</h1>
           <p class="text-sm text-primary">
             {{ categoryDescriptions[activeCategory] ?? 'Managing items for this category' }}
           </p>
         </div>
-        <Button class="bg-primary text-white hover:bg-primary/90" @click="openAddItem">
-          <Plus class="size-4" />
-          Add New Item
-        </Button>
+        <div class="flex items-center gap-3 shrink-0">
+          <Badge
+            variant="secondary"
+            class="text-xs font-normal"
+            :class="{ 'text-destructive border-destructive/30': isAtItemLimit }"
+          >
+            <template v-if="maxMenuItems === null">
+              {{ items.length }} items (No plan)
+            </template>
+            <template v-else-if="maxMenuItems === -1">
+              {{ items.length }}/∞ menu items used
+            </template>
+            <template v-else>
+              {{ items.length }}/{{ maxMenuItems }} menu items used
+            </template>
+          </Badge>
+          <Button
+            class="bg-primary text-white hover:bg-primary/90"
+            :disabled="isAtItemLimit"
+            @click="openAddItem"
+          >
+            <Plus class="size-4" />
+            Add New Item
+          </Button>
+        </div>
+      </div>
+
+      <!-- Plan limit banner when limit reached -->
+      <div
+        v-if="isAtItemLimit"
+        class="flex items-center gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-400"
+      >
+        <AlertCircle class="size-4 shrink-0" />
+        <span>{{ itemLimitMessage }}</span>
       </div>
 
       <!-- Skeleton loading for items -->
@@ -208,12 +238,22 @@
 
         <!-- Add new item prompt -->
         <button
-          class="flex flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed py-8 text-center transition-colors hover:border-primary hover:bg-accent/30"
+          class="flex flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed py-8 text-center transition-colors"
+          :class="
+            isAtItemLimit
+              ? 'cursor-not-allowed opacity-60 border-muted bg-muted/20'
+              : 'hover:border-primary hover:bg-accent/30'
+          "
+          :disabled="isAtItemLimit"
           @click="openAddItem"
         >
           <Utensils class="mb-1 size-5 text-muted-foreground" />
-          <p class="text-sm text-primary">Ready to add more flavor?</p>
-          <p class="text-sm font-semibold">Click here to add a new item</p>
+          <p class="text-sm" :class="isAtItemLimit ? 'text-muted-foreground' : 'text-primary'">
+            {{ isAtItemLimit ? 'Plan limit reached' : 'Ready to add more flavor?' }}
+          </p>
+          <p class="text-sm font-semibold text-muted-foreground">
+            {{ isAtItemLimit ? itemLimitMessage : 'Click here to add a new item' }}
+          </p>
         </button>
       </div>
     </section>
@@ -378,7 +418,9 @@ import {
   Loader2,
   Image as ImageIcon,
   LayoutGrid,
+  AlertCircle,
 } from '@lucide/vue'
+import { useAuthStore } from '@/stores/auth'
 import type { Category, MenuItem } from '@/types/menu'
 import {
   fetchCategories,
@@ -388,6 +430,21 @@ import {
   deleteMenuItem,
 } from '@/api/menu'
 import { uploadImage } from '@/api/upload'
+
+const authStore = useAuthStore()
+const maxMenuItems = computed<number | null>(() => authStore.user?.plan?.maxMenuItems ?? null)
+const isAtItemLimit = computed(() => {
+  if (maxMenuItems.value === null) return true
+  if (maxMenuItems.value === -1) return false
+  return items.value.length >= maxMenuItems.value
+})
+const itemLimitMessage = computed(() => {
+  if (maxMenuItems.value === null) {
+    return 'No active plan found for your account. Please contact support to assign a plan.'
+  }
+  const planName = authStore.user?.plan?.name ?? 'Current Plan'
+  return `Menu item limit reached for your plan (${planName}: ${maxMenuItems.value}). Upgrade to add more.`
+})
 
 const categories = ref<Category[]>([])
 const items = ref<MenuItem[]>([])
@@ -437,7 +494,10 @@ const formatKhr = (value: number) => (value || 0).toLocaleString('en-US')
 async function loadMenu() {
   isLoading.value = true
   try {
-    const data = await fetchCategories()
+    const [data] = await Promise.all([
+      fetchCategories(),
+      authStore.fetchMe(true),
+    ])
     categories.value = data
     items.value = data.flatMap((cat) => cat.items || [])
   } catch (err: any) {
@@ -548,6 +608,10 @@ function triggerImageUpload() {
 }
 
 function openAddItem() {
+  if (isAtItemLimit.value) {
+    toast.error(itemLimitMessage.value)
+    return
+  }
   editingItemId.value = null
   isUploadingImage.value = false
   resetItemValidation()

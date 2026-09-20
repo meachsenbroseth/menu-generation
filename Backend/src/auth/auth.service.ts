@@ -68,16 +68,15 @@ export class AuthService {
     const count = await this.prisma.restaurant.count({ where: { slug: { startsWith: slug } } });
     if (count > 0) slug = `${slug}-${count}`;
 
-    // Ensure Starter plan exists
-    let starterPlan = await this.prisma.plan.findUnique({ where: { name: 'Starter' } });
-    if (!starterPlan) {
-      starterPlan = await this.prisma.plan.create({
-        data: { name: 'Starter', price: 0, description: 'Free forever plan' },
-      });
-    }
+    // Interactive transaction using the raw client to ensure atomicity
+    const result = await this.prisma.client.$transaction(async (tx: any) => {
+      let starterPlan = await tx.plan.findUnique({ where: { name: 'Starter' } });
+      if (!starterPlan) {
+        starterPlan = await tx.plan.create({
+          data: { name: 'Starter', price: 0, description: 'Free forever plan', maxMenuItems: 5, maxBannerSlides: 3 },
+        });
+      }
 
-    // Interactive transaction using the raw client to avoid typing issues
-    const result = await this.prisma.client.$transaction(async (tx) => {
       const newUser = await tx.user.create({
         data: {
           email,
@@ -97,6 +96,16 @@ export class AuthService {
       return { user: updatedUser, restaurant };
     });
 
+    const plan = result.user.plan
+      ? {
+          id: result.user.plan.id,
+          name: result.user.plan.name,
+          price: Number(result.user.plan.price),
+          maxMenuItems: result.user.plan.maxMenuItems,
+          maxBannerSlides: result.user.plan.maxBannerSlides,
+        }
+      : null;
+
     await this.issueTokens(result.user, res);
     return {
       id: result.user.id,
@@ -104,8 +113,10 @@ export class AuthService {
       name: result.user.name,
       role: result.user.role,
       status: result.user.status,
-      plan: result.user.plan?.name ?? 'Starter',
-      planPrice: result.user.plan ? Number(result.user.plan.price) : 0,
+      plan,
+      planPrice: plan ? plan.price : 0,
+      maxMenuItems: plan ? plan.maxMenuItems : null,
+      maxBannerSlides: plan ? plan.maxBannerSlides : null,
       restaurantId: result.user.restaurantId,
       restaurantName: result.restaurant.name,
       restaurantSlug: result.restaurant.slug,
@@ -118,7 +129,7 @@ export class AuthService {
       where: { email },
       include: {
         restaurant: { select: { name: true, slug: true } },
-        plan: { select: { id: true, name: true, price: true } },
+        plan: { select: { id: true, name: true, price: true, maxMenuItems: true, maxBannerSlides: true } },
       },
     });
     if (!user || user.deletedAt !== null) {
@@ -132,6 +143,16 @@ export class AuthService {
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) throw new UnauthorizedException('Invalid email or password.');
 
+    const plan = user.plan
+      ? {
+          id: user.plan.id,
+          name: user.plan.name,
+          price: Number(user.plan.price),
+          maxMenuItems: user.plan.maxMenuItems,
+          maxBannerSlides: user.plan.maxBannerSlides,
+        }
+      : null;
+
     await this.issueTokens(user, res);
     return {
       id: user.id,
@@ -139,8 +160,10 @@ export class AuthService {
       name: user.name,
       role: user.role,
       status: user.status,
-      plan: user.plan?.name ?? 'Starter',
-      planPrice: user.plan ? Number(user.plan.price) : 0,
+      plan,
+      planPrice: plan ? plan.price : 0,
+      maxMenuItems: plan ? plan.maxMenuItems : null,
+      maxBannerSlides: plan ? plan.maxBannerSlides : null,
       restaurantId: user.restaurantId,
       restaurantName: user.restaurant?.name ?? null,
       restaurantSlug: user.restaurant?.slug ?? null,

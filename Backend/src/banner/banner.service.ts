@@ -33,9 +33,23 @@ export class BannerService {
       where: { restaurantId },
     });
 
-    if (count >= MAX_BANNER_SLIDES) {
-      throw new BadRequestException(
-        `Maximum of ${MAX_BANNER_SLIDES} banner slides allowed.`,
+    const restaurant = this.prisma.restaurant?.findUnique
+      ? await this.prisma.restaurant.findUnique({
+          where: { id: restaurantId },
+          include: {
+            owner: {
+              include: { plan: true },
+            },
+          },
+        })
+      : null;
+
+    const planName = restaurant?.owner?.plan?.name ?? 'Starter';
+    const maxAllowed = restaurant?.owner?.plan?.maxBannerSlides ?? MAX_BANNER_SLIDES;
+
+    if (maxAllowed !== -1 && count >= maxAllowed) {
+      throw new ForbiddenException(
+        `Banner slide limit reached for your plan (${planName}: ${maxAllowed}). Upgrade to add more.`,
       );
     }
 

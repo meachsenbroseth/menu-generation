@@ -12,6 +12,8 @@ import { UpdateStatusDto } from './dto/update-status.dto.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateRoleDto } from './dto/update-role.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
+import { CreatePlanDto } from './dto/create-plan.dto.js';
+import { UpdatePlanDetailsDto } from './dto/update-plan-details.dto.js';
 
 function slugify(name: string): string {
   return name
@@ -105,9 +107,161 @@ export class AdminService {
       id: p.id,
       name: p.name,
       price: Number(p.price),
+      billingInterval: p.billingInterval,
       description: p.description,
+      maxMenuItems: p.maxMenuItems,
+      maxBannerSlides: p.maxBannerSlides,
+      isActive: p.isActive,
       userCount: p._count.users,
+      createdAt: p.createdAt,
+      updatedAt: p.updatedAt,
     }));
+  }
+
+  // ─── createPlan ────────────────────────────────────────────────────────────
+  async createPlan(dto: CreatePlanDto) {
+    const trimmedName = dto.name.trim();
+    if (!trimmedName) {
+      throw new BadRequestException('Plan name is required.');
+    }
+
+    const existing = await this.prisma.plan.findFirst({
+      where: { name: { equals: trimmedName, mode: 'insensitive' } },
+    });
+    if (existing) {
+      throw new ConflictException(`A plan with the name "${trimmedName}" already exists.`);
+    }
+
+    const plan = await this.prisma.plan.create({
+      data: {
+        name: trimmedName,
+        price: dto.price,
+        billingInterval: dto.billingInterval?.trim() || 'month',
+        description: dto.description?.trim() || null,
+        maxMenuItems: dto.maxMenuItems !== undefined ? dto.maxMenuItems : 20,
+        maxBannerSlides: dto.maxBannerSlides !== undefined ? dto.maxBannerSlides : 3,
+        isActive: dto.isActive !== undefined ? dto.isActive : true,
+      },
+      include: {
+        _count: {
+          select: { users: { where: { deletedAt: null, role: 'USER' } } },
+        },
+      },
+    });
+
+    return {
+      id: plan.id,
+      name: plan.name,
+      price: Number(plan.price),
+      billingInterval: plan.billingInterval,
+      description: plan.description,
+      maxMenuItems: plan.maxMenuItems,
+      maxBannerSlides: plan.maxBannerSlides,
+      isActive: plan.isActive,
+      userCount: plan._count.users,
+      createdAt: plan.createdAt,
+      updatedAt: plan.updatedAt,
+    };
+  }
+
+  // ─── updatePlan ────────────────────────────────────────────────────────────
+  async updatePlan(id: string, dto: UpdatePlanDetailsDto) {
+    const plan = await this.prisma.plan.findUnique({
+      where: { id },
+    });
+    if (!plan) {
+      throw new NotFoundException('Plan not found.');
+    }
+
+    const dataToUpdate: any = {};
+
+    if (dto.name !== undefined && dto.name.trim()) {
+      const trimmedName = dto.name.trim();
+      if (trimmedName.toLowerCase() !== plan.name.toLowerCase()) {
+        const existing = await this.prisma.plan.findFirst({
+          where: { name: { equals: trimmedName, mode: 'insensitive' } },
+        });
+        if (existing) {
+          throw new ConflictException(`A plan with the name "${trimmedName}" already exists.`);
+        }
+      }
+      dataToUpdate.name = trimmedName;
+    }
+
+    if (dto.price !== undefined) {
+      dataToUpdate.price = dto.price;
+    }
+
+    if (dto.billingInterval !== undefined) {
+      dataToUpdate.billingInterval = dto.billingInterval.trim() || 'month';
+    }
+
+    if (dto.description !== undefined) {
+      dataToUpdate.description = dto.description ? dto.description.trim() : null;
+    }
+
+    if (dto.maxMenuItems !== undefined) {
+      dataToUpdate.maxMenuItems = dto.maxMenuItems;
+    }
+
+    if (dto.maxBannerSlides !== undefined) {
+      dataToUpdate.maxBannerSlides = dto.maxBannerSlides;
+    }
+
+    if (dto.isActive !== undefined) {
+      dataToUpdate.isActive = dto.isActive;
+    }
+
+    const updated = await this.prisma.plan.update({
+      where: { id },
+      data: dataToUpdate,
+      include: {
+        _count: {
+          select: { users: { where: { deletedAt: null, role: 'USER' } } },
+        },
+      },
+    });
+
+    return {
+      id: updated.id,
+      name: updated.name,
+      price: Number(updated.price),
+      billingInterval: updated.billingInterval,
+      description: updated.description,
+      maxMenuItems: updated.maxMenuItems,
+      maxBannerSlides: updated.maxBannerSlides,
+      isActive: updated.isActive,
+      userCount: updated._count.users,
+      createdAt: updated.createdAt,
+      updatedAt: updated.updatedAt,
+    };
+  }
+
+  // ─── deletePlan ────────────────────────────────────────────────────────────
+  async deletePlan(id: string) {
+    const plan = await this.prisma.plan.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: { users: { where: { deletedAt: null, role: 'USER' } } },
+        },
+      },
+    });
+    if (!plan) {
+      throw new NotFoundException('Plan not found.');
+    }
+
+    if (plan._count.users > 0) {
+      throw new BadRequestException(
+        `Cannot delete plan "${plan.name}" because it currently has ${plan._count.users} active user(s) assigned. Please reassign existing tenants or deactivate the plan instead.`,
+      );
+    }
+
+    await this.prisma.plan.delete({
+      where: { id },
+    });
+
+    return { success: true, message: `Plan "${plan.name}" has been deleted.` };
   }
 
   // ─── getUsers ───────────────────────────────────────────────────────────────
@@ -323,6 +477,10 @@ export class AdminService {
       throw new BadRequestException('Specified plan was not found.');
     }
 
+    if (targetPlan.isActive === false && user.planId !== targetPlan.id) {
+      throw new BadRequestException('Cannot assign a deactivated plan to a user.');
+    }
+
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: { planId: targetPlan.id },
@@ -342,6 +500,11 @@ export class AdminService {
         id: targetPlan.id,
         name: targetPlan.name,
         price: Number(targetPlan.price),
+        billingInterval: targetPlan.billingInterval,
+        description: targetPlan.description,
+        maxMenuItems: targetPlan.maxMenuItems,
+        maxBannerSlides: targetPlan.maxBannerSlides,
+        isActive: targetPlan.isActive,
       },
     };
   }

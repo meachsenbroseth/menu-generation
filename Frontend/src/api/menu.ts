@@ -25,6 +25,13 @@ export interface PublicRestaurant {
   defaultCurrency: string
   defaultLanguage: string
   menuTemplate?: string
+  phoneNumbers?: string
+  facebookUrl?: string
+  telegramUrl?: string
+  instagramUrl?: string
+  lineUrl?: string
+  tiktokUrl?: string
+  googleMapsUrl?: string
 }
 
 export interface PublicMenuResponse {

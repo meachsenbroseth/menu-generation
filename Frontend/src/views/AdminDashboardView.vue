@@ -80,13 +80,13 @@
                 :key="plan.name"
                 variant="secondary"
                 class="px-2.5 py-0.5 text-xs font-medium"
-                :class="plan.name === 'Grow' ? 'bg-primary/15 text-primary border-primary/20' : 'bg-muted text-muted-foreground'"
+                :class="plan.price > 0 ? 'bg-primary/15 text-primary border-primary/20' : 'bg-muted text-muted-foreground'"
               >
                 {{ plan.name }}: <span class="ml-1 font-bold">{{ plan.count }}</span>
               </Badge>
             </div>
             <p class="text-xs text-muted-foreground">
-              Starter ($0/mo) vs Grow ($19/mo)
+              {{ plansBreakdownSubtitle }}
             </p>
           </div>
         </CardContent>
@@ -149,8 +149,39 @@
       </Card>
     </div>
 
+    <!-- ─── Navigation Tabs: Users & Plans ──────────────────────────────── -->
+    <div class="flex items-center gap-2 border-b border-border/60 pb-3">
+      <Button
+        variant="ghost"
+        size="sm"
+        class="relative h-9 gap-2 rounded-lg px-4 text-sm font-medium transition-all"
+        :class="activeTab === 'users' ? 'bg-primary/10 text-primary font-semibold hover:bg-primary/15' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'"
+        @click="activeTab = 'users'"
+      >
+        <Users class="size-4" />
+        <span>User Management</span>
+        <Badge variant="secondary" class="ml-1 text-[11px] px-1.5 py-0 font-normal">
+          {{ adminStore.total }}
+        </Badge>
+      </Button>
+
+      <Button
+        variant="ghost"
+        size="sm"
+        class="relative h-9 gap-2 rounded-lg px-4 text-sm font-medium transition-all"
+        :class="activeTab === 'plans' ? 'bg-primary/10 text-primary font-semibold hover:bg-primary/15' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'"
+        @click="activeTab = 'plans'"
+      >
+        <Layers class="size-4" />
+        <span>Plan Management</span>
+        <Badge variant="secondary" class="ml-1 text-[11px] px-1.5 py-0 font-normal">
+          {{ adminStore.plans.length }}
+        </Badge>
+      </Button>
+    </div>
+
     <!-- ─── 2. Search, Filter & Users Table ───────────────────────────────── -->
-    <Card class="border-border/70 shadow-xs overflow-hidden">
+    <Card v-if="activeTab === 'users'" class="border-border/70 shadow-xs overflow-hidden">
       <CardHeader class="border-b border-border/40 pb-4">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -180,8 +211,13 @@
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Plans</SelectItem>
-                <SelectItem value="Starter">Starter ($0)</SelectItem>
-                <SelectItem value="Grow">Grow ($19)</SelectItem>
+                <SelectItem
+                  v-for="p in adminStore.plans"
+                  :key="p.id"
+                  :value="p.name"
+                >
+                  {{ p.name }} (${{ p.price }})
+                </SelectItem>
               </SelectContent>
             </Select>
 
@@ -337,12 +373,12 @@
                 <!-- Subscription Plan -->
                 <td class="px-3 py-3.5">
                   <Badge
-                    :variant="user.plan.name === 'Grow' ? 'default' : 'secondary'"
+                    :variant="user.plan.price > 0 ? 'default' : 'secondary'"
                     class="font-medium text-xs rounded-md"
-                    :class="user.plan.name === 'Grow' ? 'bg-[#0A400C] text-white hover:bg-[#0A400C]/90' : 'bg-muted text-muted-foreground'"
+                    :class="user.plan.price > 0 ? 'bg-[#0A400C] text-white hover:bg-[#0A400C]/90' : 'bg-muted text-muted-foreground'"
                   >
                     {{ user.plan.name }}
-                    <span v-if="user.plan.name === 'Grow'" class="ml-1 text-[10px] opacity-80">($19)</span>
+                    <span v-if="user.plan.price > 0" class="ml-1 text-[10px] opacity-80">(${{ user.plan.price }})</span>
                     <span v-else class="ml-1 text-[10px] opacity-70">($0)</span>
                   </Badge>
                 </td>
@@ -436,6 +472,175 @@
               <ChevronRight class="size-3.5 ml-1" />
             </Button>
           </div>
+        </div>
+      </CardContent>
+    </Card>
+
+    <!-- ─── 3. Plans Table (Plan Management Tab) ─────────────────────────── -->
+    <Card v-else-if="activeTab === 'plans'" class="border-border/70 shadow-xs overflow-hidden">
+      <CardHeader class="border-b border-border/40 pb-4">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle class="text-lg font-semibold flex items-center gap-2">
+              <span>Subscription Plans</span>
+              <Badge variant="outline" class="text-xs font-normal">
+                {{ adminStore.plans.length }} tier{{ adminStore.plans.length === 1 ? '' : 's' }}
+              </Badge>
+            </CardTitle>
+            <CardDescription class="text-xs mt-0.5">
+              Configure subscription tiers, monthly/annual rates, quota limits, and availability.
+            </CardDescription>
+          </div>
+
+          <Button
+            size="sm"
+            class="h-9 gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+            @click="openCreatePlanDialog"
+          >
+            <Plus class="size-3.5" />
+            <span>New Plan</span>
+          </Button>
+        </div>
+      </CardHeader>
+
+      <CardContent class="p-0">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="border-b border-border/40 bg-muted/30 text-xs font-medium text-muted-foreground">
+              <tr>
+                <th class="px-4 py-3.5">Plan Name</th>
+                <th class="px-4 py-3.5">Status</th>
+                <th class="px-4 py-3.5">Price & Interval</th>
+                <th class="px-4 py-3.5">Menu Item Limit</th>
+                <th class="px-4 py-3.5">Banner Slide Limit</th>
+                <th class="px-4 py-3.5">Subscribers</th>
+                <th class="px-4 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border/30">
+              <tr v-if="adminStore.isLoadingPlans">
+                <td colspan="7" class="px-4 py-8 text-center text-muted-foreground">
+                  <div class="flex items-center justify-center gap-2">
+                    <Loader2 class="size-4 animate-spin text-primary" />
+                    <span>Loading plans...</span>
+                  </div>
+                </td>
+              </tr>
+              <tr v-else-if="!adminStore.plans.length">
+                <td colspan="7" class="px-4 py-8 text-center text-muted-foreground">
+                  No subscription plans found. Click "New Plan" to define one.
+                </td>
+              </tr>
+              <tr
+                v-for="plan in adminStore.plans"
+                :key="plan.id"
+                class="hover:bg-muted/40 transition-colors"
+              >
+                <!-- Name & Description -->
+                <td class="px-4 py-4">
+                  <div class="font-semibold text-foreground flex items-center gap-2">
+                    {{ plan.name }}
+                    <Badge v-if="plan.price === 0" variant="secondary" class="text-[10px] px-1.5 py-0 font-normal">
+                      Free Tier
+                    </Badge>
+                  </div>
+                  <p v-if="plan.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-1 max-w-xs">
+                    {{ plan.description }}
+                  </p>
+                </td>
+
+                <!-- Status -->
+                <td class="px-4 py-4">
+                  <Badge
+                    v-if="plan.isActive"
+                    variant="outline"
+                    class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 text-xs font-medium"
+                  >
+                    Active
+                  </Badge>
+                  <Badge
+                    v-else
+                    variant="outline"
+                    class="border-muted bg-muted text-muted-foreground text-xs"
+                  >
+                    Deactivated
+                  </Badge>
+                </td>
+
+                <!-- Price & Interval -->
+                <td class="px-4 py-4">
+                  <div class="font-bold text-foreground">
+                    ${{ plan.price }}
+                    <span class="text-xs font-normal text-muted-foreground">/ {{ plan.billingInterval || 'month' }}</span>
+                  </div>
+                </td>
+
+                <!-- Menu Item Limit -->
+                <td class="px-4 py-4">
+                  <span v-if="plan.maxMenuItems === -1" class="text-xs font-medium text-emerald-600">
+                    Unlimited
+                  </span>
+                  <span v-else class="text-xs text-foreground font-medium">
+                    Up to {{ plan.maxMenuItems }} items
+                  </span>
+                </td>
+
+                <!-- Banner Slide Limit -->
+                <td class="px-4 py-4">
+                  <span v-if="plan.maxBannerSlides === -1" class="text-xs font-medium text-emerald-600">
+                    Unlimited
+                  </span>
+                  <span v-else class="text-xs text-foreground font-medium">
+                    Up to {{ plan.maxBannerSlides }} slides
+                  </span>
+                </td>
+
+                <!-- Subscribers -->
+                <td class="px-4 py-4">
+                  <Badge variant="secondary" class="font-normal text-xs">
+                    {{ plan.userCount ?? 0 }} user{{ (plan.userCount ?? 0) === 1 ? '' : 's' }}
+                  </Badge>
+                </td>
+
+                <!-- Actions -->
+                <td class="px-4 py-4 text-right">
+                  <div class="flex items-center justify-end gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      class="h-8 px-2.5 text-xs gap-1"
+                      @click="openEditPlanDialog(plan)"
+                    >
+                      <Pencil class="size-3.5" />
+                      <span>Edit</span>
+                    </Button>
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      class="h-8 px-2 text-xs"
+                      :class="plan.isActive ? 'text-amber-600 hover:text-amber-700 hover:bg-amber-500/10' : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10'"
+                      :title="plan.isActive ? 'Deactivate plan' : 'Activate plan'"
+                      @click="handleTogglePlanActive(plan)"
+                    >
+                      {{ plan.isActive ? 'Deactivate' : 'Activate' }}
+                    </Button>
+
+                    <Button
+                      v-if="!plan.userCount || plan.userCount === 0"
+                      variant="ghost"
+                      size="sm"
+                      class="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      title="Delete plan"
+                      @click="confirmDeletePlan(plan)"
+                    >
+                      <Trash2 class="size-3.5" />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </CardContent>
     </Card>
@@ -692,9 +897,9 @@
                 </div>
 
                 <Badge
-                  :variant="detailUser.plan.name === 'Grow' ? 'default' : 'secondary'"
+                  :variant="detailUser.plan.price > 0 ? 'default' : 'secondary'"
                   class="text-xs"
-                  :class="detailUser.plan.name === 'Grow' ? 'bg-[#0A400C] text-white' : ''"
+                  :class="detailUser.plan.price > 0 ? 'bg-[#0A400C] text-white' : ''"
                 >
                   {{ detailUser.plan.name }}
                 </Badge>
@@ -709,8 +914,13 @@
                       <SelectValue :placeholder="detailUser.plan.name" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Starter">Starter ($0 / month)</SelectItem>
-                      <SelectItem value="Grow">Grow ($19 / month)</SelectItem>
+                      <SelectItem
+                        v-for="p in adminStore.plans"
+                        :key="p.id"
+                        :value="p.name"
+                      >
+                        {{ p.name }} (${{ p.price }} / {{ p.billingInterval || 'month' }}){{ !p.isActive ? ' (Inactive)' : '' }}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
 
@@ -965,6 +1175,158 @@
         </form>
       </DialogContent>
     </Dialog>
+
+    <!-- ─── Plan Dialog (Create / Edit) ─────────────────────────────────── -->
+    <Dialog v-model:open="planDialogOpen">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{{ isEditingPlan ? 'Edit Subscription Plan' : 'Create New Subscription Plan' }}</DialogTitle>
+          <DialogDescription class="text-xs">
+            {{ isEditingPlan ? 'Update plan rates, limits, and visibility.' : 'Add a new pricing tier and assign feature quotas.' }}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="space-y-4 py-2">
+          <!-- Name -->
+          <div class="space-y-1.5">
+            <Label for="plan-name" class="text-xs">Plan Name <span class="text-destructive">*</span></Label>
+            <Input
+              id="plan-name"
+              v-model="planForm.name"
+              placeholder="e.g. Starter, Grow, Enterprise"
+              class="h-9 text-xs"
+            />
+          </div>
+
+          <!-- Price & Billing Interval -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <Label for="plan-price" class="text-xs">Price ($ USD) <span class="text-destructive">*</span></Label>
+              <Input
+                id="plan-price"
+                v-model.number="planForm.price"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="0"
+                class="h-9 text-xs"
+              />
+            </div>
+            <div class="space-y-1.5">
+              <Label for="plan-interval" class="text-xs">Billing Interval</Label>
+              <Select v-model="planForm.billingInterval">
+                <SelectTrigger id="plan-interval" class="h-9 text-xs">
+                  <SelectValue placeholder="month" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="month">Monthly</SelectItem>
+                  <SelectItem value="year">Yearly</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <!-- Limits: maxMenuItems & maxBannerSlides -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <Label for="plan-menu-items" class="text-xs">
+                Max Menu Items
+                <span class="text-[10px] text-muted-foreground font-normal">(-1 = unlimited)</span>
+              </Label>
+              <Input
+                id="plan-menu-items"
+                v-model.number="planForm.maxMenuItems"
+                type="number"
+                min="-1"
+                placeholder="20"
+                class="h-9 text-xs"
+              />
+            </div>
+            <div class="space-y-1.5">
+              <Label for="plan-banner-slides" class="text-xs">
+                Max Banner Slides
+                <span class="text-[10px] text-muted-foreground font-normal">(-1 = unlimited)</span>
+              </Label>
+              <Input
+                id="plan-banner-slides"
+                v-model.number="planForm.maxBannerSlides"
+                type="number"
+                min="-1"
+                placeholder="3"
+                class="h-9 text-xs"
+              />
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="space-y-1.5">
+            <Label for="plan-description" class="text-xs">Description</Label>
+            <Textarea
+              id="plan-description"
+              v-model="planForm.description"
+              placeholder="Short description of this subscription plan..."
+              rows="2"
+              class="text-xs resize-none"
+            />
+          </div>
+
+          <!-- Is Active Toggle -->
+          <div class="flex items-center justify-between rounded-lg border border-border/60 p-3">
+            <div class="space-y-0.5">
+              <Label class="text-xs font-medium cursor-pointer">Active Plan</Label>
+              <p class="text-[11px] text-muted-foreground">
+                When active, tenants can be subscribed or upgraded to this tier.
+              </p>
+            </div>
+            <Switch v-model:checked="planForm.isActive" />
+          </div>
+        </div>
+
+        <DialogFooter class="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            size="sm"
+            class="h-9 text-xs"
+            :disabled="isSavingPlan"
+            @click="planDialogOpen = false"
+          >
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            class="h-9 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
+            :disabled="isSavingPlan"
+            @click="handleSavePlan"
+          >
+            <Loader2 v-if="isSavingPlan" class="size-3.5 animate-spin mr-1" />
+            {{ isEditingPlan ? 'Save Changes' : 'Create Plan' }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <!-- ─── Delete Plan Alert Dialog ────────────────────────────────────── -->
+    <AlertDialog v-model:open="deletePlanDialogOpen">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete Subscription Plan?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Are you sure you want to permanently remove <strong>{{ planToDelete?.name }}</strong>? This action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="isDeletingPlan">Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            :disabled="isDeletingPlan"
+            @click="executeDeletePlan"
+          >
+            <Loader2 v-if="isDeletingPlan" class="size-3.5 animate-spin mr-1" />
+            Delete Plan
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>
 
@@ -1036,17 +1398,43 @@ import {
   Phone,
   AlertTriangle,
   Loader2,
+  Pencil,
+  Plus,
+  Layers,
 } from '@lucide/vue'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import { useAdminStore } from '@/stores/admin'
 import { useAuthStore } from '@/stores/auth'
 import type { UserRole } from '@/types/auth'
+import type { Plan } from '@/types/admin'
 
 const adminStore = useAdminStore()
 const authStore = useAuthStore()
 
+const activeTab = ref<'users' | 'plans'>('users')
 const searchQueryInput = ref('')
 const selectedNewPlan = ref('Starter')
 const statusDialogOpen = ref(false)
+
+// Plan Management Dialog State
+const planDialogOpen = ref(false)
+const isEditingPlan = ref(false)
+const editingPlanId = ref<string | null>(null)
+const isSavingPlan = ref(false)
+const deletePlanDialogOpen = ref(false)
+const planToDelete = ref<Plan | null>(null)
+const isDeletingPlan = ref(false)
+
+const planForm = ref({
+  name: '',
+  price: 0,
+  billingInterval: 'month',
+  description: '',
+  maxMenuItems: 20,
+  maxBannerSlides: 3,
+  isActive: true,
+})
 
 const detailUser = computed(() => adminStore.selectedUserDetail)
 const isSelf = computed(() => !!detailUser.value && detailUser.value.id === authStore.user?.id)
@@ -1288,6 +1676,116 @@ async function handleDeleteUser() {
     toast.success(`User "${name}" has been deleted`)
   } catch (err: any) {
     toast.error(err?.response?.data?.message || 'Failed to delete user')
+  }
+}
+
+const plansBreakdownSubtitle = computed(() => {
+  if (!adminStore.plans.length) return 'Subscription tiers'
+  return adminStore.plans
+    .filter((p) => p.isActive)
+    .map((p) => `${p.name} ($${p.price}/${p.billingInterval === 'year' ? 'yr' : 'mo'})`)
+    .join(' • ')
+})
+
+function openCreatePlanDialog() {
+  isEditingPlan.value = false
+  editingPlanId.value = null
+  planForm.value = {
+    name: '',
+    price: 0,
+    billingInterval: 'month',
+    description: '',
+    maxMenuItems: 20,
+    maxBannerSlides: 3,
+    isActive: true,
+  }
+  planDialogOpen.value = true
+}
+
+function openEditPlanDialog(plan: Plan) {
+  isEditingPlan.value = true
+  editingPlanId.value = plan.id
+  planForm.value = {
+    name: plan.name,
+    price: plan.price,
+    billingInterval: plan.billingInterval || 'month',
+    description: plan.description || '',
+    maxMenuItems: plan.maxMenuItems,
+    maxBannerSlides: plan.maxBannerSlides,
+    isActive: plan.isActive,
+  }
+  planDialogOpen.value = true
+}
+
+async function handleSavePlan() {
+  if (!planForm.value.name.trim()) {
+    toast.error('Plan name is required')
+    return
+  }
+  if (planForm.value.price < 0) {
+    toast.error('Price cannot be negative')
+    return
+  }
+
+  isSavingPlan.value = true
+  try {
+    if (isEditingPlan.value && editingPlanId.value) {
+      await adminStore.updatePlan(editingPlanId.value, {
+        name: planForm.value.name.trim(),
+        price: Number(planForm.value.price),
+        billingInterval: planForm.value.billingInterval,
+        description: planForm.value.description.trim() || undefined,
+        maxMenuItems: Number(planForm.value.maxMenuItems),
+        maxBannerSlides: Number(planForm.value.maxBannerSlides),
+        isActive: planForm.value.isActive,
+      })
+      toast.success(`Plan "${planForm.value.name}" updated successfully`)
+    } else {
+      await adminStore.createPlan({
+        name: planForm.value.name.trim(),
+        price: Number(planForm.value.price),
+        billingInterval: planForm.value.billingInterval,
+        description: planForm.value.description.trim() || undefined,
+        maxMenuItems: Number(planForm.value.maxMenuItems),
+        maxBannerSlides: Number(planForm.value.maxBannerSlides),
+        isActive: planForm.value.isActive,
+      })
+      toast.success(`Plan "${planForm.value.name}" created successfully`)
+    }
+    planDialogOpen.value = false
+  } catch (err: any) {
+    toast.error(err?.response?.data?.message || 'Failed to save plan')
+  } finally {
+    isSavingPlan.value = false
+  }
+}
+
+async function handleTogglePlanActive(plan: Plan) {
+  const newActiveState = !plan.isActive
+  try {
+    await adminStore.updatePlan(plan.id, { isActive: newActiveState })
+    toast.success(`Plan "${plan.name}" ${newActiveState ? 'activated' : 'deactivated'}`)
+  } catch (err: any) {
+    toast.error(err?.response?.data?.message || 'Failed to update plan status')
+  }
+}
+
+function confirmDeletePlan(plan: Plan) {
+  planToDelete.value = plan
+  deletePlanDialogOpen.value = true
+}
+
+async function executeDeletePlan() {
+  if (!planToDelete.value) return
+  isDeletingPlan.value = true
+  try {
+    await adminStore.deletePlan(planToDelete.value.id)
+    toast.success(`Plan "${planToDelete.value.name}" deleted successfully`)
+    deletePlanDialogOpen.value = false
+  } catch (err: any) {
+    toast.error(err?.response?.data?.message || 'Failed to delete plan')
+  } finally {
+    isDeletingPlan.value = false
   }
 }
 

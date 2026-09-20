@@ -20,6 +20,7 @@ export class AccountService {
       where: { id: userId },
       include: {
         restaurant: true,
+        plan: true,
       },
     });
     if (!user) throw new NotFoundException('User not found.');
@@ -35,6 +36,10 @@ export class AccountService {
       restaurantId: user.restaurantId,
       restaurantName: restaurant?.name ?? null,
       restaurantSlug: restaurant?.slug ?? null,
+      plan: user.plan?.name ?? 'Starter',
+      planPrice: user.plan ? Number(user.plan.price) : 0,
+      maxMenuItems: user.plan?.maxMenuItems ?? 20,
+      maxBannerSlides: user.plan?.maxBannerSlides ?? 3,
     };
 
     const restaurantDto = restaurant
@@ -50,12 +55,36 @@ export class AccountService {
           taxId: restaurant.taxId ?? '',
           invoicePrefix: restaurant.invoicePrefix ?? 'POS',
           menuTemplate: restaurant.menuTemplate ?? 'classic',
+          facebookUrl: restaurant.facebookUrl ?? '',
+          telegramUrl: restaurant.telegramUrl ?? '',
+          instagramUrl: restaurant.instagramUrl ?? '',
+          lineUrl: restaurant.lineUrl ?? '',
+          tiktokUrl: restaurant.tiktokUrl ?? '',
+          googleMapsUrl: restaurant.googleMapsUrl ?? '',
+          phoneNumbers: restaurant.phoneNumbers ?? '',
         }
       : null;
+
+    const planDto = user.plan
+      ? {
+          id: user.plan.id,
+          name: user.plan.name,
+          price: Number(user.plan.price),
+          maxMenuItems: user.plan.maxMenuItems,
+          maxBannerSlides: user.plan.maxBannerSlides,
+        }
+      : {
+          id: '',
+          name: 'Starter',
+          price: 0,
+          maxMenuItems: 20,
+          maxBannerSlides: 3,
+        };
 
     return {
       user: userDto,
       restaurant: restaurantDto,
+      plan: planDto,
       // Merged flat properties for convenience
       name: user.name,
       email: user.email,
@@ -71,6 +100,13 @@ export class AccountService {
       taxId: restaurant?.taxId ?? '',
       invoicePrefix: restaurant?.invoicePrefix ?? 'POS',
       menuTemplate: restaurant?.menuTemplate ?? 'classic',
+      facebookUrl: restaurant?.facebookUrl ?? '',
+      telegramUrl: restaurant?.telegramUrl ?? '',
+      instagramUrl: restaurant?.instagramUrl ?? '',
+      lineUrl: restaurant?.lineUrl ?? '',
+      tiktokUrl: restaurant?.tiktokUrl ?? '',
+      googleMapsUrl: restaurant?.googleMapsUrl ?? '',
+      phoneNumbers: restaurant?.phoneNumbers ?? '',
     };
   }
 
@@ -226,6 +262,13 @@ export class AccountService {
           ...(data.taxId !== undefined ? { taxId: data.taxId } : {}),
           ...(data.invoicePrefix !== undefined ? { invoicePrefix: data.invoicePrefix } : {}),
           ...(data.menuTemplate !== undefined ? { menuTemplate: data.menuTemplate } : {}),
+          ...(data.facebookUrl !== undefined ? { facebookUrl: data.facebookUrl } : {}),
+          ...(data.telegramUrl !== undefined ? { telegramUrl: data.telegramUrl } : {}),
+          ...(data.instagramUrl !== undefined ? { instagramUrl: data.instagramUrl } : {}),
+          ...(data.lineUrl !== undefined ? { lineUrl: data.lineUrl } : {}),
+          ...(data.tiktokUrl !== undefined ? { tiktokUrl: data.tiktokUrl } : {}),
+          ...(data.googleMapsUrl !== undefined ? { googleMapsUrl: data.googleMapsUrl } : {}),
+          ...(data.phoneNumbers !== undefined ? { phoneNumbers: data.phoneNumbers } : {}),
         },
       });
 
@@ -242,6 +285,13 @@ export class AccountService {
           taxId: updatedRestaurant.taxId ?? '',
           invoicePrefix: updatedRestaurant.invoicePrefix,
           menuTemplate: updatedRestaurant.menuTemplate,
+          facebookUrl: updatedRestaurant.facebookUrl ?? '',
+          telegramUrl: updatedRestaurant.telegramUrl ?? '',
+          instagramUrl: updatedRestaurant.instagramUrl ?? '',
+          lineUrl: updatedRestaurant.lineUrl ?? '',
+          tiktokUrl: updatedRestaurant.tiktokUrl ?? '',
+          googleMapsUrl: updatedRestaurant.googleMapsUrl ?? '',
+          phoneNumbers: updatedRestaurant.phoneNumbers ?? '',
         },
       };
     } catch (err: any) {

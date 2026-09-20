@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
@@ -147,6 +148,30 @@ export class MenuService {
       throw new BadRequestException('Invalid category for this restaurant.');
     }
 
+    const restaurant = this.prisma.restaurant?.findUnique
+      ? await this.prisma.restaurant.findUnique({
+          where: { id: restaurantId },
+          include: {
+            owner: {
+              include: { plan: true },
+            },
+          },
+        })
+      : null;
+
+    const planName = restaurant?.owner?.plan?.name ?? 'Starter';
+    const maxAllowed = restaurant?.owner?.plan?.maxMenuItems ?? 20;
+    if (maxAllowed !== -1 && this.prisma.menuItem?.count) {
+      const currentCount = await this.prisma.menuItem.count({
+        where: { restaurantId },
+      });
+      if (currentCount >= maxAllowed) {
+        throw new ForbiddenException(
+          `Menu item limit reached for your plan (${planName}: ${maxAllowed}). Upgrade to add more.`,
+        );
+      }
+    }
+
     const item = await this.prisma.menuItem.create({
       data: {
         name: dto.name.trim(),
@@ -248,7 +273,14 @@ export class MenuService {
         name: restaurant.name,
         slug: restaurant.slug,
         address: restaurant.address ?? '',
-        phone: restaurant.owner?.phone ?? '',
+        phone: restaurant.phoneNumbers || restaurant.owner?.phone || '',
+        phoneNumbers: restaurant.phoneNumbers ?? '',
+        facebookUrl: restaurant.facebookUrl ?? '',
+        telegramUrl: restaurant.telegramUrl ?? '',
+        instagramUrl: restaurant.instagramUrl ?? '',
+        lineUrl: restaurant.lineUrl ?? '',
+        tiktokUrl: restaurant.tiktokUrl ?? '',
+        googleMapsUrl: restaurant.googleMapsUrl ?? '',
         logoUrl: restaurant.logoUrl ?? null,
         defaultCurrency: restaurant.defaultCurrency,
         defaultLanguage: restaurant.defaultLanguage,

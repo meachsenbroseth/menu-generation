@@ -23,6 +23,8 @@ describe('AdminService', () => {
         findUnique: vi.fn(),
         findFirst: vi.fn(),
         create: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
       },
       restaurant: {
         count: vi.fn(),
@@ -534,6 +536,128 @@ describe('AdminService', () => {
       await expect(
         service.updateUser('missing-user', { name: 'Something' }),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('createPlan', () => {
+    it('creates a new plan with default limits', async () => {
+      prismaMock.plan.findFirst.mockResolvedValue(null);
+      prismaMock.plan.create.mockResolvedValue({
+        id: 'plan-pro',
+        name: 'Pro',
+        price: 29,
+        billingInterval: 'month',
+        description: 'Pro tier',
+        maxMenuItems: 100,
+        maxBannerSlides: 5,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        _count: { users: 0 },
+      });
+
+      const res = await service.createPlan({
+        name: 'Pro',
+        price: 29,
+        description: 'Pro tier',
+        maxMenuItems: 100,
+        maxBannerSlides: 5,
+      });
+
+      expect(res.name).toBe('Pro');
+      expect(res.price).toBe(29);
+      expect(res.maxMenuItems).toBe(100);
+      expect(res.isActive).toBe(true);
+    });
+
+    it('throws ConflictException if plan name already exists', async () => {
+      prismaMock.plan.findFirst.mockResolvedValue({ id: 'existing', name: 'Pro' });
+
+      await expect(
+        service.createPlan({ name: 'Pro', price: 29 }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('throws BadRequestException if name is empty', async () => {
+      await expect(
+        service.createPlan({ name: '   ', price: 10 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('updatePlan', () => {
+    it('updates plan fields successfully', async () => {
+      prismaMock.plan.findUnique.mockResolvedValue({
+        id: 'plan-1',
+        name: 'Starter',
+        price: 0,
+        isActive: true,
+      });
+      prismaMock.plan.update.mockResolvedValue({
+        id: 'plan-1',
+        name: 'Starter Plus',
+        price: 5,
+        billingInterval: 'month',
+        description: 'Updated starter',
+        maxMenuItems: 30,
+        maxBannerSlides: 4,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        _count: { users: 2 },
+      });
+
+      const res = await service.updatePlan('plan-1', {
+        name: 'Starter Plus',
+        price: 5,
+        maxMenuItems: 30,
+      });
+
+      expect(res.name).toBe('Starter Plus');
+      expect(res.price).toBe(5);
+      expect(res.maxMenuItems).toBe(30);
+    });
+
+    it('throws NotFoundException if plan to update is not found', async () => {
+      prismaMock.plan.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updatePlan('invalid-id', { price: 10 }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('deletePlan', () => {
+    it('deletes plan when no users are assigned', async () => {
+      prismaMock.plan.findUnique.mockResolvedValue({
+        id: 'plan-empty',
+        name: 'Old Plan',
+        _count: { users: 0 },
+      });
+      prismaMock.plan.delete.mockResolvedValue({ id: 'plan-empty' });
+
+      const res = await service.deletePlan('plan-empty');
+      expect(res.success).toBe(true);
+      expect(prismaMock.plan.delete).toHaveBeenCalledWith({ where: { id: 'plan-empty' } });
+    });
+
+    it('throws BadRequestException if plan has active users assigned', async () => {
+      prismaMock.plan.findUnique.mockResolvedValue({
+        id: 'plan-with-users',
+        name: 'Starter',
+        _count: { users: 5 },
+      });
+
+      await expect(service.deletePlan('plan-with-users')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prismaMock.plan.delete).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException if plan does not exist', async () => {
+      prismaMock.plan.findUnique.mockResolvedValue(null);
+
+      await expect(service.deletePlan('missing')).rejects.toThrow(NotFoundException);
     });
   });
 });

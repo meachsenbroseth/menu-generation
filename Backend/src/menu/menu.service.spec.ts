@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MenuService } from './menu.service.js';
-import { NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 
 describe('MenuService', () => {
   let service: MenuService;
@@ -199,6 +199,28 @@ describe('MenuService', () => {
       expect(result.priceKhr).toBe(22000);
       expect(result.category).toBe('cat_1');
     });
+
+    it('throws ForbiddenException if plan maxMenuItems limit is reached', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({
+        id: 'cat_1',
+        restaurantId: 'rest_1',
+      });
+      prismaMock.restaurant.findUnique.mockResolvedValue({
+        id: 'rest_1',
+        owner: {
+          plan: { name: 'Starter', maxMenuItems: 20 },
+        },
+      });
+      prismaMock.menuItem.count = vi.fn().mockResolvedValue(20);
+
+      await expect(
+        service.createMenuItem('rest_1', {
+          name: 'Extra Burger',
+          priceUsd: 5.5,
+          categoryId: 'cat_1',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 
   describe('updateMenuItem', () => {
@@ -363,6 +385,13 @@ describe('MenuService', () => {
         slug: 'mekong-table',
         address: '#12, St. 240, Phnom Penh',
         phone: '+855 12 345 678',
+        phoneNumbers: '',
+        facebookUrl: '',
+        telegramUrl: '',
+        instagramUrl: '',
+        lineUrl: '',
+        tiktokUrl: '',
+        googleMapsUrl: '',
         logoUrl: 'https://cloudinary.com/logo.png',
         defaultCurrency: 'KHR',
         defaultLanguage: 'bilingual',

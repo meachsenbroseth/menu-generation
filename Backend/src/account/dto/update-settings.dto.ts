@@ -70,4 +70,32 @@ export class UpdateSettingsDto {
     message: 'menuTemplate must be one of: classic, card-grid, modern, minimal.',
   })
   menuTemplate?: string;
+
+  @IsString()
+  @IsOptional()
+  facebookUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  telegramUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  instagramUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  lineUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  tiktokUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  googleMapsUrl?: string;
+
+  @IsString()
+  @IsOptional()
+  phoneNumbers?: string;
 }
