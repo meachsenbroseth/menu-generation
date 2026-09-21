@@ -31,7 +31,9 @@ model Plan {
   maxMenuItems    Int      @default(20)
   maxBannerSlides Int      @default(3)
   isActive        Boolean  @default(true)
+  hasInvoicing    Boolean  @default(true)
   users           User[]
+  upgradeRequests UpgradeRequest[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -55,6 +57,7 @@ model User {
   ownedRestaurant Restaurant?          @relation("RestaurantOwner")
   refreshTokens   RefreshToken[]
   resetTokens     PasswordResetToken[]
+  upgradeRequests UpgradeRequest[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -87,6 +90,7 @@ model Restaurant {
   menuItems  MenuItem[]
   bannerSlides BannerSlide[]
   invoices   Invoice[]
+  upgradeRequests UpgradeRequest[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -196,4 +200,18 @@ model InvoiceItem {
   priceUsdSnapshot Decimal
   quantity         Int
   lineTotalUsd     Decimal
+}
+
+model UpgradeRequest {
+  id              String      @id @default(cuid())
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurantId    String?
+  restaurant      Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  requestedPlanId String
+  requestedPlan   Plan        @relation(fields: [requestedPlanId], references: [id], onDelete: Cascade)
+  status          String      @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
+  note            String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 }

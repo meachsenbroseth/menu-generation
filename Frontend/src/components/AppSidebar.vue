@@ -109,6 +109,12 @@
                       Super-Admin
                     </router-link>
                   </DropdownMenuItem>
+                  <DropdownMenuItem v-if="authStore.user.role === 'USER'" as-child>
+                    <router-link to="/billing">
+                      <Sparkles class="mr-2 size-4 text-primary" />
+                      Upgrade Plan
+                    </router-link>
+                  </DropdownMenuItem>
                   <DropdownMenuItem as-child>
                     <router-link to="/account">
                       <BadgeCheck class="mr-2 size-4" />
@@ -212,6 +218,7 @@ import {
   SettingsIcon,
   LayoutTemplate,
   ShieldCheck,
+  Sparkles,
 } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -219,13 +226,22 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
-const navItems = [
+const allNavItems = [
   { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
   { title: 'Menu', url: '/menu', icon: UtensilsCrossed },
-  { title: 'Invoice', url: '/invoice', icon: ReceiptText },
+  { title: 'Invoice', url: '/invoice', icon: ReceiptText, requiresInvoicing: true },
   { title: 'Generate QRCode', url: '/qr-codes', icon: QrCodeIcon },
   { title: 'Menu Design', url: '/menu-design', icon: LayoutTemplate },
 ]
+
+const navItems = computed(() => {
+  return allNavItems.filter((item) => {
+    if (item.requiresInvoicing && authStore.user?.plan?.hasInvoicing === false) {
+      return false
+    }
+    return true
+  })
+})
 
 const isActive = (url: string) => computed(() => route.path === url).value
 
@@ -250,7 +266,7 @@ const breadcrumbs = computed<Crumb[]>(() => {
   }
 
   // Fallback: derive from the matching sidebar nav item
-  const matched = navItems.find((item) => item.url === route.path)
+  const matched = allNavItems.find((item) => item.url === route.path)
   return [
     { label: 'Platform', to: null },
     { label: matched?.title ?? route.name?.toString() ?? 'Page', to: null },

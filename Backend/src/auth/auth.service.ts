@@ -73,7 +73,7 @@ export class AuthService {
       let starterPlan = await tx.plan.findUnique({ where: { name: 'Starter' } });
       if (!starterPlan) {
         starterPlan = await tx.plan.create({
-          data: { name: 'Starter', price: 0, description: 'Free forever plan', maxMenuItems: 5, maxBannerSlides: 3 },
+          data: { name: 'Starter', price: 0, description: 'Free forever plan', maxMenuItems: 20, maxBannerSlides: 3, hasInvoicing: false },
         });
       }
 
@@ -103,6 +103,7 @@ export class AuthService {
           price: Number(result.user.plan.price),
           maxMenuItems: result.user.plan.maxMenuItems,
           maxBannerSlides: result.user.plan.maxBannerSlides,
+          hasInvoicing: result.user.plan.hasInvoicing,
         }
       : null;
 
@@ -117,6 +118,7 @@ export class AuthService {
       planPrice: plan ? plan.price : 0,
       maxMenuItems: plan ? plan.maxMenuItems : null,
       maxBannerSlides: plan ? plan.maxBannerSlides : null,
+      hasInvoicing: plan ? plan.hasInvoicing : false,
       restaurantId: result.user.restaurantId,
       restaurantName: result.restaurant.name,
       restaurantSlug: result.restaurant.slug,
@@ -129,7 +131,7 @@ export class AuthService {
       where: { email },
       include: {
         restaurant: { select: { name: true, slug: true } },
-        plan: { select: { id: true, name: true, price: true, maxMenuItems: true, maxBannerSlides: true } },
+        plan: { select: { id: true, name: true, price: true, maxMenuItems: true, maxBannerSlides: true, hasInvoicing: true } },
       },
     });
     if (!user || user.deletedAt !== null) {
@@ -150,6 +152,7 @@ export class AuthService {
           price: Number(user.plan.price),
           maxMenuItems: user.plan.maxMenuItems,
           maxBannerSlides: user.plan.maxBannerSlides,
+          hasInvoicing: user.plan.hasInvoicing,
         }
       : null;
 
@@ -164,6 +167,7 @@ export class AuthService {
       planPrice: plan ? plan.price : 0,
       maxMenuItems: plan ? plan.maxMenuItems : null,
       maxBannerSlides: plan ? plan.maxBannerSlides : null,
+      hasInvoicing: plan ? plan.hasInvoicing : false,
       restaurantId: user.restaurantId,
       restaurantName: user.restaurant?.name ?? null,
       restaurantSlug: user.restaurant?.slug ?? null,

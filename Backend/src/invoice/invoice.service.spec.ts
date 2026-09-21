@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { InvoiceService } from './invoice.service.js';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 
 describe('InvoiceService', () => {
   let service: InvoiceService;
@@ -95,6 +95,28 @@ describe('InvoiceService', () => {
           paymentMethod: 'khqr',
         }),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws ForbiddenException if restaurant owner plan has hasInvoicing = false', async () => {
+      prismaMock.restaurant.findUnique.mockResolvedValue({
+        id: 'rest_1',
+        invoicePrefix: 'POS',
+        owner: {
+          id: 'owner_1',
+          plan: {
+            id: 'plan_starter',
+            name: 'Starter',
+            hasInvoicing: false,
+          },
+        },
+      });
+
+      await expect(
+        service.createInvoice('rest_1', {
+          items: [{ menuItemId: 'item_1', quantity: 1 }],
+          paymentMethod: 'cash',
+        }),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('throws BadRequestException if any menu item is missing', async () => {

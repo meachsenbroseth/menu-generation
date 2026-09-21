@@ -29,6 +29,9 @@ export class InvoiceController {
     if (!restaurantId) {
       throw new ForbiddenException('No restaurant associated with this user.');
     }
+    if (user?.plan && user.plan.hasInvoicing === false) {
+      throw new ForbiddenException('Invoicing is not included in your current plan. Upgrade to Grow to unlock.');
+    }
     return restaurantId;
   }
 

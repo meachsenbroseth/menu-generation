@@ -178,6 +178,24 @@
           {{ adminStore.plans.length }}
         </Badge>
       </Button>
+
+      <Button
+        variant="ghost"
+        size="sm"
+        class="relative h-9 gap-2 rounded-lg px-4 text-sm font-medium transition-all"
+        :class="activeTab === 'requests' ? 'bg-primary/10 text-primary font-semibold hover:bg-primary/15' : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'"
+        @click="activeTab = 'requests'"
+      >
+        <ArrowUpCircle class="size-4" />
+        <span>Upgrade Requests</span>
+        <Badge
+          v-if="adminStore.pendingRequestsCount > 0"
+          variant="default"
+          class="ml-1 text-[11px] px-1.5 py-0 font-semibold bg-amber-500 text-white hover:bg-amber-600"
+        >
+          {{ adminStore.pendingRequestsCount }}
+        </Badge>
+      </Button>
     </div>
 
     <!-- ─── 2. Search, Filter & Users Table ───────────────────────────────── -->
@@ -372,15 +390,27 @@
 
                 <!-- Subscription Plan -->
                 <td class="px-3 py-3.5">
-                  <Badge
-                    :variant="user.plan.price > 0 ? 'default' : 'secondary'"
-                    class="font-medium text-xs rounded-md"
-                    :class="user.plan.price > 0 ? 'bg-[#0A400C] text-white hover:bg-[#0A400C]/90' : 'bg-muted text-muted-foreground'"
-                  >
-                    {{ user.plan.name }}
-                    <span v-if="user.plan.price > 0" class="ml-1 text-[10px] opacity-80">(${{ user.plan.price }})</span>
-                    <span v-else class="ml-1 text-[10px] opacity-70">($0)</span>
-                  </Badge>
+                  <div class="flex flex-col items-start gap-1">
+                    <Badge
+                      :variant="user.plan.price > 0 ? 'default' : 'secondary'"
+                      class="font-medium text-xs rounded-md"
+                      :class="user.plan.price > 0 ? 'bg-[#0A400C] text-white hover:bg-[#0A400C]/90' : 'bg-muted text-muted-foreground'"
+                    >
+                      {{ user.plan.name }}
+                      <span v-if="user.plan.price > 0" class="ml-1 text-[10px] opacity-80">(${{ user.plan.price }})</span>
+                      <span v-else class="ml-1 text-[10px] opacity-70">($0)</span>
+                    </Badge>
+                    <Badge
+                      v-if="user.pendingUpgrade"
+                      variant="outline"
+                      class="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300 font-medium cursor-pointer hover:bg-amber-500/20 gap-1"
+                      title="Click to view upgrade request"
+                      @click.stop="activeTab = 'requests'"
+                    >
+                      <Clock class="size-2.5" />
+                      <span>Upgrade: {{ user.pendingUpgrade.requestedPlan.name }}</span>
+                    </Badge>
+                  </div>
                 </td>
 
                 <!-- Status -->
@@ -513,13 +543,14 @@
                 <th class="px-4 py-3.5">Price & Interval</th>
                 <th class="px-4 py-3.5">Menu Item Limit</th>
                 <th class="px-4 py-3.5">Banner Slide Limit</th>
+                <th class="px-4 py-3.5">Invoicing</th>
                 <th class="px-4 py-3.5">Subscribers</th>
                 <th class="px-4 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border/30">
               <tr v-if="adminStore.isLoadingPlans">
-                <td colspan="7" class="px-4 py-8 text-center text-muted-foreground">
+                <td colspan="8" class="px-4 py-8 text-center text-muted-foreground">
                   <div class="flex items-center justify-center gap-2">
                     <Loader2 class="size-4 animate-spin text-primary" />
                     <span>Loading plans...</span>
@@ -527,7 +558,7 @@
                 </td>
               </tr>
               <tr v-else-if="!adminStore.plans.length">
-                <td colspan="7" class="px-4 py-8 text-center text-muted-foreground">
+                <td colspan="8" class="px-4 py-8 text-center text-muted-foreground">
                   No subscription plans found. Click "New Plan" to define one.
                 </td>
               </tr>
@@ -595,6 +626,24 @@
                   </span>
                 </td>
 
+                <!-- Invoicing Feature -->
+                <td class="px-4 py-4">
+                  <Badge
+                    v-if="plan.hasInvoicing"
+                    variant="outline"
+                    class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 text-xs font-medium"
+                  >
+                    Enabled
+                  </Badge>
+                  <Badge
+                    v-else
+                    variant="outline"
+                    class="border-muted bg-muted text-muted-foreground text-xs"
+                  >
+                    Disabled
+                  </Badge>
+                </td>
+
                 <!-- Subscribers -->
                 <td class="px-4 py-4">
                   <Badge variant="secondary" class="font-normal text-xs">
@@ -637,6 +686,240 @@
                       <Trash2 class="size-3.5" />
                     </Button>
                   </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+
+    <!-- ─── 3. Upgrade Requests Table ────────────────────────────────────── -->
+    <Card v-if="activeTab === 'requests'" class="border-border/70 shadow-xs overflow-hidden">
+      <CardHeader class="border-b border-border/40 pb-4">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle class="text-lg font-semibold flex items-center gap-2">
+              <span>Tenant Upgrade Requests</span>
+              <Badge
+                v-if="adminStore.pendingRequestsCount > 0"
+                variant="secondary"
+                class="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs font-semibold"
+              >
+                {{ adminStore.pendingRequestsCount }} Pending
+              </Badge>
+            </CardTitle>
+            <CardDescription class="text-xs mt-0.5">
+              Review and act on subscription upgrade requests submitted by restaurant owners.
+            </CardDescription>
+          </div>
+
+          <!-- Controls: Status Filter & Refresh -->
+          <div class="flex items-center gap-2">
+            <Select v-model="selectedRequestStatus" @update:model-value="(val: any) => handleRequestStatusFilter(val)">
+              <SelectTrigger class="h-9 w-36 text-xs">
+                <SelectValue placeholder="All Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="PENDING">Pending</SelectItem>
+                <SelectItem value="APPROVED">Approved</SelectItem>
+                <SelectItem value="REJECTED">Rejected</SelectItem>
+                <SelectItem value="CANCELLED">Cancelled</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Button
+              variant="outline"
+              size="sm"
+              class="h-9 gap-1.5 text-xs"
+              :disabled="adminStore.isLoadingUpgradeRequests"
+              @click="adminStore.loadUpgradeRequests(selectedRequestStatus === 'all' ? undefined : selectedRequestStatus)"
+            >
+              <RefreshCw
+                class="size-3.5"
+                :class="{ 'animate-spin': adminStore.isLoadingUpgradeRequests }"
+              />
+              <span>Refresh</span>
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent class="p-0">
+        <!-- Loading state -->
+        <div v-if="adminStore.isLoadingUpgradeRequests" class="space-y-3 p-6">
+          <div v-for="i in 4" :key="i" class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <Skeleton class="size-9 rounded-full" />
+              <div class="space-y-1">
+                <Skeleton class="h-4 w-36" />
+                <Skeleton class="h-3 w-48" />
+              </div>
+            </div>
+            <Skeleton class="h-6 w-24" />
+            <Skeleton class="h-8 w-28" />
+          </div>
+        </div>
+
+        <!-- Empty state -->
+        <div
+          v-else-if="!adminStore.upgradeRequests.length"
+          class="flex flex-col items-center justify-center py-16 text-center px-4"
+        >
+          <div class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground mb-3">
+            <ArrowUpCircle class="size-6" />
+          </div>
+          <h3 class="text-sm font-semibold text-foreground">No upgrade requests</h3>
+          <p class="text-xs text-muted-foreground max-w-sm mt-1">
+            No upgrade requests match the selected status filter.
+          </p>
+        </div>
+
+        <!-- Upgrade Requests Table -->
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="border-b border-border/50 bg-muted/40 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <tr>
+                <th class="py-3.5 pl-6 pr-3">Tenant</th>
+                <th class="px-3 py-3.5">Restaurant</th>
+                <th class="px-3 py-3.5">Current Plan</th>
+                <th class="px-3 py-3.5">Requested Plan</th>
+                <th class="px-3 py-3.5">Date & Note</th>
+                <th class="px-3 py-3.5">Status</th>
+                <th class="py-3.5 pl-3 pr-6 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border/40">
+              <tr
+                v-for="req in adminStore.upgradeRequests"
+                :key="req.id"
+                class="hover:bg-muted/30 transition-colors"
+              >
+                <!-- Tenant User -->
+                <td class="py-3.5 pl-6 pr-3">
+                  <div class="flex items-center gap-3">
+                    <Avatar class="size-8 rounded-full border border-border/60">
+                      <AvatarImage :src="req.user.avatar || ''" :alt="req.user.name" />
+                      <AvatarFallback class="text-xs font-semibold uppercase bg-primary/10 text-primary">
+                        {{ getInitials(req.user.name) }}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div class="flex flex-col min-w-0">
+                      <span class="font-medium text-foreground truncate">
+                        {{ req.user.name }}
+                      </span>
+                      <span class="text-xs text-muted-foreground truncate">
+                        {{ req.user.email }}
+                      </span>
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Restaurant -->
+                <td class="px-3 py-3.5">
+                  <div v-if="req.restaurant" class="flex flex-col min-w-0">
+                    <span class="font-medium text-foreground truncate">
+                      {{ req.restaurant.name }}
+                    </span>
+                    <span class="text-xs text-muted-foreground truncate">
+                      /m/{{ req.restaurant.slug }}
+                    </span>
+                  </div>
+                  <span v-else class="text-xs text-muted-foreground italic">None</span>
+                </td>
+
+                <!-- Current Plan -->
+                <td class="px-3 py-3.5">
+                  <Badge variant="secondary" class="text-xs font-normal">
+                    {{ req.user.currentPlan.name }}
+                    <span class="ml-1 opacity-70">(${{ req.user.currentPlan.price }})</span>
+                  </Badge>
+                </td>
+
+                <!-- Requested Plan -->
+                <td class="px-3 py-3.5">
+                  <div class="flex flex-col items-start gap-0.5">
+                    <Badge class="bg-primary text-primary-foreground text-xs font-semibold">
+                      {{ req.requestedPlan.name }}
+                      <span class="ml-1 opacity-80">(${{ req.requestedPlan.price }}/{{ req.requestedPlan.billingInterval || 'mo' }})</span>
+                    </Badge>
+                    <span class="text-[10px] text-muted-foreground">
+                      Up to {{ req.requestedPlan.maxMenuItems === -1 ? 'unlimited' : req.requestedPlan.maxMenuItems }} items • {{ req.requestedPlan.maxBannerSlides }} slides
+                    </span>
+                  </div>
+                </td>
+
+                <!-- Date & Note -->
+                <td class="px-3 py-3.5 text-xs">
+                  <div class="text-muted-foreground">
+                    {{ formatDate(req.createdAt) }}
+                  </div>
+                  <p v-if="req.note" class="text-[11px] text-foreground font-medium italic mt-0.5 line-clamp-2 max-w-xs">
+                    "{{ req.note }}"
+                  </p>
+                </td>
+
+                <!-- Status Badge -->
+                <td class="px-3 py-3.5">
+                  <Badge
+                    v-if="req.status === 'PENDING'"
+                    variant="outline"
+                    class="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium gap-1"
+                  >
+                    <Clock class="size-2.5" />
+                    <span>Pending</span>
+                  </Badge>
+                  <Badge
+                    v-else-if="req.status === 'APPROVED'"
+                    variant="outline"
+                    class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium gap-1"
+                  >
+                    <CheckCircle2 class="size-2.5" />
+                    <span>Approved</span>
+                  </Badge>
+                  <Badge
+                    v-else-if="req.status === 'REJECTED'"
+                    variant="outline"
+                    class="border-destructive/30 bg-destructive/10 text-destructive text-xs font-medium gap-1"
+                  >
+                    <XCircle class="size-2.5" />
+                    <span>Rejected</span>
+                  </Badge>
+                  <Badge
+                    v-else
+                    variant="secondary"
+                    class="text-xs font-normal text-muted-foreground"
+                  >
+                    {{ req.status }}
+                  </Badge>
+                </td>
+
+                <!-- Actions -->
+                <td class="py-3.5 pl-3 pr-6 text-right">
+                  <div v-if="req.status === 'PENDING'" class="flex items-center justify-end gap-2">
+                    <Button
+                      size="sm"
+                      class="h-8 gap-1 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
+                      :disabled="adminStore.isUpdating"
+                      @click="confirmApproveRequest(req)"
+                    >
+                      <CheckCircle2 class="size-3.5" />
+                      <span>Approve</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      class="h-8 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
+                      :disabled="adminStore.isUpdating"
+                      @click="confirmRejectRequest(req)"
+                    >
+                      <span>Reject</span>
+                    </Button>
+                  </div>
+                  <span v-else class="text-xs text-muted-foreground">
+                    Resolved
+                  </span>
                 </td>
               </tr>
             </tbody>
@@ -1280,6 +1563,17 @@
             </div>
             <Switch v-model:checked="planForm.isActive" />
           </div>
+
+          <!-- POS Invoicing Feature Toggle -->
+          <div class="flex items-center justify-between rounded-lg border border-border/60 p-3">
+            <div class="space-y-0.5">
+              <Label class="text-xs font-medium cursor-pointer">POS Invoicing</Label>
+              <p class="text-[11px] text-muted-foreground">
+                Enable POS invoice generation and receipt printing for this tier.
+              </p>
+            </div>
+            <Switch v-model:checked="planForm.hasInvoicing" />
+          </div>
         </div>
 
         <DialogFooter class="gap-2 sm:gap-0">
@@ -1327,6 +1621,78 @@
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+
+    <!-- ─── Approve Upgrade Dialog ────────────────────────────────────────── -->
+    <AlertDialog :open="approveConfirmDialogOpen" @update:open="(val) => approveConfirmDialogOpen = val">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle class="flex items-center gap-2">
+            <CheckCircle2 class="size-5 text-primary" />
+            <span>Approve Upgrade Request</span>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            Are you sure you want to approve the upgrade for
+            <strong class="text-foreground">{{ requestToApprove?.user?.name }}</strong>
+            ({{ requestToApprove?.restaurant?.name || 'Restaurant' }}) to the
+            <strong class="text-primary">{{ requestToApprove?.requestedPlan?.name }}</strong> plan?
+            This will immediately update the user's plan and entitlements.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="isApprovingRequest">Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            class="bg-primary text-primary-foreground hover:bg-primary/90"
+            :disabled="isApprovingRequest"
+            @click.prevent="executeApproveRequest"
+          >
+            {{ isApprovingRequest ? 'Approving...' : 'Confirm & Upgrade' }}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <!-- ─── Reject Upgrade Dialog ─────────────────────────────────────────── -->
+    <Dialog :open="rejectDialogOpen" @update:open="(val) => rejectDialogOpen = val">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle class="text-destructive flex items-center gap-2">
+            <XCircle class="size-5 text-destructive" />
+            <span>Reject Upgrade Request</span>
+          </DialogTitle>
+          <DialogDescription class="text-xs text-muted-foreground">
+            Decline this upgrade request for
+            <strong class="text-foreground">{{ requestToReject?.user?.name }}</strong>.
+            You may optionally specify a reason for the rejection.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div class="space-y-2 py-2">
+          <Label for="reject-note" class="text-xs font-medium">Rejection Reason (Optional)</Label>
+          <Textarea
+            id="reject-note"
+            v-model="rejectNote"
+            placeholder="e.g., Payment verification failed or tenant requested cancellation..."
+            rows="3"
+            class="text-xs resize-none"
+          />
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" size="sm" class="text-xs" :disabled="isRejectingRequest" @click="rejectDialogOpen = false">
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            class="text-xs"
+            :disabled="isRejectingRequest"
+            @click="executeRejectRequest"
+          >
+            {{ isRejectingRequest ? 'Rejecting...' : 'Reject Request' }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>
 
@@ -1401,18 +1767,22 @@ import {
   Pencil,
   Plus,
   Layers,
+  ArrowUpCircle,
+  CheckCircle2,
+  XCircle,
+  Clock,
 } from '@lucide/vue'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useAdminStore } from '@/stores/admin'
 import { useAuthStore } from '@/stores/auth'
 import type { UserRole } from '@/types/auth'
-import type { Plan } from '@/types/admin'
+import type { Plan, AdminUpgradeRequest } from '@/types/admin'
 
 const adminStore = useAdminStore()
 const authStore = useAuthStore()
 
-const activeTab = ref<'users' | 'plans'>('users')
+const activeTab = ref<'users' | 'plans' | 'requests'>('users')
 const searchQueryInput = ref('')
 const selectedNewPlan = ref('Starter')
 const statusDialogOpen = ref(false)
@@ -1426,6 +1796,16 @@ const deletePlanDialogOpen = ref(false)
 const planToDelete = ref<Plan | null>(null)
 const isDeletingPlan = ref(false)
 
+// Upgrade Requests State
+const selectedRequestStatus = ref('all')
+const isApprovingRequest = ref(false)
+const isRejectingRequest = ref(false)
+const rejectNote = ref('')
+const rejectDialogOpen = ref(false)
+const requestToReject = ref<AdminUpgradeRequest | null>(null)
+const approveConfirmDialogOpen = ref(false)
+const requestToApprove = ref<AdminUpgradeRequest | null>(null)
+
 const planForm = ref({
   name: '',
   price: 0,
@@ -1434,6 +1814,7 @@ const planForm = ref({
   maxMenuItems: 20,
   maxBannerSlides: 3,
   isActive: true,
+  hasInvoicing: true,
 })
 
 const detailUser = computed(() => adminStore.selectedUserDetail)
@@ -1550,6 +1931,8 @@ function changePage(newPage: number) {
 function refreshData() {
   adminStore.loadSummary()
   adminStore.loadUsers()
+  adminStore.loadPlans()
+  adminStore.loadUpgradeRequests(selectedRequestStatus.value === 'all' ? undefined : selectedRequestStatus.value)
   toast.success('Dashboard data refreshed')
 }
 
@@ -1698,6 +2081,7 @@ function openCreatePlanDialog() {
     maxMenuItems: 20,
     maxBannerSlides: 3,
     isActive: true,
+    hasInvoicing: true,
   }
   planDialogOpen.value = true
 }
@@ -1713,6 +2097,7 @@ function openEditPlanDialog(plan: Plan) {
     maxMenuItems: plan.maxMenuItems,
     maxBannerSlides: plan.maxBannerSlides,
     isActive: plan.isActive,
+    hasInvoicing: plan.hasInvoicing ?? true,
   }
   planDialogOpen.value = true
 }
@@ -1738,6 +2123,7 @@ async function handleSavePlan() {
         maxMenuItems: Number(planForm.value.maxMenuItems),
         maxBannerSlides: Number(planForm.value.maxBannerSlides),
         isActive: planForm.value.isActive,
+        hasInvoicing: planForm.value.hasInvoicing,
       })
       toast.success(`Plan "${planForm.value.name}" updated successfully`)
     } else {
@@ -1749,6 +2135,7 @@ async function handleSavePlan() {
         maxMenuItems: Number(planForm.value.maxMenuItems),
         maxBannerSlides: Number(planForm.value.maxBannerSlides),
         isActive: planForm.value.isActive,
+        hasInvoicing: planForm.value.hasInvoicing,
       })
       toast.success(`Plan "${planForm.value.name}" created successfully`)
     }
@@ -1789,9 +2176,61 @@ async function executeDeletePlan() {
   }
 }
 
+// ─── Upgrade Requests Action Handlers ────────────────────────────────────────
+function handleRequestStatusFilter(status?: any) {
+  const s = typeof status === 'string' ? status : String(status || '')
+  adminStore.loadUpgradeRequests(s === 'all' || !s ? undefined : s)
+}
+
+function confirmApproveRequest(req: AdminUpgradeRequest) {
+  requestToApprove.value = req
+  approveConfirmDialogOpen.value = true
+}
+
+async function executeApproveRequest() {
+  if (!requestToApprove.value) return
+  isApprovingRequest.value = true
+  try {
+    await adminStore.approveUpgrade(requestToApprove.value.id)
+    toast.success(
+      `Successfully approved upgrade for ${requestToApprove.value.user.name} to ${requestToApprove.value.requestedPlan.name} plan.`,
+    )
+    approveConfirmDialogOpen.value = false
+  } catch (err: any) {
+    toast.error('Failed to approve upgrade request', {
+      description: err?.response?.data?.message || err.message,
+    })
+  } finally {
+    isApprovingRequest.value = false
+  }
+}
+
+function confirmRejectRequest(req: AdminUpgradeRequest) {
+  requestToReject.value = req
+  rejectNote.value = ''
+  rejectDialogOpen.value = true
+}
+
+async function executeRejectRequest() {
+  if (!requestToReject.value) return
+  isRejectingRequest.value = true
+  try {
+    await adminStore.rejectUpgrade(requestToReject.value.id, rejectNote.value)
+    toast.success(`Upgrade request for ${requestToReject.value.user.name} rejected.`)
+    rejectDialogOpen.value = false
+  } catch (err: any) {
+    toast.error('Failed to reject upgrade request', {
+      description: err?.response?.data?.message || err.message,
+    })
+  } finally {
+    isRejectingRequest.value = false
+  }
+}
+
 onMounted(() => {
   adminStore.loadSummary()
   adminStore.loadPlans()
   adminStore.loadUsers()
+  adminStore.loadUpgradeRequests()
 })
 </script>

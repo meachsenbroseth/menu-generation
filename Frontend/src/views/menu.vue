@@ -229,10 +229,6 @@
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-
-            <Button variant="ghost" size="icon" class="cursor-grab text-muted-foreground">
-              <GripVertical class="size-4" />
-            </Button>
           </div>
         </div>
 

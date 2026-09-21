@@ -33,6 +33,9 @@ describe('AdminService', () => {
       invoice: {
         count: vi.fn(),
       },
+      upgradeRequest: {
+        count: vi.fn().mockResolvedValue(0),
+      },
       refreshToken: {
         updateMany: vi.fn(),
       },
@@ -551,6 +554,7 @@ describe('AdminService', () => {
         maxMenuItems: 100,
         maxBannerSlides: 5,
         isActive: true,
+        hasInvoicing: true,
         createdAt: new Date(),
         updatedAt: new Date(),
         _count: { users: 0 },
@@ -562,12 +566,14 @@ describe('AdminService', () => {
         description: 'Pro tier',
         maxMenuItems: 100,
         maxBannerSlides: 5,
+        hasInvoicing: true,
       });
 
       expect(res.name).toBe('Pro');
       expect(res.price).toBe(29);
       expect(res.maxMenuItems).toBe(100);
       expect(res.isActive).toBe(true);
+      expect(res.hasInvoicing).toBe(true);
     });
 
     it('throws ConflictException if plan name already exists', async () => {
@@ -592,6 +598,7 @@ describe('AdminService', () => {
         name: 'Starter',
         price: 0,
         isActive: true,
+        hasInvoicing: false,
       });
       prismaMock.plan.update.mockResolvedValue({
         id: 'plan-1',
@@ -602,6 +609,7 @@ describe('AdminService', () => {
         maxMenuItems: 30,
         maxBannerSlides: 4,
         isActive: true,
+        hasInvoicing: true,
         createdAt: new Date(),
         updatedAt: new Date(),
         _count: { users: 2 },
@@ -611,11 +619,13 @@ describe('AdminService', () => {
         name: 'Starter Plus',
         price: 5,
         maxMenuItems: 30,
+        hasInvoicing: true,
       });
 
       expect(res.name).toBe('Starter Plus');
       expect(res.price).toBe(5);
       expect(res.maxMenuItems).toBe(30);
+      expect(res.hasInvoicing).toBe(true);
     });
 
     it('throws NotFoundException if plan to update is not found', async () => {

@@ -2,6 +2,7 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
@@ -133,11 +134,15 @@ export class InvoiceService {
   async createInvoice(restaurantId: string, dto: CreateInvoiceDto) {
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { id: restaurantId },
-      include: { owner: true },
+      include: { owner: { include: { plan: true } } },
     });
 
     if (!restaurant) {
       throw new NotFoundException('Restaurant not found.');
+    }
+
+    if (restaurant.owner?.plan && restaurant.owner.plan.hasInvoicing === false) {
+      throw new ForbiddenException('Invoicing is not included in your current plan. Upgrade to Grow to unlock.');
     }
 
     const prefix = restaurant.invoicePrefix?.trim() || 'POS';

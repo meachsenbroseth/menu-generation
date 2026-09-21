@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import * as adminApi from '@/api/admin'
 import type {
   AdminSummary,
+  AdminUpgradeRequest,
   AdminUserDetail,
   AdminUserListItem,
   CreatePlanPayload,
@@ -35,6 +36,15 @@ export const useAdminStore = defineStore('admin', () => {
   const selectedUserDetail = ref<AdminUserDetail | null>(null)
   const isLoadingUserDetail = ref(false)
   const isDrawerOpen = ref(false)
+
+  const upgradeRequests = ref<AdminUpgradeRequest[]>([])
+  const isLoadingUpgradeRequests = ref(false)
+  const pendingRequestsCount = computed(() => {
+    if (summary.value && typeof summary.value.pendingUpgradeRequests === 'number') {
+      return summary.value.pendingUpgradeRequests
+    }
+    return upgradeRequests.value.filter((r) => r.status === 'PENDING').length
+  })
 
   async function loadSummary() {
     isLoadingSummary.value = true
@@ -241,6 +251,37 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
+  async function loadUpgradeRequests(status?: string) {
+    isLoadingUpgradeRequests.value = true
+    try {
+      upgradeRequests.value = await adminApi.fetchAdminUpgradeRequests(status)
+    } finally {
+      isLoadingUpgradeRequests.value = false
+    }
+  }
+
+  async function approveUpgrade(requestId: string) {
+    isUpdating.value = true
+    try {
+      const result = await adminApi.approveAdminUpgradeRequest(requestId)
+      await Promise.all([loadUpgradeRequests(), loadUsers(), loadSummary()])
+      return result
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
+  async function rejectUpgrade(requestId: string, note?: string) {
+    isUpdating.value = true
+    try {
+      const result = await adminApi.rejectAdminUpgradeRequest(requestId, note)
+      await Promise.all([loadUpgradeRequests(), loadSummary()])
+      return result
+    } finally {
+      isUpdating.value = false
+    }
+  }
+
   return {
     summary,
     plans,
@@ -260,6 +301,9 @@ export const useAdminStore = defineStore('admin', () => {
     selectedUserDetail,
     isLoadingUserDetail,
     isDrawerOpen,
+    upgradeRequests,
+    isLoadingUpgradeRequests,
+    pendingRequestsCount,
     loadSummary,
     loadPlans,
     loadUsers,
@@ -274,5 +318,8 @@ export const useAdminStore = defineStore('admin', () => {
     createPlan,
     updatePlan,
     deletePlan,
+    loadUpgradeRequests,
+    approveUpgrade,
+    rejectUpgrade,
   }
 })

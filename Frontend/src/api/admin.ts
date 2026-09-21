@@ -101,3 +101,33 @@ export async function deleteAdminUser(id: string): Promise<{ message: string }> 
   return data
 }
 
+export async function fetchAdminUpgradeRequests(
+  status?: string,
+): Promise<import('@/types/admin').AdminUpgradeRequest[]> {
+  const { data } = await client.get<import('@/types/admin').AdminUpgradeRequest[]>(
+    '/admin/upgrade-requests',
+    { params: { status } },
+  )
+  return data
+}
+
+export async function approveAdminUpgradeRequest(
+  id: string,
+): Promise<{ success: boolean; message: string }> {
+  const { data } = await client.patch<{ success: boolean; message: string }>(
+    `/admin/upgrade-requests/${id}/approve`,
+  )
+  return data
+}
+
+export async function rejectAdminUpgradeRequest(
+  id: string,
+  note?: string,
+): Promise<{ success: boolean; message: string }> {
+  const { data } = await client.patch<{ success: boolean; message: string }>(
+    `/admin/upgrade-requests/${id}/reject`,
+    { note },
+  )
+  return data
+}
+

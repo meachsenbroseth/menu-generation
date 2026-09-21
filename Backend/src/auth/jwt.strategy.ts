@@ -39,7 +39,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         deletedAt: true,
         restaurantId: true,
         planId: true,
-        plan: { select: { id: true, name: true, price: true, maxMenuItems: true, maxBannerSlides: true } },
+        plan: { select: { id: true, name: true, price: true, maxMenuItems: true, maxBannerSlides: true, hasInvoicing: true } },
         restaurant: { select: { name: true, slug: true } },
       },
     });
@@ -59,6 +59,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
           price: Number(row.plan.price),
           maxMenuItems: row.plan.maxMenuItems,
           maxBannerSlides: row.plan.maxBannerSlides,
+          hasInvoicing: row.plan.hasInvoicing,
         }
       : null;
 
@@ -75,6 +76,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       planPrice: plan ? plan.price : 0,
       maxMenuItems: plan ? plan.maxMenuItems : null,
       maxBannerSlides: plan ? plan.maxBannerSlides : null,
+      hasInvoicing: plan ? plan.hasInvoicing : false,
     };
   }
 }

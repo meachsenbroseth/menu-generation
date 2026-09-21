@@ -29,4 +29,8 @@ export class UpdatePlanDetailsDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  hasInvoicing?: boolean;
 }

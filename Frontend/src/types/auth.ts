@@ -7,6 +7,7 @@ export interface UserPlan {
   price: number
   maxMenuItems: number
   maxBannerSlides: number
+  hasInvoicing: boolean
 }
 
 export interface User {
@@ -19,6 +20,7 @@ export interface User {
   planPrice?: number
   maxMenuItems?: number | null
   maxBannerSlides?: number | null
+  hasInvoicing?: boolean
   restaurantId: string | null
   // Included in /auth/me so views can seed forms without a second API call
   restaurantName: string | null

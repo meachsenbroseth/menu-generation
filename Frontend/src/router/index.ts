@@ -14,8 +14,10 @@ import SettingsView from '@/views/SettingsView.vue'
 import ForgotPasswordView from '@/views/ForgotPasswordView.vue'
 import ResetPasswordView from '@/views/ResetPasswordView.vue'
 import AdminDashboardView from '@/views/AdminDashboardView.vue'
+import UpgradePlanView from '@/views/UpgradePlanView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { toast } from 'vue-sonner'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -46,7 +48,7 @@ const router = createRouter({
         {
           path: '/invoice',
           component: Invoice,
-          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Invoice'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', requiresInvoicing: true, breadcrumb: ['Platform', 'Invoice'] },
         },
         {
           path: '/account',
@@ -67,6 +69,13 @@ const router = createRouter({
           path: '/menu-design',
           component: MenuDesignView,
           meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Menu Design'] },
+        },
+        {
+          path: '/billing',
+          alias: '/settings/upgrade',
+          name: 'billing',
+          component: UpgradePlanView,
+          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Upgrade Plan'] },
         },
         {
           path: '/admin',
@@ -139,6 +148,12 @@ router.beforeEach((to) => {
   // ── Step 2b: enforce requiresRole (e.g. USER-only tenant routes) ─────────────
   if (to.meta.requiresRole === 'USER' && auth.user?.role === 'ADMIN') {
     return { path: '/admin' }
+  }
+
+  // ── Step 2c: enforce requiresInvoicing ──────────────────────────────────────
+  if (to.meta.requiresInvoicing && auth.user?.plan && auth.user.plan.hasInvoicing === false) {
+    toast.error('Invoicing requires the Grow plan or higher.')
+    return { path: '/billing' }
   }
 
   // ── Step 3: enforce guestOnly ────────────────────────────────────────────────

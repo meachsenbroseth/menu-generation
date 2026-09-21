@@ -9,6 +9,7 @@ export interface Plan {
   maxMenuItems: number
   maxBannerSlides: number
   isActive: boolean
+  hasInvoicing: boolean
   userCount?: number
   createdAt?: string
   updatedAt?: string
@@ -22,6 +23,7 @@ export interface CreatePlanPayload {
   maxMenuItems?: number
   maxBannerSlides?: number
   isActive?: boolean
+  hasInvoicing?: boolean
 }
 
 export interface UpdatePlanPayload {
@@ -32,6 +34,7 @@ export interface UpdatePlanPayload {
   maxMenuItems?: number
   maxBannerSlides?: number
   isActive?: boolean
+  hasInvoicing?: boolean
 }
 
 export interface PlanBreakdown {
@@ -49,6 +52,7 @@ export interface AdminSummary {
   totalRestaurants: number
   totalInvoices: number
   plansBreakdown: PlanBreakdown[]
+  pendingUpgradeRequests?: number
 }
 
 export interface AdminUserListItem {
@@ -71,6 +75,50 @@ export interface AdminUserListItem {
     name: string
     slug: string
   } | null
+  pendingUpgrade?: {
+    id: string
+    requestedPlan: {
+      id: string
+      name: string
+      price: number
+    }
+    createdAt: string
+  } | null
+}
+
+export interface AdminUpgradeRequest {
+  id: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+  note?: string | null
+  createdAt: string
+  updatedAt: string
+  user: {
+    id: string
+    name: string
+    email: string
+    phone: string | null
+    avatar: string | null
+    status: UserStatus
+    currentPlan: {
+      id: string
+      name: string
+      price: number
+    }
+  }
+  restaurant: {
+    id: string
+    name: string
+    slug: string
+  } | null
+  requestedPlan: {
+    id: string
+    name: string
+    price: number
+    billingInterval: string
+    maxMenuItems: number
+    maxBannerSlides: number
+    hasInvoicing?: boolean
+  }
 }
 
 export interface AdminInvoiceSnapshot {

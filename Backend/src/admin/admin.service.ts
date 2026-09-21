@@ -43,6 +43,7 @@ export class AdminService {
       totalRestaurants,
       totalInvoices,
       plans,
+      pendingUpgradeRequests,
     ] = await Promise.all([
       this.prisma.user.count({ where: { deletedAt: null, role: 'USER' } }),
       this.prisma.user.count({
@@ -72,9 +73,14 @@ export class AdminService {
           },
         },
       }),
+      this.prisma.upgradeRequest?.count
+        ? this.prisma.upgradeRequest.count({
+            where: { status: 'PENDING' },
+          })
+        : 0,
     ]);
 
-    const plansBreakdown = plans.map((p) => ({
+    const plansBreakdown = plans.map((p: any) => ({
       id: p.id,
       name: p.name,
       price: Number(p.price),
@@ -89,6 +95,7 @@ export class AdminService {
       totalRestaurants,
       totalInvoices,
       plansBreakdown,
+      pendingUpgradeRequests,
     };
   }
 
@@ -112,6 +119,7 @@ export class AdminService {
       maxMenuItems: p.maxMenuItems,
       maxBannerSlides: p.maxBannerSlides,
       isActive: p.isActive,
+      hasInvoicing: p.hasInvoicing,
       userCount: p._count.users,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
@@ -141,6 +149,7 @@ export class AdminService {
         maxMenuItems: dto.maxMenuItems !== undefined ? dto.maxMenuItems : 20,
         maxBannerSlides: dto.maxBannerSlides !== undefined ? dto.maxBannerSlides : 3,
         isActive: dto.isActive !== undefined ? dto.isActive : true,
+        hasInvoicing: dto.hasInvoicing !== undefined ? dto.hasInvoicing : true,
       },
       include: {
         _count: {
@@ -158,6 +167,7 @@ export class AdminService {
       maxMenuItems: plan.maxMenuItems,
       maxBannerSlides: plan.maxBannerSlides,
       isActive: plan.isActive,
+      hasInvoicing: plan.hasInvoicing,
       userCount: plan._count.users,
       createdAt: plan.createdAt,
       updatedAt: plan.updatedAt,
@@ -212,6 +222,10 @@ export class AdminService {
       dataToUpdate.isActive = dto.isActive;
     }
 
+    if (dto.hasInvoicing !== undefined) {
+      dataToUpdate.hasInvoicing = dto.hasInvoicing;
+    }
+
     const updated = await this.prisma.plan.update({
       where: { id },
       data: dataToUpdate,
@@ -231,6 +245,7 @@ export class AdminService {
       maxMenuItems: updated.maxMenuItems,
       maxBannerSlides: updated.maxBannerSlides,
       isActive: updated.isActive,
+      hasInvoicing: updated.hasInvoicing,
       userCount: updated._count.users,
       createdAt: updated.createdAt,
       updatedAt: updated.updatedAt,
@@ -344,6 +359,22 @@ export class AdminService {
               slug: true,
             },
           },
+          upgradeRequests: {
+            where: { status: 'PENDING' },
+            take: 1,
+            orderBy: { createdAt: 'desc' },
+            select: {
+              id: true,
+              requestedPlan: {
+                select: {
+                  id: true,
+                  name: true,
+                  price: true,
+                },
+              },
+              createdAt: true,
+            },
+          },
         },
       }),
     ]);
@@ -366,6 +397,17 @@ export class AdminService {
           }
         : { id: '', name: 'Starter', price: 0 },
       restaurant: u.restaurant,
+      pendingUpgrade: u.upgradeRequests && u.upgradeRequests.length > 0
+        ? {
+            id: u.upgradeRequests[0].id,
+            requestedPlan: {
+              id: u.upgradeRequests[0].requestedPlan.id,
+              name: u.upgradeRequests[0].requestedPlan.name,
+              price: Number(u.upgradeRequests[0].requestedPlan.price),
+            },
+            createdAt: u.upgradeRequests[0].createdAt,
+          }
+        : null,
     }));
 
     return {
@@ -505,6 +547,7 @@ export class AdminService {
         maxMenuItems: targetPlan.maxMenuItems,
         maxBannerSlides: targetPlan.maxBannerSlides,
         isActive: targetPlan.isActive,
+        hasInvoicing: targetPlan.hasInvoicing,
       },
     };
   }

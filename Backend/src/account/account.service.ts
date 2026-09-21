@@ -40,6 +40,7 @@ export class AccountService {
       planPrice: user.plan ? Number(user.plan.price) : 0,
       maxMenuItems: user.plan?.maxMenuItems ?? 20,
       maxBannerSlides: user.plan?.maxBannerSlides ?? 3,
+      hasInvoicing: user.plan?.hasInvoicing ?? false,
     };
 
     const restaurantDto = restaurant
@@ -72,6 +73,7 @@ export class AccountService {
           price: Number(user.plan.price),
           maxMenuItems: user.plan.maxMenuItems,
           maxBannerSlides: user.plan.maxBannerSlides,
+          hasInvoicing: user.plan.hasInvoicing ?? false,
         }
       : {
           id: '',
@@ -79,6 +81,7 @@ export class AccountService {
           price: 0,
           maxMenuItems: 20,
           maxBannerSlides: 3,
+          hasInvoicing: false,
         };
 
     return {

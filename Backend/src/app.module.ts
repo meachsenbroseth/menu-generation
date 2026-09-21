@@ -12,6 +12,7 @@ import { BannerModule } from './banner/banner.module.js';
 import { InvoiceModule } from './invoice/invoice.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { UpgradeRequestModule } from './upgrade-request/upgrade-request.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { AdminModule } from './admin/admin.module.js';
     InvoiceModule,
     DashboardModule,
     AdminModule,
+    UpgradeRequestModule,
   ],
   controllers: [AppController],
   providers: [AppService],
