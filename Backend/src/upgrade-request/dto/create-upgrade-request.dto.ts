@@ -15,3 +15,14 @@ export class RejectUpgradeRequestDto {
   @IsString()
   note?: string;
 }
+
+export class InitiatePayUpgradeDto {
+  @IsOptional()
+  @IsString()
+  requestedPlanId?: string;
+
+  @IsOptional()
+  @IsString()
+  planId?: string;
+}
+

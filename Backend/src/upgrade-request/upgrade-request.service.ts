@@ -3,9 +3,13 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  Inject,
+  forwardRef,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AdminService } from '../admin/admin.service.js';
+import { AbaPaywayService } from '../aba-payway/aba-payway.service.js';
 import {
   CreateUpgradeRequestDto,
   RejectUpgradeRequestDto,
@@ -13,9 +17,13 @@ import {
 
 @Injectable()
 export class UpgradeRequestService {
+  private readonly logger = new Logger(UpgradeRequestService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly adminService: AdminService,
+    @Inject(forwardRef(() => AbaPaywayService))
+    private readonly abaPaywayService: AbaPaywayService,
   ) {}
 
   // ─── getBillingInfo (Tenant) ───────────────────────────────────────────────
@@ -50,7 +58,7 @@ export class UpgradeRequestService {
         this.prisma.upgradeRequest.findFirst({
           where: {
             userId,
-            status: 'PENDING',
+            status: { in: ['PENDING', 'AWAITING_PAYMENT'] },
           },
           include: {
             requestedPlan: true,
@@ -110,13 +118,283 @@ export class UpgradeRequestService {
             requestedPlanPrice: Number(pendingRequest.requestedPlan.price),
             status: pendingRequest.status,
             note: pendingRequest.note,
+            paymentMethod: pendingRequest.paymentMethod,
+            paymentStatus: pendingRequest.paymentStatus,
+            tranId: pendingRequest.tranId,
+            amount: pendingRequest.amount ? Number(pendingRequest.amount) : undefined,
+            qrString: pendingRequest.qrString,
+            qrImage: pendingRequest.qrImage,
+            abapayDeeplink: pendingRequest.abapayDeeplink,
             createdAt: pendingRequest.createdAt,
           }
         : null,
     };
   }
 
-  // ─── createUpgradeRequest (Tenant) ─────────────────────────────────────────
+  // ─── initiatePaidUpgrade (Tenant: Pay & Upgrade with ABA PayWay) ───────────
+  async initiatePaidUpgrade(userId: string, requestedPlanId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId, deletedAt: null },
+      include: {
+        plan: true,
+        restaurant: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found.');
+    }
+
+    if (user.role === 'ADMIN') {
+      throw new BadRequestException(
+        'Admin accounts cannot submit tenant subscription upgrade requests.',
+      );
+    }
+
+    const requestedPlan = await this.prisma.plan.findUnique({
+      where: { id: requestedPlanId },
+    });
+
+    if (!requestedPlan) {
+      throw new NotFoundException('Requested plan was not found.');
+    }
+
+    if (!requestedPlan.isActive) {
+      throw new BadRequestException('Requested plan is not currently active.');
+    }
+
+    if (user.planId === requestedPlan.id) {
+      throw new BadRequestException('You are already on this plan.');
+    }
+
+    if (user.plan && Number(user.plan.price) >= Number(requestedPlan.price)) {
+      throw new BadRequestException(
+        'Upgrade requests can only be placed for higher-tier subscription plans.',
+      );
+    }
+
+    const planPrice = Number(requestedPlan.price);
+    if (planPrice <= 0) {
+      throw new BadRequestException('Paid upgrade requires a plan price greater than $0.');
+    }
+
+    // Generate unique transaction ID <= 20 characters for ABA
+    const timestampStr = Date.now().toString().slice(-9);
+    const randStr = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const tranId = `UPG${timestampStr}${randStr}`.slice(0, 20);
+
+    const nameParts = (user.name || 'Customer User').trim().split(' ');
+    const firstName = nameParts[0] || 'Customer';
+    const lastName = nameParts.slice(1).join(' ') || 'User';
+
+    // Call shared ABA PayWay QR service
+    const qrResult = await this.abaPaywayService.generateQr({
+      tranId,
+      amount: planPrice,
+      currency: 'USD',
+      items: [
+        {
+          name: `${requestedPlan.name} Plan Upgrade`,
+          quantity: 1,
+          price: planPrice,
+        },
+      ],
+      firstName,
+      lastName,
+      email: user.email,
+      phone: user.phone || undefined,
+      customFields: {
+        type: 'plan_upgrade',
+        userId: user.id,
+        restaurantId: user.restaurantId,
+        targetPlanId: requestedPlan.id,
+      },
+      lifetimeMinutes: 15,
+      qrImageTemplate: 'template3_color',
+    });
+
+    // Check if user already has an active pending/awaiting_payment request
+    const existing = await this.prisma.upgradeRequest.findFirst({
+      where: {
+        userId,
+        status: { in: ['PENDING', 'AWAITING_PAYMENT'] },
+      },
+    });
+
+    let savedRequest;
+    if (existing) {
+      savedRequest = await this.prisma.upgradeRequest.update({
+        where: { id: existing.id },
+        data: {
+          requestedPlanId: requestedPlan.id,
+          status: 'AWAITING_PAYMENT',
+          paymentMethod: 'ABA_PAYWAY',
+          paymentStatus: 'PENDING',
+          tranId,
+          amount: planPrice,
+          qrString: qrResult.qrString,
+          qrImage: qrResult.qrImage,
+          abapayDeeplink: qrResult.abapayDeeplink,
+          note: null,
+        },
+        include: { requestedPlan: true },
+      });
+    } else {
+      savedRequest = await this.prisma.upgradeRequest.create({
+        data: {
+          userId,
+          restaurantId: user.restaurantId,
+          requestedPlanId: requestedPlan.id,
+          status: 'AWAITING_PAYMENT',
+          paymentMethod: 'ABA_PAYWAY',
+          paymentStatus: 'PENDING',
+          tranId,
+          amount: planPrice,
+          qrString: qrResult.qrString,
+          qrImage: qrResult.qrImage,
+          abapayDeeplink: qrResult.abapayDeeplink,
+        },
+        include: { requestedPlan: true },
+      });
+    }
+
+    return {
+      requestId: savedRequest.id,
+      tranId,
+      requestedPlanId: requestedPlan.id,
+      requestedPlanName: requestedPlan.name,
+      amount: planPrice,
+      currency: 'USD',
+      qrString: qrResult.qrString,
+      qrImage: qrResult.qrImage,
+      abapayDeeplink: qrResult.abapayDeeplink,
+      status: savedRequest.status,
+      expiresInMinutes: 15,
+    };
+  }
+
+  // ─── verifyUpgradePayment (Tenant: Polling / Check confirmation) ───────────
+  async verifyUpgradePayment(userId: string, requestId: string) {
+    const request = await this.prisma.upgradeRequest.findFirst({
+      where: { id: requestId, userId },
+      include: { requestedPlan: true, user: true },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Upgrade request not found.');
+    }
+
+    if (request.status === 'CANCELLED') {
+      return {
+        success: false,
+        upgraded: false,
+        status: 'CANCELLED',
+        message: 'This upgrade request has been cancelled.',
+      };
+    }
+
+    if (request.status === 'APPROVED') {
+      return {
+        success: true,
+        upgraded: true,
+        status: 'APPROVED',
+        planName: request.requestedPlan.name,
+        message: 'Subscription has already been upgraded.',
+      };
+    }
+
+    if (!request.tranId) {
+      throw new BadRequestException('This upgrade request does not have an ABA PayWay transaction.');
+    }
+
+    // Call ABA checkTransaction directly
+    const checkResult = await this.abaPaywayService.checkTransaction(request.tranId);
+
+    if (checkResult.isPaid) {
+      // Auto-upgrade user plan! Bypasses manual admin approval since payment has completed
+      await this.adminService.updateUserPlan(request.userId, {
+        planId: request.requestedPlanId,
+      });
+
+      const updatedRequest = await this.prisma.upgradeRequest.update({
+        where: { id: requestId },
+        data: {
+          status: 'APPROVED',
+          paymentStatus: 'PAID',
+          paidAt: new Date(),
+        },
+        include: { requestedPlan: true },
+      });
+
+      return {
+        success: true,
+        upgraded: true,
+        status: 'APPROVED',
+        planName: updatedRequest.requestedPlan.name,
+        message: `Payment confirmed! Successfully upgraded to ${updatedRequest.requestedPlan.name}.`,
+      };
+    }
+
+    return {
+      success: false,
+      upgraded: false,
+      status: request.status,
+      message: 'Payment has not been confirmed yet.',
+    };
+  }
+
+  // ─── handleAbaPaymentSuccess (Callback Webhook Handler) ───────────────────
+  async handleAbaPaymentSuccess(tranId: string, _rawPayload?: any) {
+    const request = await this.prisma.upgradeRequest.findFirst({
+      where: { tranId },
+      include: { requestedPlan: true },
+    });
+
+    if (!request) {
+      throw new NotFoundException(`Upgrade request with tran_id ${tranId} not found.`);
+    }
+
+    if (request.status === 'APPROVED') {
+      return { success: true, message: 'Already approved' };
+    }
+
+    if (request.status !== 'AWAITING_PAYMENT' && request.status !== 'PENDING') {
+      this.logger.warn(
+        `Received ABA payment callback for request ${request.id} with status ${request.status}. Ignoring callback to prevent unintended plan upgrade.`,
+      );
+      return {
+        success: false,
+        message: `Request is in ${request.status} status; cannot apply upgrade.`,
+      };
+    }
+
+    // Verify transaction with ABA
+    const checkResult = await this.abaPaywayService.checkTransaction(tranId);
+    if (!checkResult.isPaid) {
+      throw new BadRequestException('Transaction is not confirmed as paid by ABA PayWay.');
+    }
+
+    // Auto-upgrade plan
+    await this.adminService.updateUserPlan(request.userId, {
+      planId: request.requestedPlanId,
+    });
+
+    await this.prisma.upgradeRequest.update({
+      where: { id: request.id },
+      data: {
+        status: 'APPROVED',
+        paymentStatus: 'PAID',
+        paidAt: new Date(),
+      },
+    });
+
+    return {
+      success: true,
+      message: `Plan upgraded to ${request.requestedPlan.name}`,
+    };
+  }
+
+  // ─── createUpgradeRequest (Tenant: Manual Review Fallback) ─────────────────
   async createUpgradeRequest(userId: string, dto: CreateUpgradeRequestDto) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId, deletedAt: null },
@@ -158,27 +436,33 @@ export class UpgradeRequestService {
       );
     }
 
-    // Check if there is already an active pending request
+    // Check if there is already an active pending request (either PENDING or AWAITING_PAYMENT)
     const existingPending = await this.prisma.upgradeRequest.findFirst({
       where: {
         userId,
-        status: 'PENDING',
+        status: { in: ['PENDING', 'AWAITING_PAYMENT'] },
       },
       include: { requestedPlan: true },
     });
 
     if (existingPending) {
-      if (existingPending.requestedPlanId === requestedPlan.id) {
+      if (
+        existingPending.requestedPlanId === requestedPlan.id &&
+        existingPending.status === 'PENDING'
+      ) {
         throw new ConflictException(
           `You already have a pending upgrade request for the ${requestedPlan.name} plan.`,
         );
       }
 
-      // If user chooses a different upgrade target, update the existing pending request
+      // If user chooses a different upgrade target or switches from AWAITING_PAYMENT to manual
       const updated = await this.prisma.upgradeRequest.update({
         where: { id: existingPending.id },
         data: {
           requestedPlanId: requestedPlan.id,
+          status: 'PENDING',
+          paymentMethod: 'MANUAL',
+          paymentStatus: 'PENDING',
           note: dto.note?.trim() || existingPending.note,
         },
         include: { requestedPlan: true },
@@ -202,6 +486,8 @@ export class UpgradeRequestService {
         restaurantId: user.restaurantId,
         requestedPlanId: requestedPlan.id,
         status: 'PENDING',
+        paymentMethod: 'MANUAL',
+        paymentStatus: 'PENDING',
         note: dto.note?.trim() || null,
       },
       include: {
@@ -226,7 +512,7 @@ export class UpgradeRequestService {
     const pendingRequest = await this.prisma.upgradeRequest.findFirst({
       where: {
         userId,
-        status: 'PENDING',
+        status: { in: ['PENDING', 'AWAITING_PAYMENT'] },
       },
       include: { requestedPlan: true },
       orderBy: { createdAt: 'desc' },
@@ -244,8 +530,67 @@ export class UpgradeRequestService {
         requestedPlanPrice: Number(pendingRequest.requestedPlan.price),
         status: pendingRequest.status,
         note: pendingRequest.note,
+        paymentMethod: pendingRequest.paymentMethod,
+        paymentStatus: pendingRequest.paymentStatus,
+        tranId: pendingRequest.tranId,
+        amount: pendingRequest.amount ? Number(pendingRequest.amount) : undefined,
+        qrString: pendingRequest.qrString,
+        qrImage: pendingRequest.qrImage,
+        abapayDeeplink: pendingRequest.abapayDeeplink,
         createdAt: pendingRequest.createdAt,
       },
+    };
+  }
+
+  // ─── getUpgradeRequestById (Tenant) ─────────────────────────────────────────
+  async getUpgradeRequestById(
+    user: { id: string; restaurantId?: string | null; role?: string },
+    requestId: string,
+  ) {
+    const request = await this.prisma.upgradeRequest.findUnique({
+      where: { id: requestId },
+      include: {
+        requestedPlan: true,
+      },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Upgrade request not found.');
+    }
+
+    // Scoped to the logged-in user's restaurant:
+    // Do NOT allow fetching another restaurant's upgrade request.
+    // Check restaurantId matches req.user's restaurant. Return 404 if not, not 403, to avoid leaking existence.
+    const isMatchingRestaurant =
+      Boolean(user.restaurantId && request.restaurantId === user.restaurantId);
+    const isMatchingUser = request.userId === user.id;
+
+    if (!isMatchingRestaurant && !isMatchingUser) {
+      throw new NotFoundException('Upgrade request not found.');
+    }
+
+    const requestedPlan = request.requestedPlan;
+    const requestedPlanPrice = requestedPlan ? Number(requestedPlan.price) : 0;
+    const amount = request.amount ? Number(request.amount) : requestedPlanPrice;
+
+    return {
+      requestId: request.id,
+      id: request.id,
+      tranId: request.tranId,
+      requestedPlanId: request.requestedPlanId,
+      requestedPlanName: requestedPlan ? requestedPlan.name : '',
+      requestedPlanPrice,
+      amount,
+      currency: 'USD',
+      qrString: request.qrString,
+      qrImage: request.qrImage,
+      abapayDeeplink: request.abapayDeeplink,
+      status: request.status,
+      note: request.note,
+      paymentMethod: request.paymentMethod,
+      paymentStatus: request.paymentStatus,
+      createdAt: request.createdAt,
+      expiresInMinutes: 15,
     };
   }
 
@@ -255,7 +600,7 @@ export class UpgradeRequestService {
       where: {
         id: requestId,
         userId,
-        status: 'PENDING',
+        status: { in: ['PENDING', 'AWAITING_PAYMENT'] },
       },
     });
 
@@ -265,9 +610,23 @@ export class UpgradeRequestService {
       );
     }
 
+    // Attempt to close/void transaction on ABA PayWay if active
+    if (request.tranId && request.paymentMethod === 'ABA_PAYWAY') {
+      try {
+        await this.abaPaywayService.closeTransaction(request.tranId);
+      } catch (err: any) {
+        this.logger.warn(
+          `Failed to close ABA transaction ${request.tranId}: ${err.message}`,
+        );
+      }
+    }
+
     await this.prisma.upgradeRequest.update({
       where: { id: requestId },
-      data: { status: 'CANCELLED' },
+      data: {
+        status: 'CANCELLED',
+        paymentStatus: 'CANCELLED',
+      },
     });
 
     return {
@@ -329,6 +688,11 @@ export class UpgradeRequestService {
       id: r.id,
       status: r.status,
       note: r.note,
+      paymentMethod: r.paymentMethod,
+      paymentStatus: r.paymentStatus,
+      tranId: r.tranId,
+      amount: r.amount ? Number(r.amount) : undefined,
+      paidAt: r.paidAt,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
       user: {
@@ -373,7 +737,7 @@ export class UpgradeRequestService {
       throw new NotFoundException('Upgrade request not found.');
     }
 
-    if (request.status !== 'PENDING') {
+    if (request.status !== 'PENDING' && request.status !== 'AWAITING_PAYMENT') {
       throw new BadRequestException(
         `Cannot approve request with current status "${request.status}".`,
       );
@@ -387,7 +751,11 @@ export class UpgradeRequestService {
     // Mark request as APPROVED
     const updatedRequest = await this.prisma.upgradeRequest.update({
       where: { id: requestId },
-      data: { status: 'APPROVED' },
+      data: {
+        status: 'APPROVED',
+        paymentStatus: 'PAID',
+        paidAt: new Date(),
+      },
     });
 
     return {
@@ -409,7 +777,7 @@ export class UpgradeRequestService {
       throw new NotFoundException('Upgrade request not found.');
     }
 
-    if (request.status !== 'PENDING') {
+    if (request.status !== 'PENDING' && request.status !== 'AWAITING_PAYMENT') {
       throw new BadRequestException(
         `Cannot reject request with current status "${request.status}".`,
       );

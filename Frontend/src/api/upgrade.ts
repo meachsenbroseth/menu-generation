@@ -2,6 +2,7 @@ import client from './client'
 import type {
   BillingInfoResponse,
   CreateUpgradeRequestPayload,
+  PendingUpgradeRequest,
   UpgradeRequestSuccessResponse,
 } from '@/types/upgrade'
 
@@ -29,11 +30,40 @@ export async function fetchMyUpgradeStatus(): Promise<{
   return data
 }
 
-export async function cancelUpgradeRequest(
+export async function fetchUpgradeRequestById(
   id: string,
-): Promise<{ success: boolean; message: string }> {
-  const { data } = await client.delete<{ success: boolean; message: string }>(
+): Promise<PendingUpgradeRequest> {
+  const { data } = await client.get<PendingUpgradeRequest>(
     `/upgrade-requests/${id}`,
   )
   return data
 }
+
+export async function cancelUpgradeRequest(
+  id: string,
+): Promise<{ success: boolean; message: string }> {
+  const { data } = await client.patch<{ success: boolean; message: string }>(
+    `/upgrade-requests/${id}/cancel`,
+  )
+  return data
+}
+
+export async function initiatePaidUpgrade(
+  requestedPlanId: string,
+): Promise<import('@/types/upgrade').InitiatePaidUpgradeResponse> {
+  const { data } = await client.post<import('@/types/upgrade').InitiatePaidUpgradeResponse>(
+    '/upgrade-requests/pay',
+    { requestedPlanId, planId: requestedPlanId },
+  )
+  return data
+}
+
+export async function verifyUpgradePayment(
+  requestId: string,
+): Promise<import('@/types/upgrade').VerifyUpgradePaymentResponse> {
+  const { data } = await client.post<import('@/types/upgrade').VerifyUpgradePaymentResponse>(
+    `/upgrade-requests/${requestId}/verify-payment`,
+  )
+  return data
+}
+

@@ -11,6 +11,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  BadRequestException,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { AdminGuard } from '../auth/admin.guard.js';
@@ -18,6 +19,7 @@ import { UpgradeRequestService } from './upgrade-request.service.js';
 import {
   CreateUpgradeRequestDto,
   RejectUpgradeRequestDto,
+  InitiatePayUpgradeDto,
 } from './dto/create-upgrade-request.dto.js';
 
 @Controller()
@@ -42,16 +44,76 @@ export class UpgradeRequestController {
     return this.upgradeService.createUpgradeRequest(req.user.id, dto);
   }
 
+  @Post('upgrade-requests/pay')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async initiatePaidUpgrade(
+    @Req() req: any,
+    @Body() dto: InitiatePayUpgradeDto,
+  ) {
+    const targetPlanId = dto.requestedPlanId || dto.planId;
+    if (!targetPlanId) {
+      throw new BadRequestException('planId or requestedPlanId is required.');
+    }
+    return this.upgradeService.initiatePaidUpgrade(req.user.id, targetPlanId);
+  }
+
+  @Post('upgrade-requests/:id/verify-payment')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async verifyUpgradePayment(@Req() req: any, @Param('id') id: string) {
+    return this.upgradeService.verifyUpgradePayment(req.user.id, id);
+  }
+
+  @Get('upgrade-requests/:id/verify-payment')
+  @UseGuards(JwtAuthGuard)
+  async verifyUpgradePaymentGet(@Req() req: any, @Param('id') id: string) {
+    return this.upgradeService.verifyUpgradePayment(req.user.id, id);
+  }
+
+  @Get('upgrade-requests/:id/verify')
+  @UseGuards(JwtAuthGuard)
+  async verifyUpgradeGet(@Req() req: any, @Param('id') id: string) {
+    return this.upgradeService.verifyUpgradePayment(req.user.id, id);
+  }
+
+  @Post('upgrade-requests/:id/verify')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async verifyUpgradePost(@Req() req: any, @Param('id') id: string) {
+    return this.upgradeService.verifyUpgradePayment(req.user.id, id);
+  }
+
   @Get('upgrade-requests/my-status')
   @UseGuards(JwtAuthGuard)
   async getMyStatus(@Req() req: any) {
     return this.upgradeService.getMyStatus(req.user.id);
   }
 
+  @Get('upgrade-requests/:id')
+  @UseGuards(JwtAuthGuard)
+  async getUpgradeRequestById(@Req() req: any, @Param('id') id: string) {
+    return this.upgradeService.getUpgradeRequestById(req.user, id);
+  }
+
   @Delete('upgrade-requests/:id')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async cancelUpgradeRequest(@Req() req: any, @Param('id') id: string) {
+    return this.upgradeService.cancelUpgradeRequest(req.user.id, id);
+  }
+
+  @Patch('upgrade-requests/:id/cancel')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async cancelUpgradeRequestPatch(@Req() req: any, @Param('id') id: string) {
+    return this.upgradeService.cancelUpgradeRequest(req.user.id, id);
+  }
+
+  @Post('upgrade-requests/:id/cancel')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async cancelUpgradeRequestPost(@Req() req: any, @Param('id') id: string) {
     return this.upgradeService.cancelUpgradeRequest(req.user.id, id);
   }
 

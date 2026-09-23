@@ -75,7 +75,7 @@ export class AdminService {
       }),
       this.prisma.upgradeRequest?.count
         ? this.prisma.upgradeRequest.count({
-            where: { status: 'PENDING' },
+            where: { status: { in: ['PENDING', 'AWAITING_PAYMENT'] } },
           })
         : 0,
     ]);

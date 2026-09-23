@@ -43,7 +43,7 @@ export const useAdminStore = defineStore('admin', () => {
     if (summary.value && typeof summary.value.pendingUpgradeRequests === 'number') {
       return summary.value.pendingUpgradeRequests
     }
-    return upgradeRequests.value.filter((r) => r.status === 'PENDING').length
+    return upgradeRequests.value.filter((r) => r.status === 'PENDING' || r.status === 'AWAITING_PAYMENT').length
   })
 
   async function loadSummary() {

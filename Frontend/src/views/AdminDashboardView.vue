@@ -722,8 +722,9 @@
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="PENDING">Pending</SelectItem>
-                <SelectItem value="APPROVED">Approved</SelectItem>
+                <SelectItem value="PENDING">Pending (Manual)</SelectItem>
+                <SelectItem value="AWAITING_PAYMENT">Awaiting Payment (ABA)</SelectItem>
+                <SelectItem value="APPROVED">Approved / Paid</SelectItem>
                 <SelectItem value="REJECTED">Rejected</SelectItem>
                 <SelectItem value="CANCELLED">Cancelled</SelectItem>
               </SelectContent>
@@ -852,8 +853,25 @@
 
                 <!-- Date & Note -->
                 <td class="px-3 py-3.5 text-xs">
-                  <div class="text-muted-foreground">
-                    {{ formatDate(req.createdAt) }}
+                  <div class="flex items-center gap-1.5 text-muted-foreground">
+                    <span>{{ formatDate(req.createdAt) }}</span>
+                    <Badge
+                      v-if="req.paymentMethod === 'ABA_PAYWAY'"
+                      variant="secondary"
+                      class="text-[10px] px-1.5 py-0 font-semibold bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20"
+                    >
+                      ABA PayWay
+                    </Badge>
+                    <Badge
+                      v-else
+                      variant="secondary"
+                      class="text-[10px] px-1.5 py-0 font-medium"
+                    >
+                      Manual
+                    </Badge>
+                  </div>
+                  <div v-if="req.tranId" class="text-[10px] font-mono text-muted-foreground mt-0.5">
+                    Ref: {{ req.tranId }}
                   </div>
                   <p v-if="req.note" class="text-[11px] text-foreground font-medium italic mt-0.5 line-clamp-2 max-w-xs">
                     "{{ req.note }}"
@@ -863,12 +881,20 @@
                 <!-- Status Badge -->
                 <td class="px-3 py-3.5">
                   <Badge
-                    v-if="req.status === 'PENDING'"
+                    v-if="req.status === 'AWAITING_PAYMENT'"
+                    variant="outline"
+                    class="border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs font-medium gap-1"
+                  >
+                    <QrCode class="size-2.5" />
+                    <span>Awaiting Payment</span>
+                  </Badge>
+                  <Badge
+                    v-else-if="req.status === 'PENDING'"
                     variant="outline"
                     class="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium gap-1"
                   >
                     <Clock class="size-2.5" />
-                    <span>Pending</span>
+                    <span>Pending Approval</span>
                   </Badge>
                   <Badge
                     v-else-if="req.status === 'APPROVED'"
@@ -876,7 +902,7 @@
                     class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium gap-1"
                   >
                     <CheckCircle2 class="size-2.5" />
-                    <span>Approved</span>
+                    <span>{{ req.paymentStatus === 'PAID' ? 'Paid & Upgraded' : 'Approved' }}</span>
                   </Badge>
                   <Badge
                     v-else-if="req.status === 'REJECTED'"
@@ -897,7 +923,7 @@
 
                 <!-- Actions -->
                 <td class="py-3.5 pl-3 pr-6 text-right">
-                  <div v-if="req.status === 'PENDING'" class="flex items-center justify-end gap-2">
+                  <div v-if="req.status === 'PENDING' || req.status === 'AWAITING_PAYMENT'" class="flex items-center justify-end gap-2">
                     <Button
                       size="sm"
                       class="h-8 gap-1 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
@@ -1771,6 +1797,7 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
+  QrCode,
 } from '@lucide/vue'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'

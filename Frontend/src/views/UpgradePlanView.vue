@@ -12,7 +12,7 @@
           </Badge>
         </div>
         <p class="text-sm text-muted-foreground mt-1">
-          Review your current resource usage and request an upgrade to expand your restaurant's capacity.
+          Review your current resource usage and upgrade your subscription to expand your restaurant's capacity.
         </p>
       </div>
 
@@ -30,26 +30,40 @@
       </div>
     </div>
 
-    <!-- Pending Upgrade Request Alert Banner -->
+    <!-- Pending / Awaiting Payment Alert Banner -->
     <div
       v-if="pendingRequest"
-      class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:p-5 text-amber-950 dark:text-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
+      class="rounded-xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
+      :class="pendingRequest.status === 'AWAITING_PAYMENT' ? 'border-blue-500/30 bg-blue-500/10 text-blue-950 dark:text-blue-100' : 'border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-100'"
     >
       <div class="flex items-start gap-3">
-        <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400">
-          <Clock class="size-5" />
+        <div
+          class="flex size-9 shrink-0 items-center justify-center rounded-lg"
+          :class="pendingRequest.status === 'AWAITING_PAYMENT' ? 'bg-blue-500/20 text-blue-600 dark:text-blue-400' : 'bg-amber-500/20 text-amber-600 dark:text-amber-400'"
+        >
+          <QrCode v-if="pendingRequest.status === 'AWAITING_PAYMENT'" class="size-5" />
+          <Clock v-else class="size-5" />
         </div>
         <div>
           <div class="flex items-center gap-2">
             <h3 class="font-semibold text-sm sm:text-base">
-              Upgrade to {{ pendingRequest.requestedPlanName }} Pending Approval
+              {{ pendingRequest.status === 'AWAITING_PAYMENT' ? `Payment Pending for ${pendingRequest.requestedPlanName}` : `Upgrade to ${pendingRequest.requestedPlanName} Pending Approval` }}
             </h3>
-            <Badge variant="secondary" class="bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-semibold uppercase">
-              Pending
+            <Badge
+              variant="secondary"
+              class="text-[10px] font-semibold uppercase"
+              :class="pendingRequest.status === 'AWAITING_PAYMENT' ? 'bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'"
+            >
+              {{ pendingRequest.status === 'AWAITING_PAYMENT' ? 'Awaiting Payment' : 'Pending' }}
             </Badge>
           </div>
-          <p class="text-xs sm:text-sm text-amber-900/80 dark:text-amber-200/80 mt-1">
-            Submitted on {{ formatDate(pendingRequest.createdAt) }}. Our Super-Admin will verify and apply your subscription plan shortly.
+          <p class="text-xs sm:text-sm mt-1" :class="pendingRequest.status === 'AWAITING_PAYMENT' ? 'text-blue-900/80 dark:text-blue-200/80' : 'text-amber-900/80 dark:text-amber-200/80'">
+            <template v-if="pendingRequest.status === 'AWAITING_PAYMENT'">
+              ABA PayWay QR generated on {{ formatDate(pendingRequest.createdAt) }}. Scan and pay to activate instantly.
+            </template>
+            <template v-else>
+              Submitted on {{ formatDate(pendingRequest.createdAt) }}. Our Super-Admin will verify and apply your subscription plan shortly.
+            </template>
           </p>
           <p v-if="pendingRequest.note" class="text-xs text-muted-foreground mt-1 italic">
             Note: "{{ pendingRequest.note }}"
@@ -59,14 +73,23 @@
 
       <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
         <Button
+          v-if="pendingRequest.status === 'AWAITING_PAYMENT'"
+          size="sm"
+          class="h-8 text-xs bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5"
+          @click="resumeAwaitingPayment"
+        >
+          <QrCode class="size-3.5" />
+          <span>Complete Payment</span>
+        </Button>
+        <Button
           variant="outline"
           size="sm"
-          class="h-8 border-amber-500/30 bg-background/60 text-xs hover:bg-amber-500/10 hover:text-amber-700 dark:hover:text-amber-300"
+          class="h-8 text-xs hover:bg-destructive/10 hover:text-destructive border-border/70"
           :disabled="isCancelling"
           @click="handleCancelRequest"
         >
           <XCircle class="mr-1.5 size-3.5" />
-          <span>Cancel Request</span>
+          <span>{{ pendingRequest.status === 'AWAITING_PAYMENT' ? 'Cancel Payment' : 'Cancel Request' }}</span>
         </Button>
       </div>
     </div>
@@ -218,6 +241,13 @@
                   Current Plan
                 </Badge>
                 <Badge
+                  v-else-if="pendingRequest && pendingRequest.requestedPlanId === plan.id && pendingRequest.status === 'AWAITING_PAYMENT'"
+                  variant="secondary"
+                  class="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 text-xs font-medium"
+                >
+                  Awaiting Payment
+                </Badge>
+                <Badge
                   v-else-if="pendingRequest && pendingRequest.requestedPlanId === plan.id"
                   variant="secondary"
                   class="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs font-medium"
@@ -366,7 +396,18 @@
               <span>Active Plan</span>
             </Button>
 
-            <!-- 2. Pending Request for This Plan -->
+            <!-- 2. Awaiting Payment for this plan -->
+            <Button
+              v-else-if="pendingRequest && pendingRequest.requestedPlanId === plan.id && pendingRequest.status === 'AWAITING_PAYMENT'"
+              variant="default"
+              class="w-full h-10 gap-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white"
+              @click="resumeAwaitingPayment"
+            >
+              <QrCode class="size-4" />
+              <span>Complete ABA Payment</span>
+            </Button>
+
+            <!-- 3. Pending Request for This Plan -->
             <Button
               v-else-if="pendingRequest && pendingRequest.requestedPlanId === plan.id"
               variant="outline"
@@ -377,7 +418,7 @@
               <span>Pending Admin Approval</span>
             </Button>
 
-            <!-- 3. Lower Plan Tier (Hidden/Disabled) -->
+            <!-- 4. Lower Plan Tier (Hidden/Disabled) -->
             <Button
               v-else-if="isLowerPlan(plan)"
               variant="ghost"
@@ -387,7 +428,7 @@
               <span>Current plan includes these features</span>
             </Button>
 
-            <!-- 4. Upgrade Target (Higher Plan) -->
+            <!-- 5. Upgrade Target (Higher Plan) -->
             <Button
               v-else
               variant="default"
@@ -396,7 +437,7 @@
             >
               <Sparkles class="size-3.5" />
               <span>
-                {{ pendingRequest ? `Switch Request to ${plan.name}` : `Request Upgrade to ${plan.name}` }}
+                {{ pendingRequest ? `Switch Request to ${plan.name}` : `Upgrade to ${plan.name}` }}
               </span>
             </Button>
           </CardFooter>
@@ -410,16 +451,16 @@
         <DialogHeader>
           <DialogTitle class="flex items-center gap-2 text-lg">
             <Sparkles class="size-5 text-primary" />
-            <span>Request Upgrade to {{ selectedTargetPlan?.name }}</span>
+            <span>Upgrade to {{ selectedTargetPlan?.name }}</span>
           </DialogTitle>
           <DialogDescription class="text-xs text-muted-foreground">
-            Confirm your subscription change request. An administrator will review and assign your upgraded plan.
+            Confirm your subscription change before proceeding to checkout.
           </DialogDescription>
         </DialogHeader>
 
         <div v-if="selectedTargetPlan" class="space-y-4 py-2 text-sm">
           <!-- Summary card inside dialog -->
-          <div class="rounded-lg border border-border/70 bg-muted/20 p-3.5 space-y-2">
+          <div class="rounded-lg border border-border/70 bg-muted/20 p-4 space-y-2">
             <div class="flex items-center justify-between text-xs">
               <span class="text-muted-foreground">Target Plan:</span>
               <span class="font-bold text-foreground">{{ selectedTargetPlan.name }}</span>
@@ -429,61 +470,37 @@
               <span class="font-semibold text-foreground">${{ selectedTargetPlan.price }} / {{ selectedTargetPlan.billingInterval || 'month' }}</span>
             </div>
             <div class="flex items-center justify-between text-xs">
-              <span class="text-muted-foreground">Menu Items Cap:</span>
+              <span class="text-muted-foreground">Capacity:</span>
               <span class="font-semibold text-primary">
-                {{ selectedTargetPlan.maxMenuItems === -1 ? 'Unlimited' : `${selectedTargetPlan.maxMenuItems} items` }}
-              </span>
-            </div>
-            <div class="flex items-center justify-between text-xs">
-              <span class="text-muted-foreground">Hero Banners Cap:</span>
-              <span class="font-semibold text-primary">
-                {{ selectedTargetPlan.maxBannerSlides === -1 ? 'Unlimited' : `${selectedTargetPlan.maxBannerSlides} slides` }}
+                {{ selectedTargetPlan.maxMenuItems === -1 ? 'Unlimited items' : `${selectedTargetPlan.maxMenuItems} items` }} • {{ selectedTargetPlan.maxBannerSlides }} slides
               </span>
             </div>
           </div>
 
-          <!-- Notice on Manual Processing -->
-          <div class="rounded-lg bg-primary/5 border border-primary/20 p-3 text-xs text-muted-foreground flex gap-2.5 items-start">
-            <ShieldCheck class="size-4 text-primary shrink-0 mt-0.5" />
-            <span>
-              Direct Bakong/KHQR payment gateway integration is currently in progress. Submitting this request flags your restaurant for Super-Admin manual activation.
-            </span>
-          </div>
-
-          <!-- Optional Note Input -->
-          <div class="space-y-1.5">
-            <Label for="request-note" class="text-xs font-medium">
-              Note for Administrator (Optional)
-            </Label>
-            <Textarea
-              id="request-note"
-              v-model="requestNote"
-              placeholder="e.g., Requested upgrade for our new Grand Opening branch..."
-              rows="3"
-              class="text-xs resize-none"
-            />
-          </div>
+          <p class="text-xs text-muted-foreground leading-relaxed">
+            Clicking <strong>Continue to Pay</strong> will generate your official ABA KHQR code on a dedicated full-page checkout. You can scan with ABA Mobile or any KHQR banking app to activate instantly.
+          </p>
         </div>
 
-        <DialogFooter class="gap-2 sm:gap-0">
+        <DialogFooter class="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
           <Button
             type="button"
             variant="ghost"
             class="text-xs"
-            :disabled="isSubmitting"
+            :disabled="isSubmittingPay"
             @click="isDialogOpen = false"
           >
             Cancel
           </Button>
           <Button
             type="button"
-            class="text-xs bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5"
-            :disabled="isSubmitting"
-            @click="submitUpgradeRequest"
+            class="text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
+            :disabled="isSubmittingPay"
+            @click="handleContinueToPay"
           >
-            <Sparkles v-if="!isSubmitting" class="size-3.5" />
-            <RefreshCw v-else class="size-3.5 animate-spin" />
-            <span>{{ isSubmitting ? 'Submitting...' : 'Submit Request' }}</span>
+            <RefreshCw v-if="isSubmittingPay" class="size-3.5 animate-spin" />
+            <Sparkles v-else class="size-3.5" />
+            <span>{{ isSubmittingPay ? 'Preparing Checkout...' : 'Continue to Pay' }}</span>
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -493,6 +510,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import {
   Card,
@@ -505,8 +523,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
   DialogContent,
@@ -519,13 +535,13 @@ import {
   Check,
   Sparkles,
   Clock,
-  ShieldCheck,
   AlertCircle,
   XCircle,
   RefreshCw,
   BadgeCheck,
   UtensilsCrossed,
   Image,
+  QrCode,
 } from '@lucide/vue'
 import * as upgradeApi from '@/api/upgrade'
 import type {
@@ -536,11 +552,13 @@ import type {
   CurrentPlanInfo,
 } from '@/types/upgrade'
 
+const router = useRouter()
+
 // ─── Reactive State ──────────────────────────────────────────────────────────
 const isLoading = ref(false)
-const isSubmitting = ref(false)
 const isCancelling = ref(false)
 const isDialogOpen = ref(false)
+const isSubmittingPay = ref(false)
 
 const plans = ref<PlanTier[]>([])
 const currentPlan = ref<CurrentPlanInfo>({
@@ -559,7 +577,6 @@ const usage = ref<PlanUsage>({
 })
 const pendingRequest = ref<PendingUpgradeRequest | null>(null)
 const selectedTargetPlan = ref<PlanTier | null>(null)
-const requestNote = ref('')
 
 // ─── Computed Properties ────────────────────────────────────────────────────
 const currentPlanName = computed(() => currentPlan.value.name || 'Starter')
@@ -570,7 +587,7 @@ const sortedPlans = computed(() => {
 })
 
 const menuItemProgressPercent = computed(() => {
-  if (usage.value.maxMenuItems === -1) return 20 // nominal bar for unlimited
+  if (usage.value.maxMenuItems === -1) return 20
   if (usage.value.maxMenuItems <= 0) return 100
   return Math.min(100, Math.round((usage.value.menuItemCount / usage.value.maxMenuItems) * 100))
 })
@@ -614,6 +631,9 @@ function isLowerPlan(plan: PlanTier): boolean {
 function getPlanCardClasses(plan: PlanTier): string {
   if (isCurrentPlan(plan)) {
     return 'border-primary/60 bg-primary/[0.02] shadow-sm'
+  }
+  if (pendingRequest.value && pendingRequest.value.requestedPlanId === plan.id && pendingRequest.value.status === 'AWAITING_PAYMENT') {
+    return 'border-blue-500/50 bg-blue-500/[0.02] shadow-sm'
   }
   if (pendingRequest.value && pendingRequest.value.requestedPlanId === plan.id) {
     return 'border-amber-500/50 bg-amber-500/[0.02] shadow-sm'
@@ -660,43 +680,55 @@ async function loadBillingData() {
 
 function openUpgradeDialog(plan: PlanTier) {
   selectedTargetPlan.value = plan
-  requestNote.value = ''
   isDialogOpen.value = true
 }
 
-async function submitUpgradeRequest() {
+async function handleContinueToPay() {
   if (!selectedTargetPlan.value) return
 
-  isSubmitting.value = true
+  isSubmittingPay.value = true
   try {
-    const res = await upgradeApi.createUpgradeRequest({
-      requestedPlanId: selectedTargetPlan.value.id,
-      note: requestNote.value.trim() || undefined,
-    })
-
-    toast.success('Upgrade Request Submitted', {
-      description: res.message || `Request for ${selectedTargetPlan.value.name} is now pending admin approval.`,
-    })
-
+    const res = await upgradeApi.initiatePaidUpgrade(selectedTargetPlan.value.id)
     isDialogOpen.value = false
-    await loadBillingData()
+    router.push({
+      name: 'billing-pay',
+      params: { requestId: res.requestId },
+    })
   } catch (err: any) {
-    toast.error('Unable to submit upgrade request', {
-      description: err.response?.data?.message || err.message,
+    const errorMsg =
+      err.response?.data?.message || err.message || 'Failed to initiate upgrade payment'
+    toast.error('Payment Initialization Failed', {
+      description: errorMsg,
     })
   } finally {
-    isSubmitting.value = false
+    isSubmittingPay.value = false
   }
+}
+
+function resumeAwaitingPayment() {
+  if (!pendingRequest.value || pendingRequest.value.status !== 'AWAITING_PAYMENT') return
+  router.push({
+    name: 'billing-pay',
+    params: { requestId: pendingRequest.value.id },
+  })
 }
 
 async function handleCancelRequest() {
   if (!pendingRequest.value) return
-  if (!confirm('Are you sure you want to cancel your pending upgrade request?')) return
+  const isAwaitingPayment = pendingRequest.value.status === 'AWAITING_PAYMENT'
+  const confirmMsg = isAwaitingPayment
+    ? 'Are you sure you want to cancel your pending payment? This will terminate the checkout session.'
+    : 'Are you sure you want to cancel your upgrade request?'
+  if (!confirm(confirmMsg)) return
 
   isCancelling.value = true
   try {
     await upgradeApi.cancelUpgradeRequest(pendingRequest.value.id)
-    toast.success('Upgrade request cancelled.')
+    toast.success(
+      isAwaitingPayment
+        ? 'Payment cancelled. Upgrade request has been cancelled.'
+        : 'Upgrade request cancelled.',
+    )
     await loadBillingData()
   } catch (err: any) {
     toast.error('Failed to cancel upgrade request', {

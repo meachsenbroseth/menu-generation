@@ -88,8 +88,13 @@ export interface AdminUserListItem {
 
 export interface AdminUpgradeRequest {
   id: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+  status: 'PENDING' | 'AWAITING_PAYMENT' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
   note?: string | null
+  paymentMethod?: string | null
+  paymentStatus?: string | null
+  tranId?: string | null
+  amount?: number | null
+  paidAt?: string | null
   createdAt: string
   updatedAt: string
   user: {

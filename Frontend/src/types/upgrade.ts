@@ -33,8 +33,16 @@ export interface PendingUpgradeRequest {
   requestedPlanId: string
   requestedPlanName: string
   requestedPlanPrice: number
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
+  status: 'PENDING' | 'AWAITING_PAYMENT' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED'
   note?: string | null
+  paymentMethod?: string | null
+  paymentStatus?: string | null
+  tranId?: string | null
+  amount?: number | null
+  currency?: string | null
+  qrString?: string | null
+  qrImage?: string | null
+  abapayDeeplink?: string | null
   createdAt: string
 }
 
@@ -58,5 +66,27 @@ export interface UpgradeRequestSuccessResponse {
   status: string
   note?: string | null
   createdAt: string
+  message: string
+}
+
+export interface InitiatePaidUpgradeResponse {
+  requestId: string
+  tranId: string
+  requestedPlanId: string
+  requestedPlanName: string
+  amount: number
+  currency: string
+  qrString: string
+  qrImage: string
+  abapayDeeplink: string
+  status: string
+  expiresInMinutes: number
+}
+
+export interface VerifyUpgradePaymentResponse {
+  success: boolean
+  upgraded: boolean
+  status: string
+  planName?: string
   message: string
 }

@@ -13,6 +13,7 @@ import { InvoiceModule } from './invoice/invoice.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { UpgradeRequestModule } from './upgrade-request/upgrade-request.module.js';
+import { AbaPaywayModule } from './aba-payway/aba-payway.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { UpgradeRequestModule } from './upgrade-request/upgrade-request.module.j
     DashboardModule,
     AdminModule,
     UpgradeRequestModule,
+    AbaPaywayModule,
   ],
   controllers: [AppController],
   providers: [AppService],

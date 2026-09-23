@@ -252,10 +252,17 @@ const breadcrumbs = computed<Crumb[]>(() => {
   const metaCrumbs = route.meta?.breadcrumb as string[] | undefined
 
   if (metaCrumbs?.length) {
-    return metaCrumbs.map((label, index) => ({
-      label,
-      to: index === metaCrumbs.length - 1 ? null : null,
-    }))
+    return metaCrumbs.map((label, index) => {
+      let to: string | null = null
+      if (index < metaCrumbs.length - 1) {
+        if (label === 'Platform') to = '/dashboard'
+        else if (label === 'Upgrade Plan') to = '/billing'
+        else if (label === 'Menu') to = '/menu'
+        else if (label === 'Invoice') to = '/invoice'
+        else if (label === 'Admin') to = '/admin'
+      }
+      return { label, to }
+    })
   }
 
   if (authStore.user?.role === 'ADMIN') {

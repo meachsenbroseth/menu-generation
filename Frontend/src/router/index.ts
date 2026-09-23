@@ -78,6 +78,13 @@ const router = createRouter({
           meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Upgrade Plan'] },
         },
         {
+          path: '/billing/pay/:requestId',
+          alias: ['/upgrade/pay/:requestId'],
+          name: 'billing-pay',
+          component: () => import('@/views/PayUpgradeView.vue'),
+          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Upgrade Plan', 'Checkout'] },
+        },
+        {
           path: '/admin',
           name: 'admin-dashboard',
           component: AdminDashboardView,
