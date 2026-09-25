@@ -86,13 +86,16 @@
             </div>
           </div>
 
-          <!-- Static Table Context Indicator (Display-only from QR ?table= param) -->
-          <div
-            v-if="tableNumber"
-            class="shrink-0 flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary shadow-sm"
-          >
-            <span class="size-1.5 rounded-full bg-primary animate-pulse" />
-            Table {{ tableNumber }}
+          <!-- Static Table Context Indicator & Language Switcher -->
+          <div class="shrink-0 flex items-center gap-2">
+            <LanguageSwitcher variant="compact" class="h-8 text-xs" />
+            <div
+              v-if="tableNumber"
+              class="flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary shadow-sm"
+            >
+              <span class="size-1.5 rounded-full bg-primary animate-pulse" />
+              Table {{ tableNumber }}
+            </div>
           </div>
         </div>
 
@@ -106,7 +109,7 @@
               :class="activeCategory === cat.id
                 ? 'text-primary font-semibold'
                 : 'text-muted-foreground hover:text-foreground'"
-              @click="activeCategory = cat.id"
+              @click="selectCategory(cat)"
             >
               {{ cat.name }}
               <!-- Underline indicator for active category -->
@@ -475,10 +478,17 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useHead, useSeoMeta } from '@unhead/vue'
+import { useI18n } from 'vue-i18n'
 import { Utensils, X, Store, Phone, MapPin } from '@lucide/vue'
 import SocialIcon from '@/components/SocialIcon.vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { fetchPublicMenu, type PublicRestaurant, type PublicBannerSlide } from '@/api/menu'
 import type { MenuItem } from '@/types/menu'
+import {
+  trackMenuItemView,
+  trackCategoryFilter,
+  trackLanguageSwitched,
+} from '@/lib/analytics'
 
 interface TabCategory {
   id: string
@@ -854,8 +864,19 @@ useHead({
   ],
 })
 
+const { locale } = useI18n()
+
 watch(slug, () => {
   loadMenu()
+})
+
+watch(locale, (newLang, oldLang) => {
+  if (newLang !== oldLang && !isLoading.value && !isNotFound.value) {
+    trackLanguageSwitched(newLang, oldLang, {
+      restaurant_slug: slug.value,
+      restaurant_name: restaurant.value.name,
+    })
+  }
 })
 
 onMounted(() => {
@@ -917,8 +938,25 @@ function getBadgeClass(badge: string) {
 // Item detail dialog state
 const selectedItem = ref<MenuItem | null>(null)
 
+function selectCategory(cat: TabCategory) {
+  if (activeCategory.value === cat.id) return
+  activeCategory.value = cat.id
+  trackCategoryFilter(cat.name, cat.id, slug.value)
+}
+
 function openDetail(item: MenuItem) {
   selectedItem.value = item
+  trackMenuItemView({
+    id: item.id,
+    name: item.name,
+    priceUsd: item.priceUsd,
+    priceKhr: item.priceKhr,
+    categoryId: item.categoryId,
+    category: item.category,
+    restaurantSlug: slug.value,
+    restaurantName: restaurant.value.name,
+    tableNumber: tableNumber.value || undefined,
+  })
 }
 
 function closeDetail() {

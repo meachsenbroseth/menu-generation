@@ -35,7 +35,11 @@
           <a href="#pricing" class="transition hover:text-foreground">
             {{ currentLang === 'en' ? 'Pricing' : 'តម្លៃសេវា' }}
           </a>
-          <router-link to="/m/demo" class="transition hover:text-foreground flex items-center gap-1">
+          <router-link
+            to="/m/demo"
+            class="transition hover:text-foreground flex items-center gap-1"
+            @click="trackCtaClick('demo_menu', 'header_nav')"
+          >
             <span>{{ currentLang === 'en' ? 'Demo Menu' : 'ម៉ឺនុយគំរូ' }}</span>
             <ExternalLink class="size-3.5 text-muted-foreground/70" />
           </router-link>
@@ -60,11 +64,12 @@
             <router-link
               to="/login"
               class="hidden sm:inline-flex text-sm font-medium text-foreground/80 hover:text-foreground px-2 py-1.5 transition"
+              @click="trackCtaClick('login', 'header')"
             >
               {{ currentLang === 'en' ? 'Log in' : 'ចូលគណនី' }}
             </router-link>
             <Button as-child size="sm" class="h-9 bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg shadow-sm font-medium">
-              <router-link to="/register">
+              <router-link to="/register" @click="trackCtaClick('get_started', 'header')">
                 {{ currentLang === 'en' ? 'Get Started' : 'ចុះឈ្មោះឥតគិតថ្លៃ' }}
               </router-link>
             </Button>
@@ -115,14 +120,17 @@
             <!-- Two CTAs -->
             <div class="flex flex-wrap items-center gap-3.5 pt-2 w-full sm:w-auto">
               <Button as-child size="lg" class="h-12 px-6 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-md shadow-primary/20 font-medium text-base">
-                <router-link :to="authStore.isAuthenticated ? '/dashboard' : '/register'">
+                <router-link
+                  :to="authStore.isAuthenticated ? '/dashboard' : '/register'"
+                  @click="trackCtaClick(authStore.isAuthenticated ? 'go_to_dashboard' : 'get_started_free', 'hero')"
+                >
                   <span>{{ currentLang === 'en' ? 'Get Started Free' : 'ចាប់ផ្តើមដោយឥតគិតថ្លៃ' }}</span>
                   <ArrowRight class="ml-2 size-4" />
                 </router-link>
               </Button>
 
               <Button as-child variant="outline" size="lg" class="h-12 px-6 rounded-xl border-border hover:bg-muted/60 font-medium text-base">
-                <a href="#features">
+                <a href="#features" @click="trackCtaClick('explore_features', 'hero')">
                   <span>{{ currentLang === 'en' ? 'Explore Features' : 'មើលលក្ខណៈពិសេស' }}</span>
                 </a>
               </Button>
@@ -492,7 +500,7 @@
 
             <div class="pt-8">
               <Button as-child variant="outline" class="w-full h-11 rounded-xl font-medium border-border hover:bg-muted/80">
-                <router-link to="/register">
+                <router-link to="/register" @click="trackCtaClick('get_started_free', 'pricing_starter')">
                   {{ currentLang === 'en' ? 'Get Started Free' : 'ចុះឈ្មោះដោយឥតគិតថ្លៃ' }}
                 </router-link>
               </Button>
@@ -560,7 +568,7 @@
 
             <div class="pt-8">
               <Button as-child class="w-full h-11 rounded-xl bg-white text-[#1B4332] hover:bg-white/95 font-bold shadow-md">
-                <router-link to="/register">
+                <router-link to="/register" @click="trackCtaClick('get_started_pro', 'pricing_pro')">
                   {{ currentLang === 'en' ? 'Get Started with Pro' : 'ចាប់ផ្តើមប្រើគម្រោង Pro' }}
                 </router-link>
               </Button>
@@ -608,8 +616,8 @@
             <ul class="space-y-2 text-xs">
               <li><a href="#features" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Features' : 'លក្ខណៈពិសេស' }}</a></li>
               <li><a href="#pricing" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Pricing' : 'តម្លៃសេវា' }}</a></li>
-              <li><router-link to="/m/demo" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Customer Menu Demo' : 'ម៉ឺនុយគំរូ' }}</router-link></li>
-              <li><router-link to="/register" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Create Free Menu' : 'បង្កើតម៉ឺនុយឥតគិតថ្លៃ' }}</router-link></li>
+              <li><router-link to="/m/demo" class="hover:text-foreground transition" @click="trackCtaClick('customer_menu_demo', 'footer')">{{ currentLang === 'en' ? 'Customer Menu Demo' : 'ម៉ឺនុយគំរូ' }}</router-link></li>
+              <li><router-link to="/register" class="hover:text-foreground transition" @click="trackCtaClick('create_free_menu', 'footer')">{{ currentLang === 'en' ? 'Create Free Menu' : 'បង្កើតម៉ឺនុយឥតគិតថ្លៃ' }}</router-link></li>
             </ul>
           </div>
 
@@ -646,6 +654,16 @@
           </div>
         </div>
 
+        <!-- Lightweight Privacy / Cookie Notice Line -->
+        <div class="pb-6 text-center text-xs text-muted-foreground/80 leading-relaxed">
+          <p v-if="currentLang === 'en'">
+            🍪 This website uses lightweight analytics cookies to evaluate traffic and improve the dining experience.
+          </p>
+          <p v-else class="font-khmer">
+            🍪 គេហទំព័រនេះប្រើប្រាស់ខូគី (Cookies) វិភាគទិន្នន័យដើម្បីស្វែងយល់ពីចំនួនអ្នកចូលមើល និងបង្កើនបទពិសោធន៍ប្រើប្រាស់របស់អ្នក។
+          </p>
+        </div>
+
         <Separator />
 
         <!-- Bottom Copyright Row -->
@@ -663,7 +681,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -687,10 +705,17 @@ import {
 import { useI18n } from 'vue-i18n'
 import { useHead, useSeoMeta } from '@unhead/vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import { trackCtaClick, trackLanguageSwitched } from '@/lib/analytics'
 
 const authStore = useAuthStore()
 const { locale } = useI18n()
 const currentLang = computed(() => (locale.value as 'en' | 'km') || 'en')
+
+watch(locale, (newLang, oldLang) => {
+  if (newLang !== oldLang) {
+    trackLanguageSwitched(newLang, oldLang, { page: 'landing' })
+  }
+})
 
 const pageTitle = computed(() =>
   currentLang.value === 'en'

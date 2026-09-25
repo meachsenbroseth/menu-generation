@@ -15,9 +15,11 @@ import ForgotPasswordView from '@/views/ForgotPasswordView.vue'
 import ResetPasswordView from '@/views/ResetPasswordView.vue'
 import AdminDashboardView from '@/views/AdminDashboardView.vue'
 import UpgradePlanView from '@/views/UpgradePlanView.vue'
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from 'vue-sonner'
+import { nextTick } from 'vue'
+import { trackPageView } from '@/lib/analytics'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -27,68 +29,69 @@ const router = createRouter({
       path: '/',
       name: 'landing',
       component: LandingView,
+      meta: { trackAnalytics: true },
     },
 
     // ─── Authenticated dashboard & admin routes (shares DashboardLayout) ─────
     {
       path: '/dashboard',
       component: DashboardLayout,
-      meta: { requiresAuth: true, robots: 'noindex, nofollow' },
+      meta: { requiresAuth: true, robots: 'noindex, nofollow', trackAnalytics: false },
       children: [
         {
           path: '',
           component: Dashboard,
-          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Dashboard'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Platform', 'Dashboard'] },
         },
         {
           path: '/menu',
           component: Menu,
-          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Menu'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Platform', 'Menu'] },
         },
         {
           path: '/invoice',
           component: Invoice,
-          meta: { requiresAuth: true, requiresRole: 'USER', requiresInvoicing: true, robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Invoice'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', requiresInvoicing: true, robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Platform', 'Invoice'] },
         },
         {
           path: '/account',
           component: AccountView,
-          meta: { requiresAuth: true, robots: 'noindex, nofollow', breadcrumb: ['Account'] },
+          meta: { requiresAuth: true, robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Account'] },
         },
         {
           path: '/settings',
           component: SettingsView,
-          meta: { requiresAuth: true, robots: 'noindex, nofollow', breadcrumb: ['Setting'] },
+          meta: { requiresAuth: true, robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Setting'] },
         },
         {
           path: '/qr-codes',
           component: QrGeneratorView,
-          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'QR Codes'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Platform', 'QR Codes'] },
         },
         {
           path: '/menu-design',
           component: MenuDesignView,
-          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Menu Design'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Platform', 'Menu Design'] },
         },
         {
           path: '/billing',
           alias: '/settings/upgrade',
           name: 'billing',
           component: UpgradePlanView,
-          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Upgrade Plan'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Platform', 'Upgrade Plan'] },
         },
         {
           path: '/billing/pay/:requestId',
           alias: ['/upgrade/pay/:requestId'],
           name: 'billing-pay',
           component: () => import('@/views/PayUpgradeView.vue'),
-          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Upgrade Plan', 'Checkout'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Platform', 'Upgrade Plan', 'Checkout'] },
         },
         {
           path: '/admin',
           name: 'admin-dashboard',
           component: AdminDashboardView,
-          meta: { requiresAuth: true, requiresAdmin: true, robots: 'noindex, nofollow', breadcrumb: ['Admin', 'Super-Admin'] },
+          meta: { requiresAuth: true, requiresAdmin: true, robots: 'noindex, nofollow', trackAnalytics: false, breadcrumb: ['Admin', 'Super-Admin'] },
         },
       ],
     },
@@ -97,7 +100,8 @@ const router = createRouter({
     {
       path: '/m/:restaurantSlug',
       component: CustomerMenuLayout,
-      children: [{ path: '', component: () => CustomerMenu }],
+      meta: { trackAnalytics: true },
+      children: [{ path: '', component: () => CustomerMenu, meta: { trackAnalytics: true } }],
     },
 
     // ─── Guest-only routes ────────────────────────────────────────────────────
@@ -105,25 +109,25 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: LoginView,
-      meta: { guestOnly: true, robots: 'noindex, nofollow' },
+      meta: { guestOnly: true, robots: 'noindex, nofollow', trackAnalytics: false },
     },
     {
       path: '/register',
       name: 'register',
       component: RegisterView,
-      meta: { guestOnly: true, robots: 'noindex, nofollow' },
+      meta: { guestOnly: true, robots: 'noindex, nofollow', trackAnalytics: false },
     },
     {
       path: '/forgot-password',
       name: 'forgot-password',
       component: ForgotPasswordView,
-      meta: { guestOnly: true, robots: 'noindex, nofollow' },
+      meta: { guestOnly: true, robots: 'noindex, nofollow', trackAnalytics: false },
     },
     {
       path: '/reset-password/:token',
       name: 'reset-password',
       component: ResetPasswordView,
-      meta: { guestOnly: true, robots: 'noindex, nofollow' },
+      meta: { guestOnly: true, robots: 'noindex, nofollow', trackAnalytics: false },
     },
   ],
 })
@@ -187,6 +191,49 @@ router.afterEach((to) => {
   } else if (tag) {
     tag.setAttribute('content', 'index, follow')
   }
+})
+
+// ─── Google Analytics 4 Guard (public-facing routes only: / and /m/:slug) ────
+let lastTrackedPath: string | null = null
+
+function trackRoutePageView(to: RouteLocationNormalized) {
+  // Exclude if route or any parent explicitly excludes analytics, or requires auth
+  const isExcluded =
+    to.matched.some((record) => record.meta?.trackAnalytics === false || record.meta?.requiresAuth) ||
+    to.meta?.trackAnalytics === false ||
+    Boolean(to.meta?.requiresAuth)
+
+  // Only track public-facing routes: landing page '/' or customer menu '/m/:slug'
+  const isPublicTarget =
+    to.path === '/' ||
+    to.path.startsWith('/m/') ||
+    to.meta?.trackAnalytics === true
+
+  if (isExcluded || !isPublicTarget) {
+    lastTrackedPath = null
+    return
+  }
+
+  if (lastTrackedPath === to.fullPath) {
+    return
+  }
+  lastTrackedPath = to.fullPath
+
+  nextTick(() => {
+    trackPageView({
+      page_title: typeof document !== 'undefined' ? document.title : ((to.name as string) || to.path),
+      page_path: to.fullPath,
+      page_location: typeof window !== 'undefined' ? window.location.href : undefined,
+    })
+  })
+}
+
+router.isReady().then(() => {
+  trackRoutePageView(router.currentRoute.value)
+})
+
+router.afterEach((to) => {
+  trackRoutePageView(to)
 })
 
 export default router
