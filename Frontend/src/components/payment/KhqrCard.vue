@@ -17,13 +17,13 @@
         class="w-full max-w-[260px] aspect-[1/1.6] max-h-[48vh] sm:max-h-[50vh] flex flex-col items-center justify-center bg-neutral-50 border border-dashed border-neutral-200 rounded-xl text-neutral-400 p-4 space-y-2"
       >
         <div class="size-8 rounded-full border-2 border-neutral-300 border-t-primary animate-spin" />
-        <span class="text-xs font-medium text-neutral-500">Generating ABA KHQR...</span>
+        <span class="text-xs font-medium text-neutral-500">{{ $t('common.loading') }}</span>
       </div>
     </div>
 
     <!-- ─── Footer Caption: Phrasing Pattern ──────────────────────────── -->
     <p class="mt-3 text-xs text-neutral-500 text-center font-medium leading-relaxed max-w-[280px]">
-      Scan with ABA Mobile, or other Mobile Banking App supporting KHQR
+      {{ $t('billing.scanCaption') }}
     </p>
   </div>
 </template>

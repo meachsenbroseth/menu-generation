@@ -11,7 +11,7 @@
                 </div>
                 <div class="grid flex-1 text-left text-sm leading-tight">
                   <span class="truncate font-semibold">MenuGen Pro</span>
-                  <span class="truncate text-xs">Restaurant SaaS</span>
+                  <span class="truncate text-xs">{{ t('nav.brandSubtitle') }}</span>
                 </div>
               </router-link>
             </SidebarMenuButton>
@@ -22,7 +22,7 @@
       <SidebarContent>
         <!-- Platform section, visible ONLY to users with role === 'USER' -->
         <SidebarGroup v-if="authStore.user?.role === 'USER'">
-          <SidebarGroupLabel>Platform</SidebarGroupLabel>
+          <SidebarGroupLabel>{{ t('nav.platform') }}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem v-for="item in navItems" :key="item.url">
@@ -39,14 +39,14 @@
 
         <!-- Super-Admin section, visible ONLY to users with role === 'ADMIN' -->
         <SidebarGroup v-if="authStore.user?.role === 'ADMIN'">
-          <SidebarGroupLabel>Administration</SidebarGroupLabel>
+          <SidebarGroupLabel>{{ t('nav.administration') }}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton as-child :is-active="isActive('/admin')">
                   <router-link to="/admin">
                     <ShieldCheck class="size-4 text-primary" />
-                    <span class="font-medium">Super-Admin</span>
+                    <span class="font-medium">{{ t('nav.superAdmin') }}</span>
                   </router-link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -106,32 +106,32 @@
                   <DropdownMenuItem v-if="authStore.user.role === 'ADMIN'" as-child>
                     <router-link to="/admin">
                       <ShieldCheck class="mr-2 size-4 text-primary" />
-                      Super-Admin
+                      {{ t('nav.superAdmin') }}
                     </router-link>
                   </DropdownMenuItem>
                   <DropdownMenuItem v-if="authStore.user.role === 'USER'" as-child>
                     <router-link to="/billing">
                       <Sparkles class="mr-2 size-4 text-primary" />
-                      Upgrade Plan
+                      {{ t('nav.upgradePlan') }}
                     </router-link>
                   </DropdownMenuItem>
                   <DropdownMenuItem as-child>
                     <router-link to="/account">
                       <BadgeCheck class="mr-2 size-4" />
-                      Account
+                      {{ t('nav.account') }}
                     </router-link>
                   </DropdownMenuItem>
                   <DropdownMenuItem as-child>
                     <router-link to="/settings">
                       <SettingsIcon class="mr-2 size-4" />
-                      Settings
+                      {{ t('nav.settings') }}
                     </router-link>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem @click="handleLogout">
                   <LogOut class="mr-2 size-4" />
-                  Log out
+                  {{ t('nav.logout') }}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -142,8 +142,8 @@
     </Sidebar>
 
     <SidebarInset>
-      <header class="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
-        <div class="flex items-center gap-2 px-4">
+      <header class="flex h-16 shrink-0 items-center justify-between gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 px-4">
+        <div class="flex items-center gap-2">
           <SidebarTrigger class="-ml-1" />
           <Separator orientation="vertical" class="mr-2 h-4" />
           <Breadcrumb>
@@ -160,6 +160,9 @@
             </BreadcrumbList>
           </Breadcrumb>
         </div>
+        <div class="flex items-center gap-2">
+          <LanguageSwitcher />
+        </div>
       </header>
       <div class="flex flex-1 flex-col gap-4 p-4 pt-0">
         <router-view />
@@ -171,6 +174,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import {
   Sidebar,
   SidebarContent,
@@ -225,17 +230,18 @@ import { useAuthStore } from '@/stores/auth'
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const { t } = useI18n()
 
-const allNavItems = [
-  { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
-  { title: 'Menu', url: '/menu', icon: UtensilsCrossed },
-  { title: 'Invoice', url: '/invoice', icon: ReceiptText, requiresInvoicing: true },
-  { title: 'Generate QRCode', url: '/qr-codes', icon: QrCodeIcon },
-  { title: 'Menu Design', url: '/menu-design', icon: LayoutTemplate },
-]
+const allNavItems = computed(() => [
+  { title: t('nav.dashboard'), url: '/dashboard', icon: LayoutDashboard },
+  { title: t('nav.menu'), url: '/menu', icon: UtensilsCrossed },
+  { title: t('nav.invoice'), url: '/invoice', icon: ReceiptText, requiresInvoicing: true },
+  { title: t('nav.qrCodes'), url: '/qr-codes', icon: QrCodeIcon },
+  { title: t('nav.menuDesign'), url: '/menu-design', icon: LayoutTemplate },
+])
 
 const navItems = computed(() => {
-  return allNavItems.filter((item) => {
+  return allNavItems.value.filter((item) => {
     if (item.requiresInvoicing && authStore.user?.plan?.hasInvoicing === false) {
       return false
     }
@@ -247,6 +253,29 @@ const isActive = (url: string) => computed(() => route.path === url).value
 
 // --- Breadcrumbs: driven by route.meta, falls back to the nav items above ---
 interface Crumb { label: string; to: string | null }
+
+const crumbTranslationMap: Record<string, string> = {
+  Platform: 'nav.platform',
+  Administration: 'nav.administration',
+  Dashboard: 'nav.dashboard',
+  Menu: 'nav.menu',
+  Invoice: 'nav.invoice',
+  'QR Codes': 'nav.qrCodes',
+  'Generate QRCode': 'nav.qrCodes',
+  'Menu Design': 'nav.menuDesign',
+  'Upgrade Plan': 'nav.upgradePlan',
+  Checkout: 'nav.checkout',
+  Setting: 'nav.settings',
+  Settings: 'nav.settings',
+  Account: 'nav.account',
+  Admin: 'nav.admin',
+  'Super-Admin': 'nav.superAdmin',
+}
+
+function localizeCrumb(label: string): string {
+  const key = crumbTranslationMap[label]
+  return key ? t(key) : label
+}
 
 const breadcrumbs = computed<Crumb[]>(() => {
   const metaCrumbs = route.meta?.breadcrumb as string[] | undefined
@@ -261,22 +290,22 @@ const breadcrumbs = computed<Crumb[]>(() => {
         else if (label === 'Invoice') to = '/invoice'
         else if (label === 'Admin') to = '/admin'
       }
-      return { label, to }
+      return { label: localizeCrumb(label), to }
     })
   }
 
   if (authStore.user?.role === 'ADMIN') {
     return [
-      { label: 'Admin', to: null },
-      { label: route.name?.toString() ?? 'Super-Admin', to: null },
+      { label: t('nav.admin'), to: null },
+      { label: localizeCrumb(route.name?.toString() ?? 'Super-Admin'), to: null },
     ]
   }
 
   // Fallback: derive from the matching sidebar nav item
-  const matched = allNavItems.find((item) => item.url === route.path)
+  const matched = allNavItems.value.find((item) => item.url === route.path)
   return [
-    { label: 'Platform', to: null },
-    { label: matched?.title ?? route.name?.toString() ?? 'Page', to: null },
+    { label: t('nav.platform'), to: null },
+    { label: matched?.title ?? localizeCrumb(route.name?.toString() ?? 'Page'), to: null },
   ]
 })
 

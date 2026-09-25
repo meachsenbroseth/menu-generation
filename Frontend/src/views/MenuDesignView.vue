@@ -4,9 +4,9 @@
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">Menu Design</h1>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ $t('design.title') }}</h1>
         <p class="text-sm text-muted-foreground">
-          Manage promotional banner slides displayed in the hero carousel on your customer-facing digital menu.
+          {{ $t('design.subtitle') }}
         </p>
       </div>
       <a
@@ -16,7 +16,7 @@
         rel="noopener noreferrer"
         class="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-xs hover:bg-accent hover:text-foreground transition-colors shrink-0 self-start sm:self-auto"
       >
-        <span>View live menu</span>
+        <span>{{ $t('design.previewMenu') }}</span>
         <ExternalLink class="size-3.5" />
       </a>
     </div>
@@ -40,9 +40,9 @@
       <Card>
         <CardHeader class="flex flex-row items-center justify-between space-y-0 pb-3">
           <div>
-            <CardTitle>Hero Banner Slides</CardTitle>
+            <CardTitle>{{ $t('design.bannersTitle') }}</CardTitle>
             <CardDescription>
-              Promotional banners displayed as an auto-advancing carousel above your menu items. Up to {{ maxBannerSlides === null ? '0' : maxBannerSlides === -1 ? 'Unlimited' : maxBannerSlides }} slides.
+              {{ $t('design.bannersDesc') }}
             </CardDescription>
           </div>
           <div class="flex items-center gap-3">
@@ -52,13 +52,13 @@
               :class="{ 'text-destructive border-destructive/30': isAtBannerLimit }"
             >
               <template v-if="maxBannerSlides === null">
-                {{ banners.length }} slides (No plan)
+                {{ $t('design.slidesNoPlan', { count: banners.length }) }}
               </template>
               <template v-else-if="maxBannerSlides === -1">
-                {{ banners.length }} / ∞ slides used
+                {{ $t('design.slidesUsed', { count: banners.length, max: '∞' }) }}
               </template>
               <template v-else>
-                {{ banners.length }} / {{ maxBannerSlides }} slides used
+                {{ $t('design.slidesUsed', { count: banners.length, max: maxBannerSlides }) }}
               </template>
             </Badge>
             <Button
@@ -69,7 +69,7 @@
             >
               <Loader2 v-if="isUploadingBanner" class="mr-1.5 size-3.5 animate-spin" />
               <Plus v-else class="mr-1.5 size-3.5" />
-              Add slide
+              {{ $t('design.addBanner') }}
             </Button>
             <input
               ref="bannerFileInput"
@@ -96,34 +96,33 @@
           </div>
 
           <!-- Empty state -->
-          <div
+          <EmptyState
             v-else-if="banners.length === 0"
-            class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 p-8 text-center bg-card/40"
+            class="rounded-2xl border border-dashed border-border/80 bg-card/40 p-8"
+            :title="$t('design.noBanners')"
+            :description="$t('design.noBannersDesc')"
+            :icon="LayoutTemplate"
           >
-            <div class="rounded-xl bg-muted/60 p-3">
-              <LayoutTemplate class="size-8 text-muted-foreground/50" />
-            </div>
-            <p class="mt-3 text-sm font-semibold text-foreground">No banner slides yet</p>
-            <p class="text-xs text-muted-foreground max-w-sm mt-1">
-              Upload slides to feature promotions, signature dishes, or special announcements in your menu's hero carousel.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              class="mt-4"
-              :disabled="isAtBannerLimit || isUploadingBanner"
-              @click="triggerBannerUpload"
-            >
-              <Upload class="mr-1.5 size-3.5" />
-              Upload first slide
-            </Button>
-          </div>
+            <template #action>
+              <Button
+                variant="outline"
+                size="sm"
+                class="mt-4"
+                :disabled="isAtBannerLimit || isUploadingBanner"
+                @click="triggerBannerUpload"
+              >
+                <Upload class="mr-1.5 size-3.5" />
+                {{ $t('design.uploadFirstSlide') }}
+              </Button>
+            </template>
+          </EmptyState>
 
           <!-- Slides List (Horizontal cards matching item card language: thumbnail-left, content-center, actions-right) -->
           <div v-else class="flex flex-col gap-3">
             <div
               v-for="(slide, index) in banners"
               :key="slide.id"
+              v-memo="[slide.id, slide.title, slide.subtitle, slide.isActive, slide.imageUrl, index, banners.length, locale]"
               class="group rounded-2xl border border-border/70 bg-card p-3.5 shadow-xs hover:border-primary/40 hover:shadow-sm transition-all flex items-center gap-3 sm:gap-4"
             >
               <!-- Far Left: Reorder arrows -->
@@ -161,24 +160,24 @@
               <div class="flex-1 min-w-0 flex flex-col gap-2">
                 <div class="grid gap-1">
                   <Label :for="`title-${slide.id}`" class="text-xs font-medium text-muted-foreground">
-                    Title (optional)
+                    {{ $t('design.titleOptional') }}
                   </Label>
                   <Input
                     :id="`title-${slide.id}`"
                     v-model="slide.title"
-                    placeholder="e.g. Summer Special"
+                    :placeholder="$t('design.titlePlaceholder')"
                     class="h-8 text-xs font-semibold text-foreground placeholder:font-normal"
                     @blur="handleUpdateBannerText(slide)"
                   />
                 </div>
                 <div class="grid gap-1">
                   <Label :for="`subtitle-${slide.id}`" class="text-xs font-medium text-muted-foreground">
-                    Subtitle (optional)
+                    {{ $t('design.subtitleOptional') }}
                   </Label>
                   <Input
                     :id="`subtitle-${slide.id}`"
                     v-model="slide.subtitle"
-                    placeholder="e.g. Get 20% off drinks"
+                    :placeholder="$t('design.subtitlePlaceholder')"
                     class="h-8 text-xs text-muted-foreground placeholder:text-muted-foreground/60"
                     @blur="handleUpdateBannerText(slide)"
                   />
@@ -197,39 +196,27 @@
                     :for="`active-${slide.id}`"
                     class="text-xs font-medium text-muted-foreground cursor-pointer whitespace-nowrap"
                   >
-                    {{ slide.isActive ? 'Active' : 'Hidden' }}
+                    {{ slide.isActive ? $t('common.active') : $t('common.hidden') }}
                   </Label>
                 </div>
 
-                <AlertDialog>
-                  <AlertDialogTrigger as-child>
+                <ConfirmDialog
+                  :title="$t('design.deleteBannerTitle')"
+                  :description="$t('design.deleteBannerDesc')"
+                  variant="destructive"
+                  @confirm="handleDeleteBanner(slide, index)"
+                >
+                  <template #trigger>
                     <Button
                       variant="ghost"
                       size="icon"
                       class="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                      title="Delete slide"
+                      :title="$t('common.delete')"
                     >
                       <Trash2 class="size-4" />
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete this banner slide?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This can't be undone. This banner slide and its image will be permanently deleted.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        @click="handleDeleteBanner(slide, index)"
-                      >
-                        Delete
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                  </template>
+                </ConfirmDialog>
               </div>
             </div>
           </div>
@@ -241,6 +228,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -249,17 +237,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
+import { ConfirmDialog, EmptyState } from '@/components/shared'
 import {
   ExternalLink,
   Loader2,
@@ -284,6 +262,9 @@ import {
 import type { BannerSlide } from '@/types/banner'
 import { getPublicMenuUrl } from '@/lib/urls'
 
+const authStore = useAuthStore()
+const { locale } = useI18n()
+
 interface BannerSlideItem extends BannerSlide {
   title: string
   subtitle: string
@@ -292,7 +273,6 @@ interface BannerSlideItem extends BannerSlide {
 const isLoading = ref(true)
 const restaurantSlug = ref('')
 
-const authStore = useAuthStore()
 const maxBannerSlides = computed<number | null>(() => authStore.user?.plan?.maxBannerSlides ?? null)
 const isAtBannerLimit = computed(() => {
   if (maxBannerSlides.value === null) return true

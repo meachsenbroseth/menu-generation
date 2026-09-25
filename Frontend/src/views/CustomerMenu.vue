@@ -33,7 +33,7 @@
         <Store class="size-10 text-muted-foreground/60" />
       </div>
       <div class="space-y-1.5">
-        <h2 class="text-xl font-bold tracking-tight text-foreground">Restaurant Not Found</h2>
+        <h1 class="text-xl font-bold tracking-tight text-foreground">Restaurant Not Found</h1>
         <p class="max-w-sm text-sm text-muted-foreground leading-relaxed">
           We couldn't find any menu for "<span class="font-medium text-foreground">{{ slug }}</span>".
           Please check the URL and try again.
@@ -51,7 +51,13 @@
               v-if="restaurant.logoUrl"
               class="size-11 overflow-hidden rounded-2xl border border-border/60 bg-muted shadow-sm ring-2 ring-primary/10 shrink-0"
             >
-              <img :src="restaurant.logoUrl" :alt="restaurant.name" class="size-full object-cover" />
+              <img
+                :src="restaurant.logoUrl"
+                :alt="restaurant.name ? `${restaurant.name} logo` : 'Restaurant logo'"
+                width="44"
+                height="44"
+                class="size-full object-cover"
+              />
             </div>
             <div
               v-else
@@ -137,16 +143,21 @@
             >
               <img
                 :src="banner.imageUrl"
-                :alt="banner.title || 'Banner slide'"
+                :alt="banner.title || (restaurant.name ? `${restaurant.name} banner` : 'Restaurant banner slide')"
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+                width="600"
+                height="240"
                 class="size-full object-cover"
               />
               <div
                 v-if="banner.title || banner.subtitle"
                 class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent flex flex-col justify-end p-5 sm:p-7"
               >
-                <h2 v-if="banner.title" class="text-base sm:text-xl font-bold text-white tracking-tight drop-shadow">
+                <p v-if="banner.title" class="text-base sm:text-xl font-bold text-white tracking-tight drop-shadow">
                   {{ banner.title }}
-                </h2>
+                </p>
                 <p v-if="banner.subtitle" class="text-xs sm:text-sm text-white/90 font-medium line-clamp-2 mt-0.5">
                   {{ banner.subtitle }}
                 </p>
@@ -187,7 +198,7 @@
         </div>
 
         <!-- Category Sections -->
-        <div
+        <section
           v-for="catGroup in displayedCategories"
           :key="catGroup.id"
           class="space-y-4"
@@ -202,9 +213,10 @@
 
           <!-- Responsive Vertical Cards Grid (2 cols on mobile/tablet, 3 cols on desktop) -->
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6">
-            <div
+            <article
               v-for="item in catGroup.items"
               :key="item.id"
+              v-memo="[item.id, item.name, item.priceKhr, item.priceUsd, item.image, item.description]"
               class="group relative rounded-3xl border border-border/60 bg-card overflow-hidden shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:scale-[1.01] hover:border-primary/40 hover:shadow-2xl hover:shadow-primary/10 flex flex-col justify-between cursor-pointer"
               @click="openDetail(item)"
             >
@@ -215,6 +227,9 @@
                   :src="item.image"
                   :alt="item.name"
                   loading="lazy"
+                  decoding="async"
+                  width="300"
+                  height="225"
                   class="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
                 />
                 <div v-else class="flex size-full items-center justify-center bg-gradient-to-br from-muted/80 to-muted/40 text-muted-foreground/35">
@@ -271,9 +286,9 @@
                   </span>
                 </div>
               </div>
-            </div>
+            </article>
           </div>
-        </div>
+        </section>
       </main>
 
       <!-- ─── Restaurant Social & Contact Footer ──────────────────────────── -->
@@ -395,6 +410,10 @@
                 <img
                   :src="selectedItem.image"
                   :alt="selectedItem.name"
+                  loading="lazy"
+                  decoding="async"
+                  width="500"
+                  height="281"
                   class="size-full object-cover"
                 />
                 <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/25 to-transparent pointer-events-none" />
@@ -455,6 +474,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useHead, useSeoMeta } from '@unhead/vue'
 import { Utensils, X, Store, Phone, MapPin } from '@lucide/vue'
 import SocialIcon from '@/components/SocialIcon.vue'
 import { fetchPublicMenu, type PublicRestaurant, type PublicBannerSlide } from '@/api/menu'
@@ -718,6 +738,121 @@ async function loadMenu() {
     isLoading.value = false
   }
 }
+
+// ─── SEO Metadata & JSON-LD Structured Data ──────────────────────────────────
+const pageTitle = computed(() => {
+  if (isNotFound.value) return 'Restaurant Not Found | MenuGen Pro'
+  if (!restaurant.value.name) return 'Digital Menu | MenuGen Pro'
+  return `${restaurant.value.name} Menu`
+})
+
+const pageDescription = computed(() => {
+  if (isNotFound.value) return 'The requested restaurant menu could not be found.'
+  const parts: string[] = []
+  if (restaurant.value.address) parts.push(restaurant.value.address)
+  if (parsedPhoneNumbers.value.length > 0) parts.push(`Tel: ${parsedPhoneNumbers.value[0].display}`)
+  if (parts.length > 0) {
+    return `${restaurant.value.name} — ${parts.join(' • ')}. Browse dishes, prices, and special offerings on our digital menu.`
+  }
+  return `Explore the bilingual digital menu for ${restaurant.value.name}. Browse dishes, drinks, and prices online.`
+})
+
+const ogImage = computed(() => {
+  if (restaurant.value.logoUrl) return restaurant.value.logoUrl
+  if (banners.value.length > 0 && banners.value[0].imageUrl) return banners.value[0].imageUrl
+  if (typeof window !== 'undefined') return `${window.location.origin}/icons.svg`
+  return 'https://menugen.pro/icons.svg'
+})
+
+const canonicalUrl = computed(() => {
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/m/${slug.value}`
+  }
+  return `https://menugen.pro/m/${slug.value}`
+})
+
+useSeoMeta({
+  title: () => pageTitle.value,
+  description: () => pageDescription.value,
+  ogTitle: () => pageTitle.value,
+  ogDescription: () => pageDescription.value,
+  ogImage: () => ogImage.value,
+  ogType: 'website',
+  ogUrl: () => canonicalUrl.value,
+  twitterCard: 'summary_large_image',
+  twitterTitle: () => pageTitle.value,
+  twitterDescription: () => pageDescription.value,
+  twitterImage: () => ogImage.value,
+})
+
+const jsonLdSchema = computed(() => {
+  if (!restaurant.value.name || isNotFound.value) return null
+
+  const menuSections = categoriesWithItems.value.map((cat) => ({
+    '@type': 'MenuSection',
+    name: cat.name,
+    hasMenuItem: cat.items.map((item) => ({
+      '@type': 'MenuItem',
+      name: item.name,
+      description: item.description || undefined,
+      image: item.image || item.imageUrl || undefined,
+      offers: {
+        '@type': 'Offer',
+        price: item.priceUsd ? item.priceUsd.toFixed(2) : undefined,
+        priceCurrency: 'USD',
+      },
+    })),
+  }))
+
+  const schema: Record<string, any> = {
+    '@context': 'https://schema.org',
+    '@type': 'Restaurant',
+    name: restaurant.value.name,
+    url: canonicalUrl.value,
+    servesCuisine: ['Khmer', 'Asian'],
+  }
+
+  if (ogImage.value) {
+    schema.image = ogImage.value
+  }
+
+  if (restaurant.value.phone) {
+    schema.telephone = restaurant.value.phone
+  }
+
+  if (restaurant.value.address) {
+    schema.address = {
+      '@type': 'PostalAddress',
+      streetAddress: restaurant.value.address,
+      addressCountry: 'KH',
+    }
+  }
+
+  if (menuSections.length > 0) {
+    schema.hasMenu = {
+      '@type': 'Menu',
+      name: `${restaurant.value.name} Menu`,
+      hasMenuSection: menuSections,
+    }
+  }
+
+  return schema
+})
+
+useHead({
+  link: [
+    {
+      rel: 'canonical',
+      href: () => canonicalUrl.value,
+    },
+  ],
+  script: [
+    {
+      type: 'application/ld+json',
+      innerHTML: computed(() => (jsonLdSchema.value ? JSON.stringify(jsonLdSchema.value) : '')),
+    },
+  ],
+})
 
 watch(slug, () => {
   loadMenu()

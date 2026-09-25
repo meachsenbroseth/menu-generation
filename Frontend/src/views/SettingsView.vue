@@ -3,8 +3,8 @@
   <!-- Matched container size and left alignment with AccountView -->
   <div class="flex w-full max-w-4xl flex-col gap-6 p-4 md:p-8">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Settings</h1>
-      <p class="text-sm text-muted-foreground">Configure how MenuGen Pro works for your restaurant.</p>
+      <h1 class="text-2xl font-semibold tracking-tight">{{ $t('settings.title') }}</h1>
+      <p class="text-sm text-muted-foreground">{{ $t('settings.subtitle') }}</p>
     </div>
 
     <div class="grid gap-8 lg:grid-cols-[220px_1fr]">
@@ -47,22 +47,22 @@
         <!-- Business -->
         <Card v-if="activeTab === 'business'">
           <CardHeader>
-            <CardTitle>Business</CardTitle>
-            <CardDescription>Your restaurant's identity across the menu, receipts, and QR codes.</CardDescription>
+            <CardTitle>{{ $t('settings.businessTitle') }}</CardTitle>
+            <CardDescription>{{ $t('settings.businessDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-6">
             <div class="grid gap-4 sm:grid-cols-2">
               <div class="grid gap-1.5">
-                <Label for="restaurant-name">Restaurant name</Label>
+                <Label for="restaurant-name">{{ $t('settings.restaurantName') }}</Label>
                 <Input
                   id="restaurant-name"
                   v-model="settings.restaurantName"
-                  placeholder="e.g. Mekong Table"
+                  :placeholder="$t('settings.restaurantNamePlaceholder')"
                   @update:model-value="onNameChange"
                 />
               </div>
               <div class="grid gap-1.5">
-                <Label for="restaurant-slug">Menu URL slug</Label>
+                <Label for="restaurant-slug">{{ $t('settings.menuUrlSlug') }}</Label>
                 <div class="flex items-center gap-1.5">
                   <span class="shrink-0 text-sm text-muted-foreground">{{ APP_URL }}/m/</span>
                   <Input
@@ -76,36 +76,36 @@
                 <!-- Inline slug availability indicator -->
                 <div v-if="isCheckingSlug" class="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Loader2 class="size-3.5 animate-spin" />
-                  <span>Checking availability...</span>
+                  <span>{{ $t('settings.checkingAvailability') }}</span>
                 </div>
                 <div
                   v-else-if="settings.restaurantSlug !== initialSettings.restaurantSlug && slugStatus === 'available'"
                   class="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400"
                 >
                   <Check class="size-3.5" />
-                  <span>Available</span>
+                  <span>{{ $t('settings.slugAvailable') }}</span>
                 </div>
                 <p
                   v-else-if="settings.restaurantSlug !== initialSettings.restaurantSlug && (slugStatus === 'taken' || slugError)"
                   class="text-xs text-destructive"
                 >
-                  {{ slugError || 'This menu URL is already taken. Please choose another.' }}
+                  {{ slugError || $t('settings.slugTaken') }}
                 </p>
 
                 <p class="text-xs text-muted-foreground">
-                  Public menu link: <span class="font-mono text-foreground">{{ getPublicMenuUrl(settings.restaurantSlug) }}</span>
+                  {{ $t('settings.publicMenuLink') }} <span class="font-mono text-foreground">{{ getPublicMenuUrl(settings.restaurantSlug) }}</span>
                 </p>
               </div>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
               <div class="grid gap-1.5">
-                <Label for="phone">Phone</Label>
-                <Input id="phone" v-model="settings.phone" placeholder="+855 12 345 678" />
+                <Label for="phone">{{ $t('settings.phone') }}</Label>
+                <Input id="phone" v-model="settings.phone" :placeholder="$t('settings.phonePlaceholder')" />
               </div>
               <div class="grid gap-1.5">
-                <Label for="address">Address</Label>
-                <Input id="address" v-model="settings.address" placeholder="#12, St. 240, Phnom Penh" />
+                <Label for="address">{{ $t('settings.address') }}</Label>
+                <Input id="address" v-model="settings.address" :placeholder="$t('settings.addressPlaceholder')" />
               </div>
             </div>
 
@@ -125,7 +125,7 @@
                 <Button variant="outline" size="sm" :disabled="isUploadingLogo" @click="triggerLogoUpload">
                   <Loader2 v-if="isUploadingLogo" class="mr-1 size-3.5 animate-spin" />
                   <Upload v-else class="mr-1 size-3.5" />
-                  {{ isUploadingLogo ? 'Uploading...' : logoPreviewUrl ? 'Replace logo' : 'Upload logo' }}
+                  {{ isUploadingLogo ? $t('common.loading') : logoPreviewUrl ? $t('settings.replaceLogo') : $t('settings.uploadLogo') }}
                 </Button>
                 <Button
                   v-if="logoPreviewUrl"
@@ -135,9 +135,9 @@
                   :disabled="isUploadingLogo"
                   @click="removeLogo"
                 >
-                  Remove
+                  {{ $t('common.remove') }}
                 </Button>
-                <p class="w-full text-xs text-muted-foreground sm:w-auto">Used on receipts, QR codes, and the customer menu. Max 2MB.</p>
+                <p class="w-full text-xs text-muted-foreground sm:w-auto">{{ $t('settings.logoHint') }}</p>
               </div>
               <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onLogoSelected" />
             </div>
@@ -149,12 +149,12 @@
           <CardHeader>
             <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
               <div>
-                <CardTitle>Social & Contact</CardTitle>
-                <CardDescription>Direct links and contact numbers displayed on your customer-facing menu.</CardDescription>
+                <CardTitle>{{ $t('settings.socialTitle') }}</CardTitle>
+                <CardDescription>{{ $t('settings.socialDesc') }}</CardDescription>
               </div>
               <!-- Live preview badges: only show filled-in platforms -->
               <div v-if="activeSocialCount > 0" class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs text-muted-foreground mr-0.5">Active:</span>
+                <span class="text-xs text-muted-foreground mr-0.5">{{ $t('settings.activeBadge') }}</span>
                 <span
                   v-for="platform in filledPlatforms"
                   :key="platform.id"
@@ -169,14 +169,14 @@
           <CardContent class="flex flex-col gap-6">
             <!-- Contact Phone Numbers -->
             <div class="grid gap-1.5">
-              <Label for="phone-numbers">Contact phone number(s)</Label>
+              <Label for="phone-numbers">{{ $t('settings.contactPhoneNumbers') }}</Label>
               <Input
                 id="phone-numbers"
                 v-model="settings.phoneNumbers"
                 placeholder="e.g. +855 12 345 678 / +855 98 765 432"
               />
               <p class="text-xs text-muted-foreground">
-                Multiple numbers can be separated with " / ". Customers can tap any number to call directly.
+                {{ $t('settings.contactPhoneHint') }}
               </p>
             </div>
 
@@ -184,7 +184,7 @@
 
             <!-- Social Links Grid -->
             <div>
-              <h3 class="text-sm font-medium text-foreground mb-3">Social media & channels</h3>
+              <h3 class="text-sm font-medium text-foreground mb-3">{{ $t('settings.socialMediaChannels') }}</h3>
               <div class="grid gap-4 sm:grid-cols-2">
                 <!-- Facebook -->
                 <div class="grid gap-1.5">
@@ -271,13 +271,13 @@
         <!-- General -->
         <Card v-if="activeTab === 'general'">
           <CardHeader>
-            <CardTitle>General</CardTitle>
-            <CardDescription>Defaults used across your menu, invoices, and receipts.</CardDescription>
+            <CardTitle>{{ $t('settings.generalTitle') }}</CardTitle>
+            <CardDescription>{{ $t('settings.generalDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-6">
             <div class="grid gap-4 sm:grid-cols-2">
               <div class="grid gap-1.5">
-                <Label for="default-currency">Default currency</Label>
+                <Label for="default-currency">{{ $t('settings.defaultCurrency') }}</Label>
                 <Select v-model="settings.defaultCurrency">
                   <SelectTrigger id="default-currency"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -287,24 +287,24 @@
                 </Select>
               </div>
               <div class="grid gap-1.5">
-                <Label for="language">Default menu language</Label>
+                <Label for="language">{{ $t('settings.defaultMenuLanguage') }}</Label>
                 <Select v-model="settings.defaultLanguage">
                   <SelectTrigger id="language"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="en">English</SelectItem>
                     <SelectItem value="km">Khmer</SelectItem>
-                    <SelectItem value="bilingual">Bilingual (EN/KM)</SelectItem>
+                    <SelectItem value="bilingual">{{ $t('settings.bilingual') }}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div class="grid gap-1.5">
-                <Label for="rounding">Cash rounding</Label>
+                <Label for="rounding">{{ $t('settings.cashRounding') }}</Label>
                 <Select v-model="settings.roundingMode">
                   <SelectTrigger id="rounding"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">No rounding</SelectItem>
-                    <SelectItem value="100">Nearest 100 KHR</SelectItem>
-                    <SelectItem value="500">Nearest 500 KHR</SelectItem>
+                    <SelectItem value="none">{{ $t('settings.noRounding') }}</SelectItem>
+                    <SelectItem value="100">{{ $t('settings.nearest100') }}</SelectItem>
+                    <SelectItem value="500">{{ $t('settings.nearest500') }}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -314,11 +314,11 @@
 
             <div class="grid gap-4 sm:grid-cols-2">
               <div class="grid gap-1.5">
-                <Label for="tax-id">VAT/TIN number</Label>
+                <Label for="tax-id">{{ $t('settings.vatTin') }}</Label>
                 <Input id="tax-id" v-model="settings.taxId" placeholder="e.g. 002-8765-4321" />
               </div>
               <div class="grid gap-1.5">
-                <Label for="invoice-prefix">Invoice number prefix</Label>
+                <Label for="invoice-prefix">{{ $t('settings.invoicePrefix') }}</Label>
                 <Input id="invoice-prefix" v-model="settings.invoicePrefix" placeholder="e.g. POS" />
               </div>
             </div>
@@ -328,13 +328,13 @@
         <!-- Appearance -->
         <Card v-if="activeTab === 'appearance'">
           <CardHeader>
-            <CardTitle>Appearance</CardTitle>
-            <CardDescription>Customize how MenuGen Pro looks for you and your customers.</CardDescription>
+            <CardTitle>{{ $t('settings.appearanceTitle') }}</CardTitle>
+            <CardDescription>{{ $t('settings.appearanceDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-6">
             <div class="grid gap-1.5">
-              <Label>Theme</Label>
-              <p class="text-xs text-muted-foreground">Choose how MenuGen Pro looks to you. The customer menu always follows this theme.</p>
+              <Label>{{ $t('settings.theme') }}</Label>
+              <p class="text-xs text-muted-foreground">{{ $t('settings.themeDesc') }}</p>
               <div class="flex gap-2 pt-1">
                 <button
                   v-for="mode in themeModes"
@@ -350,6 +350,16 @@
                 </button>
               </div>
             </div>
+
+            <Separator />
+
+            <div class="grid gap-1.5">
+              <Label>{{ $t('settings.appLanguage') }}</Label>
+              <p class="text-xs text-muted-foreground">{{ $t('settings.appLanguageDesc') }}</p>
+              <div class="pt-1">
+                <LanguageSwitcher variant="dropdown" class="h-9 w-48 justify-between" />
+              </div>
+            </div>
           </CardContent>
         </Card>
 
@@ -358,10 +368,10 @@
           class="sticky bottom-4 z-20 mt-2 flex items-center justify-end gap-3 rounded-lg border bg-background/80 p-3 shadow-sm backdrop-blur transition-all"
           :class="{ 'opacity-0 translate-y-4 pointer-events-none': !isDirty }"
         >
-          <span v-if="savedAt" class="text-xs text-muted-foreground">Last saved {{ savedAt }}</span>
+          <span v-if="savedAt" class="text-xs text-muted-foreground">{{ $t('common.lastSaved', { time: savedAt }) }}</span>
           <Button :disabled="!isDirty || saving || isCheckingSlug || isSlugTaken" @click="saveSettings">
             <Loader2 v-if="saving" class="mr-1 size-4 animate-spin" />
-            Save changes
+            {{ saving ? $t('common.saving') : $t('common.saveChanges') }}
           </Button>
         </div>
       </div>
@@ -371,6 +381,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
@@ -394,6 +405,7 @@ import {
   Share2,
 } from '@lucide/vue'
 import SocialIcon from '@/components/SocialIcon.vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { useTheme } from '@/composables/useTheme'
 import { useAuthStore } from '@/stores/auth'
 import { fetchAccount, updateProfile, updateSettings, checkSlugAvailability } from '@/api/account'
@@ -401,13 +413,14 @@ import { uploadImage, deleteImage } from '@/api/upload'
 import { APP_URL, getPublicMenuUrl } from '@/lib/urls'
 
 const authStore = useAuthStore()
+const { t } = useI18n()
 
-const tabs = [
-  { id: 'business', label: 'Business', icon: Building2 },
-  { id: 'social', label: 'Social & Contact', icon: Share2 },
-  { id: 'general', label: 'General', icon: SlidersHorizontal },
-  { id: 'appearance', label: 'Appearance', icon: Palette },
-] as const
+const tabs = computed(() => [
+  { id: 'business', label: t('settings.tabBusiness'), icon: Building2 },
+  { id: 'social', label: t('settings.tabSocial'), icon: Share2 },
+  { id: 'general', label: t('settings.tabCurrency'), icon: SlidersHorizontal },
+  { id: 'appearance', label: t('settings.tabAppearance'), icon: Palette },
+] as const)
 
 const activeTab = ref<'business' | 'social' | 'general' | 'appearance'>('business')
 const isLoading = ref(true)
@@ -427,11 +440,11 @@ const filledPlatforms = computed(() => {
 
 const activeSocialCount = computed(() => filledPlatforms.value.length)
 
-const themeModes = [
-  { id: 'light', label: 'Light', icon: Sun },
-  { id: 'dark', label: 'Dark', icon: Moon },
-  { id: 'system', label: 'System', icon: Monitor },
-] as const
+const themeModes = computed(() => [
+  { id: 'light', label: t('common.light'), icon: Sun },
+  { id: 'dark', label: t('common.dark'), icon: Moon },
+  { id: 'system', label: t('common.system'), icon: Monitor },
+] as const)
 
 function slugify(value: string) {
   return value

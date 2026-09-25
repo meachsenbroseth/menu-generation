@@ -9,7 +9,7 @@
     <header class="sticky top-0 z-50 w-full border-b border-border/80 bg-background/90 backdrop-blur-md transition-all">
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <!-- Left: Logo & Brand -->
-        <a href="#" class="flex items-center gap-3 transition hover:opacity-90">
+        <router-link to="/" class="flex items-center gap-3 transition hover:opacity-90">
           <div class="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20 ring-2 ring-primary/20">
             <Store class="size-5" />
           </div>
@@ -22,7 +22,7 @@
             </div>
             <span class="text-[11px] text-muted-foreground -mt-1 hidden sm:block">Digital Menu & QR Platform</span>
           </div>
-        </a>
+        </router-link>
 
         <!-- Center: Desktop Navigation Links -->
         <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
@@ -44,18 +44,7 @@
         <!-- Right: Language Toggle & Auth Actions -->
         <div class="flex items-center gap-2.5 sm:gap-3">
           <!-- Language Toggle Button -->
-          <Button
-            variant="outline"
-            size="sm"
-            class="h-9 px-2.5 rounded-lg border-border/80 hover:bg-accent/60 font-medium text-xs flex items-center gap-1.5 cursor-pointer"
-            @click="toggleLang"
-            :title="currentLang === 'en' ? 'Switch to Khmer (ប្តូរជាភាសាខ្មែរ)' : 'Switch to English'"
-          >
-            <Globe class="size-3.5 text-primary" />
-            <span :class="currentLang === 'en' ? 'font-bold text-primary' : 'text-muted-foreground'">EN</span>
-            <span class="text-muted-foreground/50">/</span>
-            <span :class="currentLang === 'km' ? 'font-bold text-primary' : 'text-muted-foreground'">ខ្មែរ</span>
-          </Button>
+          <LanguageSwitcher variant="compact" />
 
           <!-- Guest vs Authenticated Actions -->
           <template v-if="authStore.isAuthenticated">
@@ -84,8 +73,10 @@
       </div>
     </header>
 
-    <!-- ─── 2. Hero Section ───────────────────────────────────────────────── -->
-    <section class="relative overflow-hidden py-14 md:py-20 lg:py-28 border-b border-border/40 bg-gradient-to-b from-muted/30 via-background to-background">
+    <!-- ─── Main Content Area ──────────────────────────────────────────────── -->
+    <main class="flex-1">
+      <!-- ─── 2. Hero Section ───────────────────────────────────────────────── -->
+      <section class="relative overflow-hidden py-14 md:py-20 lg:py-28 border-b border-border/40 bg-gradient-to-b from-muted/30 via-background to-background">
       <!-- Subtle Decorative Background Circles -->
       <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-primary/5 blur-3xl rounded-full" />
 
@@ -179,7 +170,7 @@
                         <Store class="size-4" />
                       </div>
                       <div>
-                        <h4 class="font-bold text-sm text-foreground leading-tight">Mekong Bistro</h4>
+                        <p class="font-bold text-sm text-foreground leading-tight">Mekong Bistro</p>
                         <p class="text-[11px] text-muted-foreground">ភោជនីយដ្ឋាន មេគង្គ • Table 08</p>
                       </div>
                     </div>
@@ -585,6 +576,7 @@
         </p>
       </div>
     </section>
+  </main>
 
     <!-- ─── 6. Footer ─────────────────────────────────────────────────────── -->
     <footer class="border-t border-border/80 bg-background pt-14 pb-10 text-muted-foreground">
@@ -610,9 +602,9 @@
 
           <!-- Product Links -->
           <div class="space-y-3">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-foreground">
+            <p class="text-xs font-bold uppercase tracking-wider text-foreground">
               {{ currentLang === 'en' ? 'Product' : 'ផលិតផល' }}
-            </h4>
+            </p>
             <ul class="space-y-2 text-xs">
               <li><a href="#features" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Features' : 'លក្ខណៈពិសេស' }}</a></li>
               <li><a href="#pricing" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Pricing' : 'តម្លៃសេវា' }}</a></li>
@@ -623,21 +615,21 @@
 
           <!-- Legal & Privacy -->
           <div class="space-y-3">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-foreground">
+            <p class="text-xs font-bold uppercase tracking-wider text-foreground">
               {{ currentLang === 'en' ? 'Legal & Privacy' : 'ច្បាប់ និងឯកជនភាព' }}
-            </h4>
+            </p>
             <ul class="space-y-2 text-xs">
-              <li><a href="#" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Privacy Policy' : 'គោលការណ៍ឯកជនភាព' }}</a></li>
-              <li><a href="#" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Terms of Service' : 'លក្ខខណ្ឌប្រើប្រាស់' }}</a></li>
-              <li><a href="#" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Security Overview' : 'សុវត្ថិភាពទិន្នន័យ' }}</a></li>
+              <li><a href="#privacy" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Privacy Policy' : 'គោលការណ៍ឯកជនភាព' }}</a></li>
+              <li><a href="#terms" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Terms of Service' : 'លក្ខខណ្ឌប្រើប្រាស់' }}</a></li>
+              <li><a href="#security" class="hover:text-foreground transition">{{ currentLang === 'en' ? 'Security Overview' : 'សុវត្ថិភាពទិន្នន័យ' }}</a></li>
             </ul>
           </div>
 
           <!-- Support & Contact -->
           <div class="space-y-3">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-foreground">
+            <p class="text-xs font-bold uppercase tracking-wider text-foreground">
               {{ currentLang === 'en' ? 'Contact & Support' : 'ទំនាក់ទំនង' }}
-            </h4>
+            </p>
             <ul class="space-y-2 text-xs">
               <li class="flex items-center gap-1.5">
                 <Mail class="size-3.5 text-primary" />
@@ -671,7 +663,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -683,7 +675,6 @@ import {
   QrCode,
   Smartphone,
   Check,
-  Globe,
   ArrowRight,
   Sparkles,
   LayoutDashboard,
@@ -693,12 +684,63 @@ import {
   Send,
 } from '@lucide/vue'
 
-const authStore = useAuthStore()
-const currentLang = ref<'en' | 'km'>('en')
+import { useI18n } from 'vue-i18n'
+import { useHead, useSeoMeta } from '@unhead/vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
-function toggleLang() {
-  currentLang.value = currentLang.value === 'en' ? 'km' : 'en'
-}
+const authStore = useAuthStore()
+const { locale } = useI18n()
+const currentLang = computed(() => (locale.value as 'en' | 'km') || 'en')
+
+const pageTitle = computed(() =>
+  currentLang.value === 'en'
+    ? 'MenuGen Pro — Smart Digital Menus & QR Ordering for Restaurants in Cambodia'
+    : 'MenuGen Pro — ម៉ឺនុយឌីជីថលឆ្លាតវៃ & QR Code សម្រាប់ភោជនីយដ្ឋានកម្ពុជា'
+)
+
+const pageDescription = computed(() =>
+  currentLang.value === 'en'
+    ? 'Create modern, bilingual digital menus with smart QR codes for your restaurant in Cambodia. Instant updates, KHQR payments, dual USD & KHR pricing, and receipt printing without expensive hardware.'
+    : 'បង្កើតម៉ឺនុយឌីជីថលទាន់សម័យជាពីរភាសាជាមួយ QR Code ឆ្លាតវៃសម្រាប់ភោជនីយដ្ឋាននៅកម្ពុជា។ ធ្វើបច្ចុប្បន្នភាពភ្លាមៗ ទូទាត់តាម KHQR និងបោះពុម្ពវិក្កយបត្រដោយមិនបាច់ប្រើម៉ាស៊ីនថ្លៃ។'
+)
+
+const canonicalUrl = computed(() => {
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/`
+  }
+  return 'https://menugen.pro/'
+})
+
+const ogImage = computed(() => {
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/icons.svg`
+  }
+  return 'https://menugen.pro/icons.svg'
+})
+
+useSeoMeta({
+  title: () => pageTitle.value,
+  description: () => pageDescription.value,
+  ogTitle: () => pageTitle.value,
+  ogDescription: () => pageDescription.value,
+  ogImage: () => ogImage.value,
+  ogType: 'website',
+  ogUrl: () => canonicalUrl.value,
+  ogLocale: () => (currentLang.value === 'km' ? 'km_KH' : 'en_US'),
+  twitterCard: 'summary_large_image',
+  twitterTitle: () => pageTitle.value,
+  twitterDescription: () => pageDescription.value,
+  twitterImage: () => ogImage.value,
+})
+
+useHead({
+  link: [
+    {
+      rel: 'canonical',
+      href: () => canonicalUrl.value,
+    },
+  ],
+})
 </script>
 
 <style scoped>

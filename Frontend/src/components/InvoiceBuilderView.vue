@@ -2,8 +2,8 @@
 <template>
   <div class="flex items-center justify-between">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Generate Invoice</h1>
-      <p class="text-sm text-muted-foreground">Add items from the menu and generate a receipt.</p>
+      <h1 class="text-2xl font-semibold tracking-tight">{{ $t('invoice.title') }}</h1>
+      <p class="text-sm text-muted-foreground">{{ $t('invoice.subtitle') }}</p>
     </div>
   </div>
 
@@ -14,7 +14,7 @@
       <CardContent class="flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div class="relative">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input v-model="b.searchQuery.value" placeholder="Search menu items..." class="pl-9" />
+          <Input v-model="b.searchQuery.value" :placeholder="$t('common.search')" class="pl-9" />
         </div>
 
         <div class="flex flex-wrap gap-2">
@@ -74,7 +74,7 @@
 
           <div v-if="!b.filteredCatalog.value.length" class="flex flex-1 flex-col items-center justify-center gap-2 text-center">
             <SearchX class="size-8 text-muted-foreground" />
-            <p class="text-sm text-muted-foreground">No items match "{{ b.searchQuery.value }}"</p>
+            <p class="text-sm text-muted-foreground">{{ $t('invoice.noItemsMatch', { query: b.searchQuery.value }) }}</p>
           </div>
         </div>
       </CardContent>
@@ -84,31 +84,31 @@
     <Card class="flex h-[640px] w-full lg:w-[380px] shrink-0 flex-col overflow-hidden">
       <CardContent class="flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div class="flex items-center justify-between">
-          <h3 class="font-semibold">Order Details</h3>
+          <h3 class="font-semibold">{{ $t('invoice.orderItems') }}</h3>
           <Button v-if="b.lineItems.value.length" variant="ghost" size="sm" class="text-destructive hover:text-destructive" @click="b.clearOrder">
-            <Trash2 class="mr-1 size-3.5" /> Clear
+            <Trash2 class="mr-1 size-3.5" /> {{ $t('common.delete') }}
           </Button>
         </div>
 
         <div class="grid gap-1.5">
-          <Label for="payment" class="text-xs">Payment method</Label>
+          <Label for="payment" class="text-xs">{{ $t('invoice.paymentMethod') }}</Label>
           <Select v-model="b.paymentMethod.value">
             <SelectTrigger id="payment" class="h-9"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="KHQR">KHQR</SelectItem>
-              <SelectItem value="Cash">Cash</SelectItem>
-              <SelectItem value="Card">Card</SelectItem>
+              <SelectItem value="KHQR">{{ $t('invoice.khqr') }}</SelectItem>
+              <SelectItem value="Cash">{{ $t('invoice.cash') }}</SelectItem>
+              <SelectItem value="Card">{{ $t('invoice.card') }}</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
           <div class="grid gap-1.5">
-            <Label for="table" class="text-xs">Table number</Label>
+            <Label for="table" class="text-xs">{{ $t('invoice.tableNo') }}</Label>
             <Input id="table" v-model="b.tableNumber.value" placeholder="e.g. 4" class="h-9" />
           </div>
           <div class="grid gap-1.5">
-            <Label for="server" class="text-xs">Server name</Label>
+            <Label for="server" class="text-xs">{{ $t('invoice.server') }}</Label>
             <Input id="server" v-model="b.serverName.value" placeholder="e.g. Sokha" class="h-9" />
           </div>
         </div>
@@ -121,7 +121,7 @@
           <div v-for="item in b.lineItems.value" :key="item.id" class="flex shrink-0 items-center gap-2 rounded-md border p-2 text-sm">
             <div class="min-w-0 flex-1">
               <p class="truncate font-medium">{{ item.name }}</p>
-              <p class="text-xs text-muted-foreground">{{ b.formatKhr(item.priceKhr) }} each</p>
+              <p class="text-xs text-muted-foreground">{{ b.formatKhr(item.priceKhr) }} {{ $t('common.each') }}</p>
             </div>
             <div class="flex items-center gap-1">
               <Button variant="outline" size="icon" class="size-6" aria-label="Decrease quantity" @click="b.decrementQty(item.id)">
@@ -143,15 +143,15 @@
         </div>
         <div v-else class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center">
           <FileText class="size-8 text-muted-foreground/50" />
-          <p class="text-sm text-muted-foreground">No items added yet</p>
-          <p class="text-xs text-muted-foreground/70">Click items on the left to start an order.</p>
+          <p class="text-sm text-muted-foreground">{{ $t('invoice.noItemsAdded') }}</p>
+          <p class="text-xs text-muted-foreground/70">{{ $t('invoice.clickItemsToStart') }}</p>
         </div>
 
         <template v-if="b.lineItems.value.length">
           <Separator />
           <div class="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-3 text-sm tabular-nums">
-            <div class="flex justify-between text-muted-foreground"><span>Subtotal</span><span>{{ b.formatKhr(b.subtotalKhr.value) }}</span></div>
-            <div class="mt-1 flex justify-between border-t border-border pt-1.5 text-base font-bold text-foreground"><span>Total</span><span>{{ b.formatKhr(b.totalKhr.value) }}</span></div>
+            <div class="flex justify-between text-muted-foreground"><span>{{ $t('invoice.subtotal') }}</span><span>{{ b.formatKhr(b.subtotalKhr.value) }}</span></div>
+            <div class="mt-1 flex justify-between border-t border-border pt-1.5 text-base font-bold text-foreground"><span>{{ $t('common.total') }}</span><span>{{ b.formatKhr(b.totalKhr.value) }}</span></div>
           </div>
         </template>
 
@@ -163,7 +163,7 @@
         >
           <Loader2 v-if="b.isSubmitting.value" class="mr-2 size-4 animate-spin" />
           <FileText v-else class="mr-2 size-4" />
-          {{ b.isSubmitting.value ? 'Generating Invoice...' : 'Generate Invoice' }}
+          {{ b.isSubmitting.value ? $t('common.loading') : $t('invoice.completeAndPrint') }}
         </Button>
       </CardContent>
     </Card>

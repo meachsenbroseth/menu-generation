@@ -33,62 +33,62 @@ const router = createRouter({
     {
       path: '/dashboard',
       component: DashboardLayout,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, robots: 'noindex, nofollow' },
       children: [
         {
           path: '',
           component: Dashboard,
-          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Dashboard'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Dashboard'] },
         },
         {
           path: '/menu',
           component: Menu,
-          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Menu'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Menu'] },
         },
         {
           path: '/invoice',
           component: Invoice,
-          meta: { requiresAuth: true, requiresRole: 'USER', requiresInvoicing: true, breadcrumb: ['Platform', 'Invoice'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', requiresInvoicing: true, robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Invoice'] },
         },
         {
           path: '/account',
           component: AccountView,
-          meta: { requiresAuth: true, breadcrumb: ['Account'] },
+          meta: { requiresAuth: true, robots: 'noindex, nofollow', breadcrumb: ['Account'] },
         },
         {
           path: '/settings',
           component: SettingsView,
-          meta: { requiresAuth: true, breadcrumb: ['Setting'] },
+          meta: { requiresAuth: true, robots: 'noindex, nofollow', breadcrumb: ['Setting'] },
         },
         {
           path: '/qr-codes',
           component: QrGeneratorView,
-          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'QR Codes'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'QR Codes'] },
         },
         {
           path: '/menu-design',
           component: MenuDesignView,
-          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Menu Design'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Menu Design'] },
         },
         {
           path: '/billing',
           alias: '/settings/upgrade',
           name: 'billing',
           component: UpgradePlanView,
-          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Upgrade Plan'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Upgrade Plan'] },
         },
         {
           path: '/billing/pay/:requestId',
           alias: ['/upgrade/pay/:requestId'],
           name: 'billing-pay',
           component: () => import('@/views/PayUpgradeView.vue'),
-          meta: { requiresAuth: true, requiresRole: 'USER', breadcrumb: ['Platform', 'Upgrade Plan', 'Checkout'] },
+          meta: { requiresAuth: true, requiresRole: 'USER', robots: 'noindex, nofollow', breadcrumb: ['Platform', 'Upgrade Plan', 'Checkout'] },
         },
         {
           path: '/admin',
           name: 'admin-dashboard',
           component: AdminDashboardView,
-          meta: { requiresAuth: true, requiresAdmin: true, breadcrumb: ['Admin', 'Super-Admin'] },
+          meta: { requiresAuth: true, requiresAdmin: true, robots: 'noindex, nofollow', breadcrumb: ['Admin', 'Super-Admin'] },
         },
       ],
     },
@@ -105,25 +105,25 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: LoginView,
-      meta: { guestOnly: true },
+      meta: { guestOnly: true, robots: 'noindex, nofollow' },
     },
     {
       path: '/register',
       name: 'register',
       component: RegisterView,
-      meta: { guestOnly: true },
+      meta: { guestOnly: true, robots: 'noindex, nofollow' },
     },
     {
       path: '/forgot-password',
       name: 'forgot-password',
       component: ForgotPasswordView,
-      meta: { guestOnly: true },
+      meta: { guestOnly: true, robots: 'noindex, nofollow' },
     },
     {
       path: '/reset-password/:token',
       name: 'reset-password',
       component: ResetPasswordView,
-      meta: { guestOnly: true },
+      meta: { guestOnly: true, robots: 'noindex, nofollow' },
     },
   ],
 })
@@ -169,6 +169,24 @@ router.beforeEach((to) => {
   }
 
   // ── Step 4: default — allow navigation ───────────────────────────────────────
+})
+
+// ─── Robots Meta Guard (noindex, nofollow for dashboard/admin/billing/auth) ────
+router.afterEach((to) => {
+  const robotsMeta = (to.matched.slice().reverse().find((r) => r.meta?.robots)?.meta?.robots ||
+    to.meta?.robots) as string | undefined
+
+  let tag = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
+  if (robotsMeta) {
+    if (!tag) {
+      tag = document.createElement('meta')
+      tag.setAttribute('name', 'robots')
+      document.head.appendChild(tag)
+    }
+    tag.setAttribute('content', robotsMeta)
+  } else if (tag) {
+    tag.setAttribute('content', 'index, follow')
+  }
 })
 
 export default router

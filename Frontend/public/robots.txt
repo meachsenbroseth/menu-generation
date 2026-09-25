@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /m/
+Disallow: /dashboard/
+Disallow: /dashboard
+Disallow: /admin/
+Disallow: /admin
+Disallow: /billing/
+Disallow: /billing
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password/
+
+Sitemap: https://menugen.pro/sitemap.xml

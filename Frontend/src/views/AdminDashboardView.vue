@@ -5,14 +5,14 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Super-Admin Dashboard
+            {{ $t('users.title') }}
           </h1>
           <Badge variant="outline" class="border-primary/40 bg-primary/10 text-xs font-semibold text-primary">
-            System Admin
+            {{ $t('users.roleAdmin') }}
           </Badge>
         </div>
         <p class="text-sm text-muted-foreground mt-1">
-          Monitor platform tenants, user accounts, subscription tiers, and system access.
+          {{ $t('users.subtitle') }}
         </p>
       </div>
 
@@ -28,7 +28,7 @@
             class="size-3.5"
             :class="{ 'animate-spin': adminStore.isLoadingUsers || adminStore.isLoadingSummary }"
           />
-          <span>Refresh</span>
+          <span>{{ $t('common.refresh') }}</span>
         </Button>
       </div>
     </div>
@@ -36,117 +36,72 @@
     <!-- ─── 1. Summary Cards ──────────────────────────────────────────────── -->
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <!-- Total Users -->
-      <Card class="border-border/60 shadow-xs">
-        <CardHeader class="flex flex-row items-center justify-between pb-2">
-          <CardTitle class="text-sm font-medium text-muted-foreground">Total Users</CardTitle>
-          <div class="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Users class="size-4" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div v-if="adminStore.isLoadingSummary" class="space-y-1">
-            <Skeleton class="h-8 w-20" />
-            <Skeleton class="h-4 w-32" />
-          </div>
-          <div v-else>
-            <div class="text-2xl font-bold tracking-tight">
-              {{ adminStore.summary?.totalUsers ?? 0 }}
-            </div>
-            <p class="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-              <span class="font-medium text-foreground">{{ adminStore.summary?.totalRestaurants ?? 0 }}</span>
-              restaurants registered
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <StatCard
+        :title="$t('users.totalUsers')"
+        :value="adminStore.summary?.totalUsers ?? 0"
+        :loading="adminStore.isLoadingSummary"
+        :icon="Users"
+        icon-color="primary"
+      >
+        <template #subtitle>
+          <p class="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+            <span class="font-medium text-foreground">{{ adminStore.summary?.totalRestaurants ?? 0 }}</span>
+            restaurants registered
+          </p>
+        </template>
+      </StatCard>
 
       <!-- Active Plans Breakdown -->
-      <Card class="border-border/60 shadow-xs">
-        <CardHeader class="flex flex-row items-center justify-between pb-2">
-          <CardTitle class="text-sm font-medium text-muted-foreground">Plans Breakdown</CardTitle>
-          <div class="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600">
-            <CreditCard class="size-4" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div v-if="adminStore.isLoadingSummary" class="space-y-1">
-            <Skeleton class="h-8 w-28" />
-            <Skeleton class="h-4 w-36" />
-          </div>
-          <div v-else class="space-y-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <Badge
-                v-for="plan in adminStore.summary?.plansBreakdown"
-                :key="plan.name"
-                variant="secondary"
-                class="px-2.5 py-0.5 text-xs font-medium"
-                :class="plan.price > 0 ? 'bg-primary/15 text-primary border-primary/20' : 'bg-muted text-muted-foreground'"
-              >
-                {{ plan.name }}: <span class="ml-1 font-bold">{{ plan.count }}</span>
-              </Badge>
-            </div>
-            <p class="text-xs text-muted-foreground">
-              {{ plansBreakdownSubtitle }}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <StatCard
+        :title="$t('plans.title')"
+        :loading="adminStore.isLoadingSummary"
+        :icon="CreditCard"
+        icon-color="emerald"
+        :subtitle="plansBreakdownSubtitle"
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <Badge
+            v-for="plan in adminStore.summary?.plansBreakdown"
+            :key="plan.name"
+            variant="secondary"
+            class="px-2.5 py-0.5 text-xs font-medium"
+            :class="plan.price > 0 ? 'bg-primary/15 text-primary border-primary/20' : 'bg-muted text-muted-foreground'"
+          >
+            {{ plan.name }}: <span class="ml-1 font-bold">{{ plan.count }}</span>
+          </Badge>
+        </div>
+      </StatCard>
 
       <!-- New Signups This Week -->
-      <Card class="border-border/60 shadow-xs">
-        <CardHeader class="flex flex-row items-center justify-between pb-2">
-          <CardTitle class="text-sm font-medium text-muted-foreground">New Signups (7d)</CardTitle>
-          <div class="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
-            <UserPlus class="size-4" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div v-if="adminStore.isLoadingSummary" class="space-y-1">
-            <Skeleton class="h-8 w-16" />
-            <Skeleton class="h-4 w-28" />
-          </div>
-          <div v-else>
-            <div class="text-2xl font-bold tracking-tight">
-              +{{ adminStore.summary?.newSignupsThisWeek ?? 0 }}
-            </div>
-            <p class="text-xs text-muted-foreground mt-1">
-              Registered in the past 7 days
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <StatCard
+        title="New Signups (7d)"
+        :value="`+${adminStore.summary?.newSignupsThisWeek ?? 0}`"
+        :subtitle="$t('users.registeredPastDays')"
+        :loading="adminStore.isLoadingSummary"
+        :icon="UserPlus"
+        icon-color="blue"
+      />
 
       <!-- Account Status Ratio -->
-      <Card class="border-border/60 shadow-xs">
-        <CardHeader class="flex flex-row items-center justify-between pb-2">
-          <CardTitle class="text-sm font-medium text-muted-foreground">Account Status</CardTitle>
-          <div class="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
-            <ShieldCheck class="size-4" />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div v-if="adminStore.isLoadingSummary" class="space-y-1">
-            <Skeleton class="h-8 w-24" />
-            <Skeleton class="h-4 w-32" />
-          </div>
-          <div v-else>
-            <div class="flex items-center gap-2">
-              <span class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-                {{ adminStore.summary?.activeUsers ?? 0 }}
-              </span>
-              <span class="text-xs text-muted-foreground">active</span>
-              <span class="text-muted-foreground">/</span>
-              <span class="text-lg font-semibold text-destructive">
-                {{ adminStore.summary?.suspendedUsers ?? 0 }}
-              </span>
-              <span class="text-xs text-muted-foreground">suspended</span>
-            </div>
-            <p class="text-xs text-muted-foreground mt-1">
-              All platform tenants
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <StatCard
+        :title="$t('users.tableHeaderStatus')"
+        :loading="adminStore.isLoadingSummary"
+        :icon="ShieldCheck"
+        icon-color="amber"
+        :subtitle="$t('users.allPlatformTenants')"
+      >
+        <div class="flex items-center gap-2">
+          <span class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+            {{ adminStore.summary?.activeUsers ?? 0 }}
+          </span>
+          <span class="text-xs text-muted-foreground">{{ $t('users.statusActive') }}</span>
+          <span class="text-muted-foreground">/</span>
+          <span class="text-lg font-semibold text-destructive">
+            {{ adminStore.summary?.suspendedUsers ?? 0 }}
+          </span>
+          <span class="text-xs text-muted-foreground">{{ $t('users.statusSuspended') }}</span>
+        </div>
+      </StatCard>
     </div>
 
     <!-- ─── Navigation Tabs: Users & Plans ──────────────────────────────── -->
@@ -159,7 +114,7 @@
         @click="activeTab = 'users'"
       >
         <Users class="size-4" />
-        <span>User Management</span>
+        <span>{{ $t('users.title') }}</span>
         <Badge variant="secondary" class="ml-1 text-[11px] px-1.5 py-0 font-normal">
           {{ adminStore.total }}
         </Badge>
@@ -173,7 +128,7 @@
         @click="activeTab = 'plans'"
       >
         <Layers class="size-4" />
-        <span>Plan Management</span>
+        <span>{{ $t('plans.title') }}</span>
         <Badge variant="secondary" class="ml-1 text-[11px] px-1.5 py-0 font-normal">
           {{ adminStore.plans.length }}
         </Badge>
@@ -187,7 +142,7 @@
         @click="activeTab = 'requests'"
       >
         <ArrowUpCircle class="size-4" />
-        <span>Upgrade Requests</span>
+        <span>{{ $t('users.pendingRequests') }}</span>
         <Badge
           v-if="adminStore.pendingRequestsCount > 0"
           variant="default"
@@ -203,9 +158,9 @@
       <CardHeader class="border-b border-border/40 pb-4">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle class="text-lg font-semibold">User Management</CardTitle>
+            <CardTitle class="text-lg font-semibold">{{ $t('users.title') }}</CardTitle>
             <CardDescription class="text-xs mt-0.5">
-              Search by user name, email, restaurant name, or slug.
+              {{ $t('users.subtitle') }}
             </CardDescription>
           </div>
 
@@ -216,7 +171,7 @@
               <Search class="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
               <Input
                 v-model="searchQueryInput"
-                placeholder="Search users or restaurants..."
+                :placeholder="$t('users.searchPlaceholder')"
                 class="h-9 pl-8 text-xs sm:text-sm"
                 @keyup.enter="handleSearch"
               />
@@ -225,10 +180,10 @@
             <!-- Plan Filter -->
             <Select v-model="adminStore.selectedPlan" @update:model-value="handleFilterChange">
               <SelectTrigger class="h-9 w-32 text-xs">
-                <SelectValue placeholder="All Plans" />
+                <SelectValue :placeholder="$t('users.tableHeaderPlan')" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Plans</SelectItem>
+                <SelectItem value="all">{{ $t('common.all') }} {{ $t('users.tableHeaderPlan') }}</SelectItem>
                 <SelectItem
                   v-for="p in adminStore.plans"
                   :key="p.id"
@@ -242,24 +197,24 @@
             <!-- Status Filter -->
             <Select v-model="adminStore.selectedStatus" @update:model-value="handleFilterChange">
               <SelectTrigger class="h-9 w-32 text-xs">
-                <SelectValue placeholder="All Status" />
+                <SelectValue :placeholder="$t('users.filterByStatus')" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="ACTIVE">Active</SelectItem>
-                <SelectItem value="SUSPENDED">Suspended</SelectItem>
+                <SelectItem value="all">{{ $t('common.all') }} {{ $t('users.tableHeaderStatus') }}</SelectItem>
+                <SelectItem value="ACTIVE">{{ $t('users.statusActive') }}</SelectItem>
+                <SelectItem value="SUSPENDED">{{ $t('users.statusSuspended') }}</SelectItem>
               </SelectContent>
             </Select>
 
             <!-- Role Filter -->
             <Select v-model="adminStore.selectedRole" @update:model-value="handleFilterChange">
               <SelectTrigger class="h-9 w-28 text-xs">
-                <SelectValue placeholder="All Roles" />
+                <SelectValue :placeholder="$t('users.filterByRole')" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Roles</SelectItem>
-                <SelectItem value="USER">Users</SelectItem>
-                <SelectItem value="ADMIN">Admins</SelectItem>
+                <SelectItem value="all">{{ $t('common.all') }} {{ $t('users.tableHeaderRole') }}</SelectItem>
+                <SelectItem value="USER">{{ $t('users.roleUser') }}</SelectItem>
+                <SelectItem value="ADMIN">{{ $t('users.roleAdmin') }}</SelectItem>
               </SelectContent>
             </Select>
 
@@ -270,7 +225,7 @@
               class="h-9 text-xs text-muted-foreground hover:text-foreground"
               @click="resetFilters"
             >
-              Reset
+              {{ $t('common.cancel') }}
             </Button>
 
             <!-- Add User Button -->
@@ -280,7 +235,7 @@
               @click="openCreateUserDialog"
             >
               <UserPlus class="size-3.5" />
-              <span>Add User</span>
+              <span>{{ $t('users.addUser') }}</span>
             </Button>
           </div>
         </div>
@@ -304,46 +259,34 @@
         </div>
 
         <!-- Empty state -->
-        <div
+        <EmptyState
           v-else-if="adminStore.users.length === 0"
-          class="flex flex-col items-center justify-center py-16 text-center px-4"
-        >
-          <div class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground mb-3">
-            <Users class="size-6" />
-          </div>
-          <h3 class="text-sm font-semibold text-foreground">No users found</h3>
-          <p class="text-xs text-muted-foreground max-w-sm mt-1">
-            No user records match your search criteria or filter conditions.
-          </p>
-          <Button
-            v-if="hasActiveFilters"
-            variant="outline"
-            size="sm"
-            class="mt-4 text-xs"
-            @click="resetFilters"
-          >
-            Clear Filters
-          </Button>
-        </div>
+          :title="$t('users.noUsersFound')"
+          :description="$t('users.noUsersFoundDesc')"
+          :icon="Users"
+          :action-text="hasActiveFilters ? $t('common.clearFilters') : undefined"
+          @action="resetFilters"
+        />
 
         <!-- Users Table -->
         <div v-else class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="border-b border-border/50 bg-muted/40 text-xs font-medium text-muted-foreground uppercase tracking-wider">
               <tr>
-                <th class="py-3.5 pl-6 pr-3">User</th>
-                <th class="px-3 py-3.5">Restaurant</th>
-                <th class="px-3 py-3.5">Plan</th>
-                <th class="px-3 py-3.5">Status</th>
-                <th class="px-3 py-3.5">Role</th>
-                <th class="px-3 py-3.5">Joined Date</th>
-                <th class="py-3.5 pl-3 pr-6 text-right">Actions</th>
+                <th class="py-3.5 pl-6 pr-3">{{ $t('users.tableHeaderUser') }}</th>
+                <th class="px-3 py-3.5">{{ $t('users.tableHeaderRestaurant') }}</th>
+                <th class="px-3 py-3.5">{{ $t('users.tableHeaderPlan') }}</th>
+                <th class="px-3 py-3.5">{{ $t('users.tableHeaderStatus') }}</th>
+                <th class="px-3 py-3.5">{{ $t('users.tableHeaderRole') }}</th>
+                <th class="px-3 py-3.5">{{ $t('users.tableHeaderCreated') }}</th>
+                <th class="py-3.5 pl-3 pr-6 text-right">{{ $t('users.tableHeaderActions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border/40">
               <tr
                 v-for="user in adminStore.users"
                 :key="user.id"
+                v-memo="[user.id, user.status, user.role, user.plan.name, user.restaurant?.name, locale]"
                 class="hover:bg-muted/30 transition-colors group cursor-pointer"
                 @click="adminStore.openUserDrawer(user.id)"
               >
@@ -384,7 +327,7 @@
                     </a>
                   </div>
                   <span v-else class="text-xs text-muted-foreground italic">
-                    None
+                    {{ $t('users.none') }}
                   </span>
                 </td>
 
@@ -415,22 +358,7 @@
 
                 <!-- Status -->
                 <td class="px-3 py-3.5">
-                  <Badge
-                    v-if="user.status === 'ACTIVE'"
-                    variant="outline"
-                    class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1.5 text-xs font-medium"
-                  >
-                    <span class="size-1.5 rounded-full bg-emerald-500"></span>
-                    Active
-                  </Badge>
-                  <Badge
-                    v-else
-                    variant="outline"
-                    class="border-destructive/30 bg-destructive/10 text-destructive gap-1.5 text-xs font-medium"
-                  >
-                    <span class="size-1.5 rounded-full bg-destructive"></span>
-                    Suspended
-                  </Badge>
+                  <StatusBadge :status="user.status" />
                 </td>
 
                 <!-- Role -->
@@ -440,9 +368,9 @@
                     variant="secondary"
                     class="border-primary/30 bg-primary/10 text-primary text-xs font-semibold"
                   >
-                    ADMIN
+                    {{ $t('users.roleAdmin') }}
                   </Badge>
-                  <span v-else class="text-xs text-muted-foreground">User</span>
+                  <span v-else class="text-xs text-muted-foreground">{{ $t('users.roleUser') }}</span>
                 </td>
 
                 <!-- Created Date -->
@@ -459,7 +387,7 @@
                     @click="adminStore.openUserDrawer(user.id)"
                   >
                     <Eye class="size-3.5 text-muted-foreground" />
-                    <span>Manage</span>
+                    <span>{{ $t('users.manage') }}</span>
                   </Button>
                 </td>
               </tr>
@@ -470,9 +398,7 @@
         <!-- ─── 3. Pagination Controls ────────────────────────────────────── -->
         <div class="flex items-center justify-between border-t border-border/50 px-6 py-3.5">
           <p class="text-xs text-muted-foreground">
-            Showing <span class="font-medium text-foreground">{{ paginationStart }}</span> to
-            <span class="font-medium text-foreground">{{ paginationEnd }}</span> of
-            <span class="font-medium text-foreground">{{ adminStore.total }}</span> users
+            {{ $t('common.showingResults', { start: paginationStart, end: paginationEnd, total: adminStore.total }) }}
           </p>
 
           <div class="flex items-center gap-2">
@@ -484,11 +410,11 @@
               @click="changePage(adminStore.page - 1)"
             >
               <ChevronLeft class="size-3.5 mr-1" />
-              Previous
+              {{ $t('common.previous') }}
             </Button>
 
             <span class="text-xs font-medium text-foreground px-2">
-              Page {{ adminStore.page }} of {{ adminStore.totalPages || 1 }}
+              {{ $t('common.pageOf', { page: adminStore.page, total: adminStore.totalPages || 1 }) }}
             </span>
 
             <Button
@@ -498,7 +424,7 @@
               :disabled="adminStore.page >= adminStore.totalPages || adminStore.isLoadingUsers"
               @click="changePage(adminStore.page + 1)"
             >
-              Next
+              {{ $t('common.next') }}
               <ChevronRight class="size-3.5 ml-1" />
             </Button>
           </div>
@@ -512,13 +438,13 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle class="text-lg font-semibold flex items-center gap-2">
-              <span>Subscription Plans</span>
+              <span>{{ $t('plans.plansTitle') }}</span>
               <Badge variant="outline" class="text-xs font-normal">
                 {{ adminStore.plans.length }} tier{{ adminStore.plans.length === 1 ? '' : 's' }}
               </Badge>
             </CardTitle>
             <CardDescription class="text-xs mt-0.5">
-              Configure subscription tiers, monthly/annual rates, quota limits, and availability.
+              {{ $t('plans.plansDesc') }}
             </CardDescription>
           </div>
 
@@ -528,7 +454,7 @@
             @click="openCreatePlanDialog"
           >
             <Plus class="size-3.5" />
-            <span>New Plan</span>
+            <span>{{ $t('plans.addPlan') }}</span>
           </Button>
         </div>
       </CardHeader>
@@ -538,14 +464,14 @@
           <table class="w-full text-left text-sm">
             <thead class="border-b border-border/40 bg-muted/30 text-xs font-medium text-muted-foreground">
               <tr>
-                <th class="px-4 py-3.5">Plan Name</th>
-                <th class="px-4 py-3.5">Status</th>
-                <th class="px-4 py-3.5">Price & Interval</th>
-                <th class="px-4 py-3.5">Menu Item Limit</th>
-                <th class="px-4 py-3.5">Banner Slide Limit</th>
-                <th class="px-4 py-3.5">Invoicing</th>
-                <th class="px-4 py-3.5">Subscribers</th>
-                <th class="px-4 py-3.5 text-right">Actions</th>
+                <th class="px-4 py-3.5">{{ $t('plans.title') }}</th>
+                <th class="px-4 py-3.5">{{ $t('common.status') }}</th>
+                <th class="px-4 py-3.5">{{ $t('common.price') }}</th>
+                <th class="px-4 py-3.5">{{ $t('billing.menuItemsUsage') }}</th>
+                <th class="px-4 py-3.5">{{ $t('billing.bannerSlidesUsage') }}</th>
+                <th class="px-4 py-3.5">{{ $t('billing.invoicingAccess') }}</th>
+                <th class="px-4 py-3.5">{{ $t('plans.subscribers') }}</th>
+                <th class="px-4 py-3.5 text-right">{{ $t('common.actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border/30">
@@ -553,18 +479,19 @@
                 <td colspan="8" class="px-4 py-8 text-center text-muted-foreground">
                   <div class="flex items-center justify-center gap-2">
                     <Loader2 class="size-4 animate-spin text-primary" />
-                    <span>Loading plans...</span>
+                    <span>{{ $t('common.loading') }}</span>
                   </div>
                 </td>
               </tr>
               <tr v-else-if="!adminStore.plans.length">
                 <td colspan="8" class="px-4 py-8 text-center text-muted-foreground">
-                  No subscription plans found. Click "New Plan" to define one.
+                  {{ $t('plans.noPlansFound') }}
                 </td>
               </tr>
               <tr
                 v-for="plan in adminStore.plans"
                 :key="plan.id"
+                v-memo="[plan.id, plan.isActive, plan.price, plan.hasInvoicing, plan.userCount, locale]"
                 class="hover:bg-muted/40 transition-colors"
               >
                 <!-- Name & Description -->
@@ -572,7 +499,7 @@
                   <div class="font-semibold text-foreground flex items-center gap-2">
                     {{ plan.name }}
                     <Badge v-if="plan.price === 0" variant="secondary" class="text-[10px] px-1.5 py-0 font-normal">
-                      Free Tier
+                      {{ $t('common.freeTier') }}
                     </Badge>
                   </div>
                   <p v-if="plan.description" class="text-xs text-muted-foreground mt-0.5 line-clamp-1 max-w-xs">
@@ -582,20 +509,7 @@
 
                 <!-- Status -->
                 <td class="px-4 py-4">
-                  <Badge
-                    v-if="plan.isActive"
-                    variant="outline"
-                    class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 text-xs font-medium"
-                  >
-                    Active
-                  </Badge>
-                  <Badge
-                    v-else
-                    variant="outline"
-                    class="border-muted bg-muted text-muted-foreground text-xs"
-                  >
-                    Deactivated
-                  </Badge>
+                  <StatusBadge :status="plan.isActive" :label="plan.isActive ? $t('common.active') : $t('plans.deactivated')" />
                 </td>
 
                 <!-- Price & Interval -->
@@ -609,39 +523,26 @@
                 <!-- Menu Item Limit -->
                 <td class="px-4 py-4">
                   <span v-if="plan.maxMenuItems === -1" class="text-xs font-medium text-emerald-600">
-                    Unlimited
+                    {{ $t('common.unlimited') }}
                   </span>
                   <span v-else class="text-xs text-foreground font-medium">
-                    Up to {{ plan.maxMenuItems }} items
+                    {{ $t('plans.maxMenuItems', { count: plan.maxMenuItems }) }}
                   </span>
                 </td>
 
                 <!-- Banner Slide Limit -->
                 <td class="px-4 py-4">
                   <span v-if="plan.maxBannerSlides === -1" class="text-xs font-medium text-emerald-600">
-                    Unlimited
+                    {{ $t('common.unlimited') }}
                   </span>
                   <span v-else class="text-xs text-foreground font-medium">
-                    Up to {{ plan.maxBannerSlides }} slides
+                    {{ $t('plans.maxBannerSlides', { count: plan.maxBannerSlides }) }}
                   </span>
                 </td>
 
                 <!-- Invoicing Feature -->
                 <td class="px-4 py-4">
-                  <Badge
-                    v-if="plan.hasInvoicing"
-                    variant="outline"
-                    class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 text-xs font-medium"
-                  >
-                    Enabled
-                  </Badge>
-                  <Badge
-                    v-else
-                    variant="outline"
-                    class="border-muted bg-muted text-muted-foreground text-xs"
-                  >
-                    Disabled
-                  </Badge>
+                  <StatusBadge :status="plan.hasInvoicing" />
                 </td>
 
                 <!-- Subscribers -->
@@ -661,7 +562,7 @@
                       @click="openEditPlanDialog(plan)"
                     >
                       <Pencil class="size-3.5" />
-                      <span>Edit</span>
+                      <span>{{ $t('common.edit') }}</span>
                     </Button>
 
                     <Button
@@ -669,10 +570,10 @@
                       size="sm"
                       class="h-8 px-2 text-xs"
                       :class="plan.isActive ? 'text-amber-600 hover:text-amber-700 hover:bg-amber-500/10' : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10'"
-                      :title="plan.isActive ? 'Deactivate plan' : 'Activate plan'"
+                      :title="plan.isActive ? $t('plans.deactivate') : $t('plans.activate')"
                       @click="handleTogglePlanActive(plan)"
                     >
-                      {{ plan.isActive ? 'Deactivate' : 'Activate' }}
+                      {{ plan.isActive ? $t('plans.deactivate') : $t('plans.activate') }}
                     </Button>
 
                     <Button
@@ -700,17 +601,17 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle class="text-lg font-semibold flex items-center gap-2">
-              <span>Tenant Upgrade Requests</span>
+              <span>{{ $t('users.requestsTitle') }}</span>
               <Badge
                 v-if="adminStore.pendingRequestsCount > 0"
                 variant="secondary"
                 class="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs font-semibold"
               >
-                {{ adminStore.pendingRequestsCount }} Pending
+                {{ adminStore.pendingRequestsCount }} {{ $t('common.pending') }}
               </Badge>
             </CardTitle>
             <CardDescription class="text-xs mt-0.5">
-              Review and act on subscription upgrade requests submitted by restaurant owners.
+              {{ $t('users.requestsSubtitle') }}
             </CardDescription>
           </div>
 
@@ -718,15 +619,15 @@
           <div class="flex items-center gap-2">
             <Select v-model="selectedRequestStatus" @update:model-value="(val: any) => handleRequestStatusFilter(val)">
               <SelectTrigger class="h-9 w-36 text-xs">
-                <SelectValue placeholder="All Status" />
+                <SelectValue :placeholder="$t('users.allStatus')" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="PENDING">Pending (Manual)</SelectItem>
-                <SelectItem value="AWAITING_PAYMENT">Awaiting Payment (ABA)</SelectItem>
-                <SelectItem value="APPROVED">Approved / Paid</SelectItem>
-                <SelectItem value="REJECTED">Rejected</SelectItem>
-                <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                <SelectItem value="all">{{ $t('users.allStatus') }}</SelectItem>
+                <SelectItem value="PENDING">{{ $t('users.pendingManual') }}</SelectItem>
+                <SelectItem value="AWAITING_PAYMENT">{{ $t('users.awaitingPaymentAba') }}</SelectItem>
+                <SelectItem value="APPROVED">{{ $t('users.approvedPaid') }}</SelectItem>
+                <SelectItem value="REJECTED">{{ $t('common.rejected') }}</SelectItem>
+                <SelectItem value="CANCELLED">{{ $t('common.cancelled') }}</SelectItem>
               </SelectContent>
             </Select>
 
@@ -741,7 +642,7 @@
                 class="size-3.5"
                 :class="{ 'animate-spin': adminStore.isLoadingUpgradeRequests }"
               />
-              <span>Refresh</span>
+              <span>{{ $t('common.refresh') }}</span>
             </Button>
           </div>
         </div>
@@ -764,37 +665,32 @@
         </div>
 
         <!-- Empty state -->
-        <div
+        <EmptyState
           v-else-if="!adminStore.upgradeRequests.length"
-          class="flex flex-col items-center justify-center py-16 text-center px-4"
-        >
-          <div class="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground mb-3">
-            <ArrowUpCircle class="size-6" />
-          </div>
-          <h3 class="text-sm font-semibold text-foreground">No upgrade requests</h3>
-          <p class="text-xs text-muted-foreground max-w-sm mt-1">
-            No upgrade requests match the selected status filter.
-          </p>
-        </div>
+          :title="$t('users.noRequests')"
+          :description="$t('users.noRequestsDesc')"
+          :icon="ArrowUpCircle"
+        />
 
         <!-- Upgrade Requests Table -->
         <div v-else class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="border-b border-border/50 bg-muted/40 text-xs font-medium text-muted-foreground uppercase tracking-wider">
               <tr>
-                <th class="py-3.5 pl-6 pr-3">Tenant</th>
-                <th class="px-3 py-3.5">Restaurant</th>
-                <th class="px-3 py-3.5">Current Plan</th>
-                <th class="px-3 py-3.5">Requested Plan</th>
-                <th class="px-3 py-3.5">Date & Note</th>
-                <th class="px-3 py-3.5">Status</th>
-                <th class="py-3.5 pl-3 pr-6 text-right">Actions</th>
+                <th class="py-3.5 pl-6 pr-3">{{ $t('users.tableHeaderTenant') }}</th>
+                <th class="px-3 py-3.5">{{ $t('users.tableHeaderRestaurant') }}</th>
+                <th class="px-3 py-3.5">{{ $t('billing.currentPlan') }}</th>
+                <th class="px-3 py-3.5">{{ $t('plans.targetPlan') }}</th>
+                <th class="px-3 py-3.5">{{ $t('common.date') }} & {{ $t('common.note') }}</th>
+                <th class="px-3 py-3.5">{{ $t('common.status') }}</th>
+                <th class="py-3.5 pl-3 pr-6 text-right">{{ $t('common.actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border/40">
               <tr
                 v-for="req in adminStore.upgradeRequests"
                 :key="req.id"
+                v-memo="[req.id, req.status, req.paymentStatus, req.requestedPlan.id, locale]"
                 class="hover:bg-muted/30 transition-colors"
               >
                 <!-- Tenant User -->
@@ -827,7 +723,7 @@
                       /m/{{ req.restaurant.slug }}
                     </span>
                   </div>
-                  <span v-else class="text-xs text-muted-foreground italic">None</span>
+                  <span v-else class="text-xs text-muted-foreground italic">{{ $t('users.none') }}</span>
                 </td>
 
                 <!-- Current Plan -->
@@ -880,45 +776,10 @@
 
                 <!-- Status Badge -->
                 <td class="px-3 py-3.5">
-                  <Badge
-                    v-if="req.status === 'AWAITING_PAYMENT'"
-                    variant="outline"
-                    class="border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs font-medium gap-1"
-                  >
-                    <QrCode class="size-2.5" />
-                    <span>Awaiting Payment</span>
-                  </Badge>
-                  <Badge
-                    v-else-if="req.status === 'PENDING'"
-                    variant="outline"
-                    class="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium gap-1"
-                  >
-                    <Clock class="size-2.5" />
-                    <span>Pending Approval</span>
-                  </Badge>
-                  <Badge
-                    v-else-if="req.status === 'APPROVED'"
-                    variant="outline"
-                    class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium gap-1"
-                  >
-                    <CheckCircle2 class="size-2.5" />
-                    <span>{{ req.paymentStatus === 'PAID' ? 'Paid & Upgraded' : 'Approved' }}</span>
-                  </Badge>
-                  <Badge
-                    v-else-if="req.status === 'REJECTED'"
-                    variant="outline"
-                    class="border-destructive/30 bg-destructive/10 text-destructive text-xs font-medium gap-1"
-                  >
-                    <XCircle class="size-2.5" />
-                    <span>Rejected</span>
-                  </Badge>
-                  <Badge
-                    v-else
-                    variant="secondary"
-                    class="text-xs font-normal text-muted-foreground"
-                  >
-                    {{ req.status }}
-                  </Badge>
+                  <StatusBadge
+                    :status="req.status"
+                    :label="req.status === 'APPROVED' ? (req.paymentStatus === 'PAID' ? $t('users.paidAndUpgraded') : $t('common.approved')) : undefined"
+                  />
                 </td>
 
                 <!-- Actions -->
@@ -931,7 +792,7 @@
                       @click="confirmApproveRequest(req)"
                     >
                       <CheckCircle2 class="size-3.5" />
-                      <span>Approve</span>
+                      <span>{{ $t('users.approve') }}</span>
                     </Button>
                     <Button
                       variant="outline"
@@ -940,11 +801,11 @@
                       :disabled="adminStore.isUpdating"
                       @click="confirmRejectRequest(req)"
                     >
-                      <span>Reject</span>
+                      <span>{{ $t('users.reject') }}</span>
                     </Button>
                   </div>
                   <span v-else class="text-xs text-muted-foreground">
-                    Resolved
+                    {{ $t('users.resolved') }}
                   </span>
                 </td>
               </tr>
@@ -968,24 +829,11 @@
                 {{ detailUser.role }}
               </Badge>
 
-              <Badge
-                v-if="detailUser.status === 'ACTIVE'"
-                variant="outline"
-                class="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 text-xs"
-              >
-                Active
-              </Badge>
-              <Badge
-                v-else
-                variant="outline"
-                class="border-destructive/30 bg-destructive/10 text-destructive text-xs"
-              >
-                Suspended
-              </Badge>
+              <StatusBadge :status="detailUser.status" />
             </template>
           </div>
           <SheetTitle class="text-xl font-bold mt-2">
-            {{ detailUser?.name || 'User Profile' }}
+            {{ detailUser?.name || $t('account.profileTitle') }}
           </SheetTitle>
           <SheetDescription class="text-xs">
             User ID: {{ detailUser?.id || '-' }}
@@ -1025,19 +873,19 @@
             <!-- Edit Profile Inputs -->
             <div class="pt-2 border-t border-border/40 space-y-2.5">
               <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Edit User Details
+                {{ $t('users.editUserDetails') }}
               </h4>
               <div class="space-y-1">
-                <Label class="text-xs">Full Name</Label>
-                <Input v-model="editName" placeholder="Full name" class="h-8 text-xs" />
+                <Label class="text-xs">{{ $t('users.fullName') }}</Label>
+                <Input v-model="editName" :placeholder="$t('users.fullName')" class="h-8 text-xs" />
               </div>
               <div class="space-y-1">
-                <Label class="text-xs">Email Address</Label>
-                <Input v-model="editEmail" type="email" placeholder="Email address" class="h-8 text-xs" />
+                <Label class="text-xs">{{ $t('users.emailAddress') }}</Label>
+                <Input v-model="editEmail" type="email" :placeholder="$t('users.emailAddress')" class="h-8 text-xs" />
               </div>
               <div class="space-y-1">
-                <Label class="text-xs">Phone (optional)</Label>
-                <Input v-model="editPhone" placeholder="Phone number" class="h-8 text-xs" />
+                <Label class="text-xs">{{ $t('users.phoneOptional') }}</Label>
+                <Input v-model="editPhone" :placeholder="$t('settings.phonePlaceholder')" class="h-8 text-xs" />
               </div>
               <div class="flex justify-end pt-1">
                 <Button
@@ -1047,18 +895,18 @@
                   @click="handleSaveProfile"
                 >
                   <Loader2 v-if="isSavingProfile" class="size-3.5 animate-spin mr-1" />
-                  Save Profile Changes
+                  {{ $t('users.saveProfileChanges') }}
                 </Button>
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2 pt-2 border-t border-border/40 text-xs">
               <div>
-                <span class="text-muted-foreground block">Registered</span>
+                <span class="text-muted-foreground block">{{ $t('users.registered') }}</span>
                 <span class="font-medium text-foreground">{{ formatDate(detailUser.createdAt) }}</span>
               </div>
               <div>
-                <span class="text-muted-foreground block">Last Updated</span>
+                <span class="text-muted-foreground block">{{ $t('users.lastUpdated') }}</span>
                 <span class="font-medium text-foreground">{{ formatDate(detailUser.updatedAt) }}</span>
               </div>
             </div>
@@ -1069,7 +917,7 @@
             <div class="flex items-center justify-between">
               <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Store class="size-3.5 text-primary" />
-                Restaurant Details
+                {{ $t('users.restaurantDetails') }}
               </h4>
               <a
                 v-if="detailUser.restaurant"
@@ -1077,22 +925,22 @@
                 target="_blank"
                 class="text-xs text-primary hover:underline flex items-center gap-0.5 font-medium"
               >
-                Visit Menu
+                {{ $t('users.visitMenu') }}
                 <ArrowUpRight class="size-3" />
               </a>
             </div>
 
             <div v-if="detailUser.restaurant" class="space-y-2">
               <div class="flex justify-between text-sm">
-                <span class="text-muted-foreground text-xs">Name:</span>
+                <span class="text-muted-foreground text-xs">{{ $t('common.name') }}:</span>
                 <span class="font-medium text-foreground text-xs">{{ detailUser.restaurant.name }}</span>
               </div>
               <div class="flex justify-between text-sm">
-                <span class="text-muted-foreground text-xs">Slug:</span>
+                <span class="text-muted-foreground text-xs">{{ $t('settings.restaurantSlug') }}:</span>
                 <span class="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">{{ detailUser.restaurant.slug }}</span>
               </div>
               <div class="flex justify-between text-sm">
-                <span class="text-muted-foreground text-xs">Currency:</span>
+                <span class="text-muted-foreground text-xs">{{ $t('common.currency') }}:</span>
                 <span class="font-medium text-foreground text-xs">{{ detailUser.restaurant.defaultCurrency }}</span>
               </div>
 
@@ -1100,20 +948,20 @@
               <div class="grid grid-cols-3 gap-2 pt-2 border-t border-border/40 text-center">
                 <div class="p-2 rounded-lg bg-background border border-border/40">
                   <span class="text-lg font-bold text-foreground block">{{ detailUser.restaurant._count.categories }}</span>
-                  <span class="text-[10px] text-muted-foreground uppercase">Categories</span>
+                  <span class="text-[10px] text-muted-foreground uppercase">{{ $t('users.categories') }}</span>
                 </div>
                 <div class="p-2 rounded-lg bg-background border border-border/40">
                   <span class="text-lg font-bold text-foreground block">{{ detailUser.restaurant._count.menuItems }}</span>
-                  <span class="text-[10px] text-muted-foreground uppercase">Menu Items</span>
+                  <span class="text-[10px] text-muted-foreground uppercase">{{ $t('dashboard.menuItems') }}</span>
                 </div>
                 <div class="p-2 rounded-lg bg-background border border-border/40">
                   <span class="text-lg font-bold text-foreground block">{{ detailUser.restaurant._count.invoices }}</span>
-                  <span class="text-[10px] text-muted-foreground uppercase">Invoices</span>
+                  <span class="text-[10px] text-muted-foreground uppercase">{{ $t('users.invoices') }}</span>
                 </div>
               </div>
             </div>
             <div v-else class="text-xs text-muted-foreground py-2 text-center">
-              No restaurant associated with this account.
+              {{ $t('users.noRestaurantAssoc') }}
             </div>
           </div>
 
@@ -1122,7 +970,7 @@
             <div class="flex items-center justify-between">
               <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <ShieldCheck class="size-3.5 text-primary" />
-                Account Role
+                {{ $t('users.accountRole') }}
               </h4>
               <Badge
                 :variant="detailUser.role === 'ADMIN' ? 'default' : 'secondary'"
@@ -1139,20 +987,20 @@
               class="rounded-lg bg-muted/60 p-2.5 text-xs text-muted-foreground flex items-center gap-2 border border-border/40"
             >
               <ShieldAlert class="size-4 shrink-0 text-amber-500" />
-              <span>You cannot modify your own role to prevent locking yourself out of the Super-Admin panel.</span>
+              <span>{{ $t('users.selfLockoutNotice') }}</span>
             </div>
 
             <!-- Role Change Controls -->
             <div v-else class="space-y-2">
-              <Label class="text-xs">Change Role</Label>
+              <Label class="text-xs">{{ $t('users.changeRole') }}</Label>
               <div class="flex items-center gap-2">
                 <Select v-model="selectedRole">
                   <SelectTrigger class="h-9 flex-1 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="USER">User</SelectItem>
-                    <SelectItem value="ADMIN">ADMIN</SelectItem>  
+                    <SelectItem value="USER">{{ $t('users.roleUser') }}</SelectItem>
+                    <SelectItem value="ADMIN">{{ $t('users.roleAdmin') }}</SelectItem>  
                   </SelectContent>
                 </Select>
 
@@ -1163,7 +1011,7 @@
                   @click="handleRoleChangeRequest"
                 >
                   <Loader2 v-if="isChangingRole" class="size-3.5 animate-spin mr-1" />
-                  Apply
+                  {{ $t('common.apply') }}
                 </Button>
               </div>
 
@@ -1174,10 +1022,10 @@
               >
                 <p class="font-medium flex items-center gap-1">
                   <AlertTriangle class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                  Promoting to Super-Admin:
+                  {{ $t('users.superAdminWarning') }}
                 </p>
                 <p class="leading-relaxed">
-                  This grants Super-Admin panel access. By design, ADMIN accounts lose access to restaurant workspace features (Menu, Invoices, QR Generator, and Menu Design).
+                  {{ $t('users.superAdminWarningDesc') }}
                 </p>
               </div>
             </div>
@@ -1187,21 +1035,21 @@
           <div class="rounded-xl border border-border/60 p-4 space-y-3">
             <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
               <CreditCard class="size-3.5 text-primary" />
-              Subscription Tier
+              {{ $t('users.subscriptionTier') }}
             </h4>
 
             <div v-if="detailUser.role === 'ADMIN'" class="text-xs text-muted-foreground py-1">
-              Super-Admin accounts do not have tenant subscription plans.
+              {{ $t('users.adminNoTierNotice') }}
             </div>
 
             <div v-else class="space-y-3">
               <div class="flex items-center justify-between">
                 <div>
                   <p class="text-sm font-semibold text-foreground">
-                    Current Plan: <span class="text-primary">{{ detailUser.plan.name }}</span>
+                    {{ $t('billing.currentPlan') }}: <span class="text-primary">{{ detailUser.plan.name }}</span>
                   </p>
                   <p class="text-xs text-muted-foreground">
-                    ${{ detailUser.plan.price }} / month
+                    ${{ detailUser.plan.price }} {{ $t('plans.perMonth') }}
                   </p>
                 </div>
 
@@ -1216,7 +1064,7 @@
 
               <!-- Change Plan Dropdown -->
               <div class="pt-2 border-t border-border/40 space-y-2">
-                <Label class="text-xs">Change Plan</Label>
+                <Label class="text-xs">{{ $t('users.changePlan') }}</Label>
                 <div class="flex items-center gap-2">
                   <Select v-model="selectedNewPlan">
                     <SelectTrigger class="h-9 flex-1 text-xs">
@@ -1240,7 +1088,7 @@
                     @click="handlePlanUpdate"
                   >
                     <Loader2 v-if="adminStore.isUpdating" class="size-3.5 animate-spin mr-1" />
-                    Apply
+                    {{ $t('common.apply') }}
                   </Button>
                 </div>
               </div>
@@ -1251,12 +1099,12 @@
           <div class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 space-y-3 mt-auto">
             <h4 class="text-xs font-semibold uppercase tracking-wider text-destructive flex items-center gap-1.5">
               <AlertTriangle class="size-3.5" />
-              Account Administration
+              {{ $t('users.accountAdministration') }}
             </h4>
 
             <div class="flex flex-col gap-2">
               <div v-if="isSelf" class="text-xs text-muted-foreground text-center py-1">
-                Self-suspension and self-deletion are disabled on your active account.
+                {{ $t('users.selfActionNotice') }}
               </div>
               <template v-else>
                 <!-- Suspend / Reactivate Action with Confirmation Dialog -->
@@ -1270,7 +1118,7 @@
                     >
                       <ShieldAlert v-if="detailUser.status === 'ACTIVE'" class="size-3.5 mr-1.5" />
                       <ShieldCheck v-else class="size-3.5 mr-1.5" />
-                      {{ detailUser.status === 'ACTIVE' ? 'Suspend User Account' : 'Reactivate User Account' }}
+                      {{ detailUser.status === 'ACTIVE' ? $t('users.suspendAccount') : $t('users.reactivateAccount') }}
                     </Button>
                   </DialogTrigger>
                   <DialogContent class="sm:max-w-[420px]">
@@ -1289,7 +1137,7 @@
                     </DialogHeader>
                     <DialogFooter class="mt-3">
                       <Button variant="outline" size="sm" @click="statusDialogOpen = false">
-                        Cancel
+                        {{ $t('common.cancel') }}
                       </Button>
                       <Button
                         size="sm"
@@ -1298,42 +1146,31 @@
                         @click="handleStatusUpdate"
                       >
                         <Loader2 v-if="adminStore.isUpdating" class="size-3.5 animate-spin mr-1" />
-                        {{ detailUser.status === 'ACTIVE' ? 'Confirm Suspension' : 'Confirm Reactivation' }}
+                        {{ detailUser.status === 'ACTIVE' ? $t('users.confirmSuspension') : $t('users.confirmReactivation') }}
                       </Button>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
 
-                <!-- Delete User Action with AlertDialog (matching menu.vue pattern) -->
-                <AlertDialog>
-                  <AlertDialogTrigger as-child>
+                <ConfirmDialog
+                  :title="`Delete &quot;${detailUser.name}&quot;?`"
+                  :confirm-text="$t('common.delete')"
+                  :cancel-text="$t('common.cancel')"
+                  variant="destructive"
+                  @confirm="handleDeleteUser"
+                >
+                  <template #trigger>
                     <Button
                       variant="destructive"
                       size="sm"
                       class="w-full justify-center h-9 text-xs gap-1.5"
                     >
                       <Trash2 class="size-3.5" />
-                      Delete User
+                      {{ $t('users.deleteUser') }}
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete "{{ detailUser.name }}"?</AlertDialogTitle>
-                      <AlertDialogDescription class="text-xs leading-relaxed">
-                        Are you sure you want to delete this user? Their account will be soft-deleted, access revoked, and sessions terminated immediately.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        @click="handleDeleteUser"
-                      >
-                        Delete
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                  </template>
+                  Are you sure you want to delete this user? Their account will be soft-deleted, access revoked, and sessions terminated immediately.
+                </ConfirmDialog>
               </template>
             </div>
           </div>
@@ -1347,17 +1184,17 @@
         <DialogHeader>
           <DialogTitle class="flex items-center gap-2 text-amber-600 dark:text-amber-400">
             <AlertTriangle class="size-5" />
-            Grant Super-Admin Access?
+            {{ $t('users.superAdminWarning') }}
           </DialogTitle>
           <DialogDescription class="text-xs leading-relaxed mt-2">
             Are you sure you want to promote <strong>{{ detailUser?.name }}</strong> to <strong>ADMIN</strong>?
             <br /><br />
-            This gives full platform administration permissions. Admin accounts lose access to restaurant workspaces (Menu, Invoices, QR Generator, and Menu Design). Active sessions will be refreshed.
+            {{ $t('users.superAdminWarningDesc') }}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter class="mt-3">
           <Button variant="outline" size="sm" @click="roleConfirmDialogOpen = false">
-            Cancel
+            {{ $t('common.cancel') }}
           </Button>
           <Button
             size="sm"
@@ -1366,7 +1203,7 @@
             @click="executeRoleChange"
           >
             <Loader2 v-if="isChangingRole" class="size-3.5 animate-spin mr-1" />
-            Confirm Promotion
+            {{ $t('common.confirm') }}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1378,41 +1215,41 @@
         <DialogHeader>
           <DialogTitle class="flex items-center gap-2">
             <UserPlus class="size-5 text-primary" />
-            Create User Account
+            {{ $t('users.createUserAccount') }}
           </DialogTitle>
           <DialogDescription class="text-xs">
-            Add a new user directly to MenuGen Pro.
+            {{ $t('users.createUserDesc') }}
           </DialogDescription>
         </DialogHeader>
 
         <form @submit.prevent="handleCreateUser" class="space-y-4 py-2">
           <div class="space-y-1.5">
-            <Label class="text-xs font-medium">Full Name</Label>
+            <Label class="text-xs font-medium">{{ $t('users.fullName') }}</Label>
             <Input
               v-model="createForm.name"
-              placeholder="e.g. Sokha Chan"
+              :placeholder="$t('users.fullName')"
               class="h-9 text-xs"
               required
             />
           </div>
 
           <div class="space-y-1.5">
-            <Label class="text-xs font-medium">Email Address</Label>
+            <Label class="text-xs font-medium">{{ $t('users.emailAddress') }}</Label>
             <Input
               v-model="createForm.email"
               type="email"
-              placeholder="e.g. sokha@example.com"
+              :placeholder="$t('users.emailAddress')"
               class="h-9 text-xs"
               required
             />
           </div>
 
           <div class="space-y-1.5">
-            <Label class="text-xs font-medium">Password</Label>
+            <Label class="text-xs font-medium">{{ $t('account.newPassword') }}</Label>
             <Input
               v-model="createForm.password"
               type="password"
-              placeholder="Minimum 6 characters"
+              placeholder="••••••••"
               class="h-9 text-xs"
               required
               minlength="6"
@@ -1420,14 +1257,14 @@
           </div>
 
           <div class="space-y-1.5">
-            <Label class="text-xs font-medium">Account Role</Label>
+            <Label class="text-xs font-medium">{{ $t('users.accountRole') }}</Label>
             <Select v-model="createForm.role">
               <SelectTrigger class="h-9 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="USER">User</SelectItem>
-                <SelectItem value="ADMIN">ADMIN</SelectItem>  
+                <SelectItem value="USER">{{ $t('users.roleUser') }}</SelectItem>
+                <SelectItem value="ADMIN">{{ $t('users.roleAdmin') }}</SelectItem>  
               </SelectContent>
             </Select>
           </div>
@@ -1439,27 +1276,23 @@
           >
             <div class="flex items-center gap-1.5 font-semibold">
               <AlertTriangle class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>Super-Admin Access Warning</span>
+              <span>{{ $t('users.superAdminWarning') }}</span>
             </div>
             <p class="leading-relaxed">
-              Granting Super-Admin role provides full platform management access. Admin accounts do not have restaurant workspace features (Menu, Invoice Builder, QR Generator, and Menu Design).
+              {{ $t('users.superAdminWarningDesc') }}
             </p>
           </div>
 
           <!-- Optional restaurant name if USER -->
           <div v-if="createForm.role === 'USER'" class="space-y-1.5 pt-1">
             <div class="flex items-center justify-between">
-              <Label class="text-xs font-medium">Restaurant Name</Label>
-              <span class="text-[10px] text-muted-foreground uppercase">Optional</span>
+              <Label class="text-xs font-medium">{{ $t('settings.restaurantName') }}</Label>
             </div>
             <Input
               v-model="createForm.restaurantName"
-              placeholder="e.g. Angkor Bistro (optional)"
+              :placeholder="$t('settings.restaurantNamePlaceholder')"
               class="h-9 text-xs"
             />
-            <p class="text-[11px] text-muted-foreground">
-              If omitted, user can create their restaurant during their first login.
-            </p>
           </div>
 
           <DialogFooter class="pt-2">
@@ -1469,7 +1302,7 @@
               size="sm"
               @click="createDialogOpen = false"
             >
-              Cancel
+              {{ $t('common.cancel') }}
             </Button>
             <Button
               type="submit"
@@ -1478,7 +1311,7 @@
               :disabled="isCreatingUser"
             >
               <Loader2 v-if="isCreatingUser" class="size-3.5 animate-spin mr-1.5" />
-              Create User
+              {{ $t('users.createUser') }}
             </Button>
           </DialogFooter>
         </form>
@@ -1489,16 +1322,16 @@
     <Dialog v-model:open="planDialogOpen">
       <DialogContent class="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{{ isEditingPlan ? 'Edit Subscription Plan' : 'Create New Subscription Plan' }}</DialogTitle>
+          <DialogTitle>{{ isEditingPlan ? $t('plans.editPlanTitle') : $t('plans.createPlanTitle') }}</DialogTitle>
           <DialogDescription class="text-xs">
-            {{ isEditingPlan ? 'Update plan rates, limits, and visibility.' : 'Add a new pricing tier and assign feature quotas.' }}
+            {{ isEditingPlan ? $t('plans.editPlanDesc') : $t('plans.createPlanDesc') }}
           </DialogDescription>
         </DialogHeader>
 
         <div class="space-y-4 py-2">
           <!-- Name -->
           <div class="space-y-1.5">
-            <Label for="plan-name" class="text-xs">Plan Name <span class="text-destructive">*</span></Label>
+            <Label for="plan-name" class="text-xs">{{ $t('plans.planName') }} <span class="text-destructive">*</span></Label>
             <Input
               id="plan-name"
               v-model="planForm.name"
@@ -1510,7 +1343,7 @@
           <!-- Price & Billing Interval -->
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1.5">
-              <Label for="plan-price" class="text-xs">Price ($ USD) <span class="text-destructive">*</span></Label>
+              <Label for="plan-price" class="text-xs">{{ $t('plans.priceUsd') }} <span class="text-destructive">*</span></Label>
               <Input
                 id="plan-price"
                 v-model.number="planForm.price"
@@ -1522,14 +1355,14 @@
               />
             </div>
             <div class="space-y-1.5">
-              <Label for="plan-interval" class="text-xs">Billing Interval</Label>
+              <Label for="plan-interval" class="text-xs">{{ $t('plans.billingInterval') }}</Label>
               <Select v-model="planForm.billingInterval">
                 <SelectTrigger id="plan-interval" class="h-9 text-xs">
                   <SelectValue placeholder="month" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="month">Monthly</SelectItem>
-                  <SelectItem value="year">Yearly</SelectItem>
+                  <SelectItem value="month">{{ $t('plans.monthlyBilling') }}</SelectItem>
+                  <SelectItem value="year">{{ $t('plans.annualBilling') }}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1539,8 +1372,8 @@
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1.5">
               <Label for="plan-menu-items" class="text-xs">
-                Max Menu Items
-                <span class="text-[10px] text-muted-foreground font-normal">(-1 = unlimited)</span>
+                {{ $t('billing.menuItemsUsage') }}
+                <span class="text-[10px] text-muted-foreground font-normal">(-1 = {{ $t('common.unlimited') }})</span>
               </Label>
               <Input
                 id="plan-menu-items"
@@ -1553,8 +1386,8 @@
             </div>
             <div class="space-y-1.5">
               <Label for="plan-banner-slides" class="text-xs">
-                Max Banner Slides
-                <span class="text-[10px] text-muted-foreground font-normal">(-1 = unlimited)</span>
+                {{ $t('billing.bannerSlidesUsage') }}
+                <span class="text-[10px] text-muted-foreground font-normal">(-1 = {{ $t('common.unlimited') }})</span>
               </Label>
               <Input
                 id="plan-banner-slides"
@@ -1569,7 +1402,7 @@
 
           <!-- Description -->
           <div class="space-y-1.5">
-            <Label for="plan-description" class="text-xs">Description</Label>
+            <Label for="plan-description" class="text-xs">{{ $t('plans.description') }}</Label>
             <Textarea
               id="plan-description"
               v-model="planForm.description"
@@ -1582,9 +1415,9 @@
           <!-- Is Active Toggle -->
           <div class="flex items-center justify-between rounded-lg border border-border/60 p-3">
             <div class="space-y-0.5">
-              <Label class="text-xs font-medium cursor-pointer">Active Plan</Label>
+              <Label class="text-xs font-medium cursor-pointer">{{ $t('plans.activePlanToggle') }}</Label>
               <p class="text-[11px] text-muted-foreground">
-                When active, tenants can be subscribed or upgraded to this tier.
+                {{ $t('plans.activePlanToggleDesc') }}
               </p>
             </div>
             <Switch v-model:checked="planForm.isActive" />
@@ -1593,7 +1426,7 @@
           <!-- POS Invoicing Feature Toggle -->
           <div class="flex items-center justify-between rounded-lg border border-border/60 p-3">
             <div class="space-y-0.5">
-              <Label class="text-xs font-medium cursor-pointer">POS Invoicing</Label>
+              <Label class="text-xs font-medium cursor-pointer">{{ $t('billing.invoicingAccess') }}</Label>
               <p class="text-[11px] text-muted-foreground">
                 Enable POS invoice generation and receipt printing for this tier.
               </p>
@@ -1610,7 +1443,7 @@
             :disabled="isSavingPlan"
             @click="planDialogOpen = false"
           >
-            Cancel
+            {{ $t('common.cancel') }}
           </Button>
           <Button
             size="sm"
@@ -1619,63 +1452,43 @@
             @click="handleSavePlan"
           >
             <Loader2 v-if="isSavingPlan" class="size-3.5 animate-spin mr-1" />
-            {{ isEditingPlan ? 'Save Changes' : 'Create Plan' }}
+            {{ isEditingPlan ? $t('common.saveChanges') : $t('common.create') }}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
 
     <!-- ─── Delete Plan Alert Dialog ────────────────────────────────────── -->
-    <AlertDialog v-model:open="deletePlanDialogOpen">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete Subscription Plan?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Are you sure you want to permanently remove <strong>{{ planToDelete?.name }}</strong>? This action cannot be undone.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel :disabled="isDeletingPlan">Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            :disabled="isDeletingPlan"
-            @click="executeDeletePlan"
-          >
-            <Loader2 v-if="isDeletingPlan" class="size-3.5 animate-spin mr-1" />
-            Delete Plan
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      v-model:open="deletePlanDialogOpen"
+      :title="$t('plans.deletePlanTitle')"
+      :confirm-text="$t('plans.deletePlan')"
+      :cancel-text="$t('common.cancel')"
+      variant="destructive"
+      :loading="isDeletingPlan"
+      @confirm="executeDeletePlan"
+    >
+      Are you sure you want to permanently remove <strong>{{ planToDelete?.name }}</strong>? This action cannot be undone.
+    </ConfirmDialog>
 
     <!-- ─── Approve Upgrade Dialog ────────────────────────────────────────── -->
-    <AlertDialog :open="approveConfirmDialogOpen" @update:open="(val) => approveConfirmDialogOpen = val">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle class="flex items-center gap-2">
-            <CheckCircle2 class="size-5 text-primary" />
-            <span>Approve Upgrade Request</span>
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            Are you sure you want to approve the upgrade for
-            <strong class="text-foreground">{{ requestToApprove?.user?.name }}</strong>
-            ({{ requestToApprove?.restaurant?.name || 'Restaurant' }}) to the
-            <strong class="text-primary">{{ requestToApprove?.requestedPlan?.name }}</strong> plan?
-            This will immediately update the user's plan and entitlements.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel :disabled="isApprovingRequest">Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            class="bg-primary text-primary-foreground hover:bg-primary/90"
-            :disabled="isApprovingRequest"
-            @click.prevent="executeApproveRequest"
-          >
-            {{ isApprovingRequest ? 'Approving...' : 'Confirm & Upgrade' }}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      :open="approveConfirmDialogOpen"
+      :title="$t('users.requestsTitle')"
+      :confirm-text="isApprovingRequest ? $t('common.loading') : $t('users.approve')"
+      :cancel-text="$t('common.cancel')"
+      variant="default"
+      :loading="isApprovingRequest"
+      :icon="CheckCircle2"
+      @update:open="(val) => approveConfirmDialogOpen = val"
+      @confirm="executeApproveRequest"
+    >
+      Are you sure you want to approve the upgrade for
+      <strong class="text-foreground">{{ requestToApprove?.user?.name }}</strong>
+      ({{ requestToApprove?.restaurant?.name || 'Restaurant' }}) to the
+      <strong class="text-primary">{{ requestToApprove?.requestedPlan?.name }}</strong> plan?
+      This will immediately update the user's plan and entitlements.
+    </ConfirmDialog>
 
     <!-- ─── Reject Upgrade Dialog ─────────────────────────────────────────── -->
     <Dialog :open="rejectDialogOpen" @update:open="(val) => rejectDialogOpen = val">
@@ -1683,7 +1496,7 @@
         <DialogHeader>
           <DialogTitle class="text-destructive flex items-center gap-2">
             <XCircle class="size-5 text-destructive" />
-            <span>Reject Upgrade Request</span>
+            <span>{{ $t('users.reject') }}</span>
           </DialogTitle>
           <DialogDescription class="text-xs text-muted-foreground">
             Decline this upgrade request for
@@ -1705,7 +1518,7 @@
 
         <DialogFooter>
           <Button variant="ghost" size="sm" class="text-xs" :disabled="isRejectingRequest" @click="rejectDialogOpen = false">
-            Cancel
+            {{ $t('common.cancel') }}
           </Button>
           <Button
             variant="destructive"
@@ -1714,7 +1527,7 @@
             :disabled="isRejectingRequest"
             @click="executeRejectRequest"
           >
-            {{ isRejectingRequest ? 'Rejecting...' : 'Reject Request' }}
+            {{ isRejectingRequest ? $t('common.loading') : $t('users.reject') }}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1724,7 +1537,9 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import { StatCard, StatusBadge, ConfirmDialog, EmptyState } from '@/components/shared'
 import {
   Card,
   CardContent,
@@ -1762,17 +1577,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
-import {
   Users,
   CreditCard,
   UserPlus,
@@ -1797,7 +1601,6 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  QrCode,
 } from '@lucide/vue'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -1808,6 +1611,7 @@ import type { Plan, AdminUpgradeRequest } from '@/types/admin'
 
 const adminStore = useAdminStore()
 const authStore = useAuthStore()
+const { t, locale } = useI18n()
 
 const activeTab = ref<'users' | 'plans' | 'requests'>('users')
 const searchQueryInput = ref('')
@@ -2090,10 +1894,12 @@ async function handleDeleteUser() {
 }
 
 const plansBreakdownSubtitle = computed(() => {
-  if (!adminStore.plans.length) return 'Subscription tiers'
+  if (!adminStore.plans.length) return t('plans.title')
+  const yr = locale.value === 'km' ? 'ឆ្នាំ' : 'yr'
+  const mo = locale.value === 'km' ? 'ខែ' : 'mo'
   return adminStore.plans
     .filter((p) => p.isActive)
-    .map((p) => `${p.name} ($${p.price}/${p.billingInterval === 'year' ? 'yr' : 'mo'})`)
+    .map((p) => `${p.name} ($${p.price}/${p.billingInterval === 'year' ? yr : mo})`)
     .join(' • ')
 })
 

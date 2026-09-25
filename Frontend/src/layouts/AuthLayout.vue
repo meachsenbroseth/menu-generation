@@ -1,6 +1,10 @@
 <!-- layouts/AuthLayout.vue -->
 <template>
-  <div class="flex min-h-screen">
+  <div class="relative flex min-h-screen">
+    <div class="absolute top-4 right-4 z-10">
+      <LanguageSwitcher variant="compact" />
+    </div>
+
     <!-- Left: form -->
     <div class="flex w-full flex-col justify-center px-6 py-12 lg:w-1/2 lg:px-16">
       <div class="mx-auto flex w-full max-w-sm flex-col gap-8">
@@ -33,4 +37,5 @@
 
 <script setup lang="ts">
 import { Store, UtensilsCrossed } from '@lucide/vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 </script>

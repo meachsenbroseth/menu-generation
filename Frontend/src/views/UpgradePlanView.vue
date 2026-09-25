@@ -5,14 +5,14 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Upgrade Plan
+            {{ $t('billing.title') }}
           </h1>
           <Badge variant="outline" class="border-primary/40 bg-primary/10 text-xs font-semibold text-primary">
-            Subscription & Billing
+            {{ $t('plans.title') }}
           </Badge>
         </div>
         <p class="text-sm text-muted-foreground mt-1">
-          Review your current resource usage and upgrade your subscription to expand your restaurant's capacity.
+          {{ $t('billing.subtitle') }}
         </p>
       </div>
 
@@ -25,7 +25,7 @@
           @click="loadBillingData"
         >
           <RefreshCw class="size-3.5" :class="{ 'animate-spin': isLoading }" />
-          <span>Refresh</span>
+          <span>{{ $t('common.refresh') }}</span>
         </Button>
       </div>
     </div>
@@ -47,22 +47,22 @@
         <div>
           <div class="flex items-center gap-2">
             <h3 class="font-semibold text-sm sm:text-base">
-              {{ pendingRequest.status === 'AWAITING_PAYMENT' ? `Payment Pending for ${pendingRequest.requestedPlanName}` : `Upgrade to ${pendingRequest.requestedPlanName} Pending Approval` }}
+              {{ pendingRequest.status === 'AWAITING_PAYMENT' ? $t('billing.pendingBannerAwaitingPayment', { plan: pendingRequest.requestedPlanName }) : $t('billing.pendingBannerManualReview', { plan: pendingRequest.requestedPlanName }) }}
             </h3>
             <Badge
               variant="secondary"
               class="text-[10px] font-semibold uppercase"
               :class="pendingRequest.status === 'AWAITING_PAYMENT' ? 'bg-blue-500/20 text-blue-700 dark:text-blue-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'"
             >
-              {{ pendingRequest.status === 'AWAITING_PAYMENT' ? 'Awaiting Payment' : 'Pending' }}
+              {{ pendingRequest.status === 'AWAITING_PAYMENT' ? $t('common.pending') : $t('common.pending') }}
             </Badge>
           </div>
           <p class="text-xs sm:text-sm mt-1" :class="pendingRequest.status === 'AWAITING_PAYMENT' ? 'text-blue-900/80 dark:text-blue-200/80' : 'text-amber-900/80 dark:text-amber-200/80'">
             <template v-if="pendingRequest.status === 'AWAITING_PAYMENT'">
-              ABA PayWay QR generated on {{ formatDate(pendingRequest.createdAt) }}. Scan and pay to activate instantly.
+              ABA PayWay KHQR — {{ formatDate(pendingRequest.createdAt) }}
             </template>
             <template v-else>
-              Submitted on {{ formatDate(pendingRequest.createdAt) }}. Our Super-Admin will verify and apply your subscription plan shortly.
+              {{ formatDate(pendingRequest.createdAt) }}
             </template>
           </p>
           <p v-if="pendingRequest.note" class="text-xs text-muted-foreground mt-1 italic">
@@ -79,18 +79,27 @@
           @click="resumeAwaitingPayment"
         >
           <QrCode class="size-3.5" />
-          <span>Complete Payment</span>
+          <span>{{ $t('billing.completePayment') }}</span>
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          class="h-8 text-xs hover:bg-destructive/10 hover:text-destructive border-border/70"
-          :disabled="isCancelling"
-          @click="handleCancelRequest"
+        <ConfirmDialog
+          :title="pendingRequest.status === 'AWAITING_PAYMENT' ? $t('billing.cancelPayment') : $t('billing.cancelRequest')"
+          :description="pendingRequest.status === 'AWAITING_PAYMENT' ? 'Are you sure you want to cancel your pending payment? This will terminate the checkout session.' : 'Are you sure you want to cancel your upgrade request?'"
+          variant="destructive"
+          :loading="isCancelling"
+          @confirm="handleCancelRequest"
         >
-          <XCircle class="mr-1.5 size-3.5" />
-          <span>{{ pendingRequest.status === 'AWAITING_PAYMENT' ? 'Cancel Payment' : 'Cancel Request' }}</span>
-        </Button>
+          <template #trigger>
+            <Button
+              variant="outline"
+              size="sm"
+              class="h-8 text-xs hover:bg-destructive/10 hover:text-destructive border-border/70"
+              :disabled="isCancelling"
+            >
+              <XCircle class="mr-1.5 size-3.5" />
+              <span>{{ pendingRequest.status === 'AWAITING_PAYMENT' ? $t('billing.cancelPayment') : $t('billing.cancelRequest') }}</span>
+            </Button>
+          </template>
+        </ConfirmDialog>
       </div>
     </div>
 
@@ -100,20 +109,20 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <CardTitle class="text-base font-semibold flex items-center gap-2">
-              <span>Current Subscription:</span>
+              <span>{{ $t('billing.currentPlan') }}:</span>
               <span class="text-primary font-bold text-lg">{{ currentPlanName }}</span>
               <Badge variant="secondary" class="text-xs font-normal">
-                ${{ currentPlanPrice }} / month
+                ${{ currentPlanPrice }} {{ $t('plans.perMonth') }}
               </Badge>
             </CardTitle>
             <CardDescription class="text-xs mt-0.5">
-              Live capacity and quota consumption for your restaurant.
+              {{ $t('billing.liveCapacity') }}
             </CardDescription>
           </div>
 
           <div v-if="isAtAnyLimit" class="flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 px-3 py-1.5 rounded-lg border border-amber-500/20">
             <AlertCircle class="size-4 shrink-0" />
-            <span>Limit reached. Upgrade recommended to add more items.</span>
+            <span>{{ $t('billing.limitReachedBanner') }}</span>
           </div>
         </div>
       </CardHeader>
@@ -124,12 +133,12 @@
           <div class="flex items-center justify-between text-xs">
             <span class="font-medium text-foreground flex items-center gap-1.5">
               <UtensilsCrossed class="size-4 text-primary" />
-              Menu Items
+              {{ $t('billing.menuItemsUsage') }}
             </span>
             <span class="font-semibold text-muted-foreground">
               <span class="text-foreground">{{ usage.menuItemCount }}</span>
               /
-              <span>{{ usage.maxMenuItems === -1 ? 'Unlimited' : usage.maxMenuItems }}</span>
+              <span>{{ usage.maxMenuItems === -1 ? $t('common.unlimited') : usage.maxMenuItems }}</span>
             </span>
           </div>
 
@@ -144,13 +153,13 @@
 
           <p class="text-[11px] text-muted-foreground">
             <template v-if="usage.maxMenuItems === -1">
-              Unlimited menu items permitted on your tier.
+              {{ $t('billing.unlimitedMenuItemsPermitted') }}
             </template>
             <template v-else-if="usage.menuItemCount >= usage.maxMenuItems">
-              <span class="text-destructive font-medium">Capacity full (100%).</span> New menu items are blocked until you upgrade.
+              <span class="text-destructive font-medium">{{ $t('billing.capacityFullBlocked') }}</span>
             </template>
             <template v-else>
-              {{ usage.maxMenuItems - usage.menuItemCount }} menu item slots remaining.
+              {{ $t('billing.slotsRemaining', { count: usage.maxMenuItems - usage.menuItemCount }) }}
             </template>
           </p>
         </div>
@@ -160,12 +169,12 @@
           <div class="flex items-center justify-between text-xs">
             <span class="font-medium text-foreground flex items-center gap-1.5">
               <Image class="size-4 text-primary" />
-              Banner Slides
+              {{ $t('billing.bannerSlidesUsage') }}
             </span>
             <span class="font-semibold text-muted-foreground">
               <span class="text-foreground">{{ usage.bannerSlideCount }}</span>
               /
-              <span>{{ usage.maxBannerSlides === -1 ? 'Unlimited' : usage.maxBannerSlides }}</span>
+              <span>{{ usage.maxBannerSlides === -1 ? $t('common.unlimited') : usage.maxBannerSlides }}</span>
             </span>
           </div>
 
@@ -180,13 +189,13 @@
 
           <p class="text-[11px] text-muted-foreground">
             <template v-if="usage.maxBannerSlides === -1">
-              Unlimited promotional slides permitted.
+              {{ $t('billing.unlimitedSlidesPermitted') }}
             </template>
             <template v-else-if="usage.bannerSlideCount >= usage.maxBannerSlides">
-              <span class="text-destructive font-medium">Banner limit reached.</span> Deactivate or upgrade to add more slides.
+              <span class="text-destructive font-medium">{{ $t('billing.bannerLimitReachedNotice') }}</span>
             </template>
             <template v-else>
-              {{ usage.maxBannerSlides - usage.bannerSlideCount }} promotional banner slots remaining.
+              {{ $t('billing.bannerSlotsRemaining', { count: usage.maxBannerSlides - usage.bannerSlideCount }) }}
             </template>
           </p>
         </div>
@@ -197,10 +206,10 @@
     <div class="space-y-4">
       <div class="flex flex-col gap-1">
         <h2 class="text-xl font-bold tracking-tight text-foreground">
-          Available Subscription Tiers
+          {{ $t('plans.availableTiers') }}
         </h2>
         <p class="text-xs sm:text-sm text-muted-foreground">
-          Compare plan features and choose the tier that scales with your business needs.
+          {{ $t('plans.comparePlansDesc') }}
         </p>
       </div>
 
@@ -222,6 +231,15 @@
         <Card
           v-for="plan in sortedPlans"
           :key="plan.id"
+          v-memo="[
+            plan.id,
+            plan.price,
+            isCurrentPlan(plan),
+            isLowerPlan(plan),
+            pendingRequest?.requestedPlanId,
+            pendingRequest?.status,
+            locale
+          ]"
           class="flex flex-col justify-between transition-all duration-200 border-2"
           :class="getPlanCardClasses(plan)"
         >
@@ -238,35 +256,35 @@
                   v-if="isCurrentPlan(plan)"
                   class="bg-primary text-primary-foreground text-xs font-semibold px-2 py-0.5"
                 >
-                  Current Plan
+                  {{ $t('plans.currentPlanBadge') }}
                 </Badge>
                 <Badge
                   v-else-if="pendingRequest && pendingRequest.requestedPlanId === plan.id && pendingRequest.status === 'AWAITING_PAYMENT'"
                   variant="secondary"
                   class="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 text-xs font-medium"
                 >
-                  Awaiting Payment
+                  {{ $t('billing.checkoutBadge') }}
                 </Badge>
                 <Badge
                   v-else-if="pendingRequest && pendingRequest.requestedPlanId === plan.id"
                   variant="secondary"
                   class="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs font-medium"
                 >
-                  Pending Review
+                  {{ $t('common.pending') }}
                 </Badge>
                 <Badge
                   v-else-if="plan.price > 0"
                   variant="outline"
                   class="border-primary/40 bg-primary/5 text-primary text-[11px]"
                 >
-                  Popular
+                  {{ $t('common.popular') }}
                 </Badge>
                 <Badge
                   v-else
                   variant="secondary"
                   class="text-[11px] font-normal"
                 >
-                  Free Tier
+                  {{ $t('common.freeTier') }}
                 </Badge>
               </div>
 
@@ -286,14 +304,14 @@
                 </span>
               </div>
               <p class="text-[11px] text-muted-foreground mt-0.5">
-                {{ plan.price === 0 ? 'Forever free testing tier' : 'Billed monthly • Cancel or upgrade anytime' }}
+                {{ plan.price === 0 ? $t('plans.foreverFree') : $t('plans.billedMonthly') }}
               </p>
             </div>
 
             <!-- Features Checklist -->
             <CardContent class="pt-5 pb-6">
               <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-                Plan Entitlements
+                {{ $t('plans.planEntitlements') }}
               </div>
               <ul class="space-y-2.5 text-xs text-foreground">
                 <!-- Menu Items Limit -->
@@ -303,9 +321,9 @@
                   </div>
                   <span>
                     <strong class="font-semibold text-foreground">
-                      {{ plan.maxMenuItems === -1 ? 'Unlimited' : plan.maxMenuItems }}
+                      {{ plan.maxMenuItems === -1 ? $t('common.unlimited') : plan.maxMenuItems }}
                     </strong>
-                    Menu Items
+                    {{ $t('plans.menuItemsFeature') }}
                   </span>
                 </li>
 
@@ -316,9 +334,9 @@
                   </div>
                   <span>
                     <strong class="font-semibold text-foreground">
-                      {{ plan.maxBannerSlides === -1 ? 'Unlimited' : plan.maxBannerSlides }}
+                      {{ plan.maxBannerSlides === -1 ? $t('common.unlimited') : plan.maxBannerSlides }}
                     </strong>
-                    Hero Banner Slides
+                    {{ $t('plans.bannerSlidesFeature') }}
                   </span>
                 </li>
 
@@ -327,7 +345,7 @@
                   <div class="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <Check class="size-3" />
                   </div>
-                  <span>Public QR Menu (<code class="text-[11px] bg-muted px-1 rounded">/m/:slug</code>)</span>
+                  <span>{{ $t('plans.publicQrMenuFeature') }} (<code class="text-[11px] bg-muted px-1 rounded">/m/:slug</code>)</span>
                 </li>
 
                 <!-- Dual Currency -->
@@ -335,7 +353,7 @@
                   <div class="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <Check class="size-3" />
                   </div>
-                  <span>Dual Currency (USD + KHR Auto Sync)</span>
+                  <span>{{ $t('plans.dualCurrencyFeature') }}</span>
                 </li>
 
                 <!-- POS Invoicing & Receipt -->
@@ -349,7 +367,7 @@
                   >
                     <Check class="size-3" />
                   </div>
-                  <span>POS Invoicing & Print-Ready Receipts</span>
+                  <span>{{ $t('plans.posInvoicingFeature') }}</span>
                 </li>
 
                 <!-- QR Table Features (Grow Tier) -->
@@ -363,7 +381,7 @@
                   >
                     <Check class="size-3" />
                   </div>
-                  <span>Batch QR Code Generation (up to 50 tables)</span>
+                  <span>{{ $t('plans.batchQrFeature') }}</span>
                 </li>
 
                 <!-- Priority Support -->
@@ -377,7 +395,7 @@
                   >
                     <Check class="size-3" />
                   </div>
-                  <span>Priority Restaurant Support</span>
+                  <span>{{ $t('plans.prioritySupportFeature') }}</span>
                 </li>
               </ul>
             </CardContent>
@@ -393,7 +411,7 @@
               class="w-full h-10 gap-1.5 text-xs font-semibold bg-muted/30 border-primary/30 text-primary"
             >
               <BadgeCheck class="size-4 text-primary" />
-              <span>Active Plan</span>
+              <span>{{ $t('plans.currentPlanBadge') }}</span>
             </Button>
 
             <!-- 2. Awaiting Payment for this plan -->
@@ -404,7 +422,7 @@
               @click="resumeAwaitingPayment"
             >
               <QrCode class="size-4" />
-              <span>Complete ABA Payment</span>
+              <span>{{ $t('billing.completePayment') }}</span>
             </Button>
 
             <!-- 3. Pending Request for This Plan -->
@@ -415,7 +433,7 @@
               class="w-full h-10 gap-1.5 text-xs font-semibold border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
             >
               <Clock class="size-4 animate-pulse" />
-              <span>Pending Admin Approval</span>
+              <span>{{ $t('common.pending') }}</span>
             </Button>
 
             <!-- 4. Lower Plan Tier (Hidden/Disabled) -->
@@ -425,7 +443,7 @@
               disabled
               class="w-full h-10 text-xs text-muted-foreground/60 border border-dashed border-border/60 cursor-not-allowed"
             >
-              <span>Current plan includes these features</span>
+              <span>{{ $t('plans.downgradeNotSupported') }}</span>
             </Button>
 
             <!-- 5. Upgrade Target (Higher Plan) -->
@@ -437,7 +455,7 @@
             >
               <Sparkles class="size-3.5" />
               <span>
-                {{ pendingRequest ? `Switch Request to ${plan.name}` : `Upgrade to ${plan.name}` }}
+                {{ $t('plans.upgradeNow', { plan: plan.name }) }}
               </span>
             </Button>
           </CardFooter>
@@ -451,10 +469,10 @@
         <DialogHeader>
           <DialogTitle class="flex items-center gap-2 text-lg">
             <Sparkles class="size-5 text-primary" />
-            <span>Upgrade to {{ selectedTargetPlan?.name }}</span>
+            <span>{{ $t('plans.upgradeToPlan', { plan: selectedTargetPlan?.name }) }}</span>
           </DialogTitle>
           <DialogDescription class="text-xs text-muted-foreground">
-            Confirm your subscription change before proceeding to checkout.
+            {{ $t('plans.confirmUpgradeDesc') }}
           </DialogDescription>
         </DialogHeader>
 
@@ -462,23 +480,23 @@
           <!-- Summary card inside dialog -->
           <div class="rounded-lg border border-border/70 bg-muted/20 p-4 space-y-2">
             <div class="flex items-center justify-between text-xs">
-              <span class="text-muted-foreground">Target Plan:</span>
+              <span class="text-muted-foreground">{{ $t('plans.targetPlan') }}</span>
               <span class="font-bold text-foreground">{{ selectedTargetPlan.name }}</span>
             </div>
             <div class="flex items-center justify-between text-xs">
-              <span class="text-muted-foreground">Monthly Fee:</span>
+              <span class="text-muted-foreground">{{ $t('plans.monthlyFee') }}</span>
               <span class="font-semibold text-foreground">${{ selectedTargetPlan.price }} / {{ selectedTargetPlan.billingInterval || 'month' }}</span>
             </div>
             <div class="flex items-center justify-between text-xs">
-              <span class="text-muted-foreground">Capacity:</span>
+              <span class="text-muted-foreground">{{ $t('plans.capacity') }}</span>
               <span class="font-semibold text-primary">
-                {{ selectedTargetPlan.maxMenuItems === -1 ? 'Unlimited items' : `${selectedTargetPlan.maxMenuItems} items` }} • {{ selectedTargetPlan.maxBannerSlides }} slides
+                {{ selectedTargetPlan.maxMenuItems === -1 ? $t('plans.unlimitedItems') : $t('plans.itemsCountStr', { count: selectedTargetPlan.maxMenuItems }) }} • {{ $t('plans.slidesCountStr', { count: selectedTargetPlan.maxBannerSlides }) }}
               </span>
             </div>
           </div>
 
           <p class="text-xs text-muted-foreground leading-relaxed">
-            Clicking <strong>Continue to Pay</strong> will generate your official ABA KHQR code on a dedicated full-page checkout. You can scan with ABA Mobile or any KHQR banking app to activate instantly.
+            {{ $t('plans.khqrCheckoutDesc') }}
           </p>
         </div>
 
@@ -490,7 +508,7 @@
             :disabled="isSubmittingPay"
             @click="isDialogOpen = false"
           >
-            Cancel
+            {{ $t('common.cancel') }}
           </Button>
           <Button
             type="button"
@@ -500,7 +518,7 @@
           >
             <RefreshCw v-if="isSubmittingPay" class="size-3.5 animate-spin" />
             <Sparkles v-else class="size-3.5" />
-            <span>{{ isSubmittingPay ? 'Preparing Checkout...' : 'Continue to Pay' }}</span>
+            <span>{{ isSubmittingPay ? $t('plans.preparingCheckout') : $t('plans.continueToPay') }}</span>
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -511,7 +529,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import { ConfirmDialog } from '@/components/shared'
 import {
   Card,
   CardHeader,
@@ -553,6 +573,7 @@ import type {
 } from '@/types/upgrade'
 
 const router = useRouter()
+const { locale } = useI18n()
 
 // ─── Reactive State ──────────────────────────────────────────────────────────
 const isLoading = ref(false)
@@ -716,10 +737,6 @@ function resumeAwaitingPayment() {
 async function handleCancelRequest() {
   if (!pendingRequest.value) return
   const isAwaitingPayment = pendingRequest.value.status === 'AWAITING_PAYMENT'
-  const confirmMsg = isAwaitingPayment
-    ? 'Are you sure you want to cancel your pending payment? This will terminate the checkout session.'
-    : 'Are you sure you want to cancel your upgrade request?'
-  if (!confirm(confirmMsg)) return
 
   isCancelling.value = true
   try {

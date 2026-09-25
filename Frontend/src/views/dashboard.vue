@@ -4,9 +4,9 @@
     <!-- Header -->
     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">Dashboard</h1>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ $t('dashboard.title') }}</h1>
         <p class="text-sm text-muted-foreground">
-          Overview of your restaurant's daily sales, menu catalog, and recent orders.
+          {{ $t('dashboard.subtitle') }}
         </p>
       </div>
 
@@ -16,16 +16,16 @@
           size="sm"
           class="h-9 gap-1.5"
           :disabled="isLoading"
-          aria-label="Refresh dashboard data"
+          :aria-label="$t('dashboard.refresh')"
           @click="loadDashboard"
         >
           <RefreshCw class="size-3.5" :class="{ 'animate-spin': isLoading }" />
-          <span>Refresh</span>
+          <span>{{ $t('common.refresh') }}</span>
         </Button>
         <Button as-child size="sm" class="h-9 gap-1.5 shadow-xs">
           <RouterLink to="/invoice">
             <Receipt class="size-3.5" />
-            <span>Open POS</span>
+            <span>{{ $t('dashboard.openPos') }}</span>
           </RouterLink>
         </Button>
       </div>
@@ -42,7 +42,7 @@
         <span>{{ error }}</span>
       </div>
       <Button variant="outline" size="sm" class="h-8 border-destructive/30 hover:bg-destructive/20" @click="loadDashboard">
-        Retry
+        {{ $t('common.retry') }}
       </Button>
     </div>
 
@@ -50,16 +50,7 @@
     <div v-if="isLoading" class="flex flex-col gap-6" aria-busy="true" aria-label="Loading dashboard">
       <!-- 4 Stat Cards Skeletons -->
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card v-for="i in 4" :key="i">
-          <CardHeader class="flex flex-row items-center justify-between pb-2 space-y-0">
-            <Skeleton class="h-4 w-24" />
-            <Skeleton class="size-8 rounded-lg" />
-          </CardHeader>
-          <CardContent class="flex flex-col gap-1.5">
-            <Skeleton class="h-7 w-28" />
-            <Skeleton class="h-3.5 w-36" />
-          </CardContent>
-        </Card>
+        <StatCard v-for="i in 4" :key="i" title="" loading />
       </div>
 
       <!-- Trend Chart & Top Items Skeletons -->
@@ -117,21 +108,21 @@
               <div class="flex size-8 items-center justify-center rounded-lg bg-primary/10">
                 <Sparkles class="size-4 text-primary" />
               </div>
-              <h2 class="text-base font-semibold text-foreground">Welcome to MenuGen Pro!</h2>
+              <h2 class="text-base font-semibold text-foreground">{{ $t('dashboard.welcomeTitle') }}</h2>
             </div>
             <p class="text-sm text-muted-foreground">
-              Ready to add more flavor? Create your first categories and dishes to start taking customer orders.
+              {{ $t('dashboard.welcomeDesc') }}
             </p>
           </div>
           <div class="flex shrink-0 items-center gap-2">
             <Button as-child size="sm">
               <RouterLink to="/menu">
                 <Plus class="mr-1.5 size-4" />
-                Add Menu Items
+                {{ $t('dashboard.addMenuItems') }}
               </RouterLink>
             </Button>
             <Button as-child variant="outline" size="sm">
-              <RouterLink to="/settings">Settings</RouterLink>
+              <RouterLink to="/settings">{{ $t('nav.settings') }}</RouterLink>
             </Button>
           </div>
         </CardContent>
@@ -140,80 +131,44 @@
       <!-- Stat Cards Row -->
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <!-- Card 1: Today's Revenue -->
-        <Card class="stat-card group overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-          <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-500/0 via-emerald-500/60 to-emerald-500/0 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
-          <CardHeader class="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle class="text-sm font-medium text-muted-foreground">Today's Revenue</CardTitle>
-            <div class="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 transition-transform duration-200 group-hover:scale-110 dark:text-emerald-400">
-              <CircleDollarSign class="size-5" />
-            </div>
-          </CardHeader>
-          <CardContent class="space-y-1">
-            <div class="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              ${{ summary.todayRevenueUsd.toFixed(2) }}
-            </div>
-            <p class="text-xs font-medium text-muted-foreground tabular-nums">
-              {{ formatKhr(summary.todayRevenueKhr) }} KHR
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          :title="$t('dashboard.revenueToday')"
+          :value="`$${summary.todayRevenueUsd.toFixed(2)}`"
+          :subtitle="`${formatKhr(summary.todayRevenueKhr)} KHR`"
+          :icon="CircleDollarSign"
+          icon-color="emerald"
+          accent-hover
+        />
 
         <!-- Card 2: Today's Orders -->
-        <Card class="stat-card group overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-          <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-blue-500/0 via-blue-500/60 to-blue-500/0 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
-          <CardHeader class="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle class="text-sm font-medium text-muted-foreground">Today's Orders</CardTitle>
-            <div class="flex size-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 transition-transform duration-200 group-hover:scale-110 dark:text-blue-400">
-              <Receipt class="size-5" />
-            </div>
-          </CardHeader>
-          <CardContent class="space-y-1">
-            <div class="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {{ summary.todayInvoiceCount }}
-            </div>
-            <p class="text-xs font-medium text-muted-foreground">
-              {{ summary.todayInvoiceCount === 1 ? '1 completed invoice' : `${summary.todayInvoiceCount} completed invoices` }}
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          :title="$t('dashboard.invoicesToday')"
+          :value="summary.todayInvoiceCount"
+          :subtitle="summary.todayInvoiceCount === 1 ? `1 ${$t('dashboard.status')}` : `${summary.todayInvoiceCount} ${$t('dashboard.invoicesToday')}`"
+          :icon="Receipt"
+          icon-color="blue"
+          accent-hover
+        />
 
         <!-- Card 3: Total Menu Items -->
-        <Card class="stat-card group overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-          <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-500/0 via-amber-500/60 to-amber-500/0 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
-          <CardHeader class="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle class="text-sm font-medium text-muted-foreground">Menu Items</CardTitle>
-            <div class="flex size-9 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 transition-transform duration-200 group-hover:scale-110 dark:text-amber-400">
-              <Utensils class="size-5" />
-            </div>
-          </CardHeader>
-          <CardContent class="space-y-1">
-            <div class="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {{ summary.totalMenuItems }}
-            </div>
-            <p class="text-xs font-medium text-muted-foreground">
-              Across {{ summary.totalCategories }} {{ summary.totalCategories === 1 ? 'category' : 'categories' }}
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          :title="$t('dashboard.menuItems')"
+          :value="summary.totalMenuItems"
+          :subtitle="`${summary.totalCategories} ${$t('menu.categories')}`"
+          :icon="Utensils"
+          icon-color="amber"
+          accent-hover
+        />
 
         <!-- Card 4: Categories -->
-        <Card class="stat-card group overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-          <div class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-purple-500/0 via-purple-500/60 to-purple-500/0 opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
-          <CardHeader class="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle class="text-sm font-medium text-muted-foreground">Categories</CardTitle>
-            <div class="flex size-9 items-center justify-center rounded-lg bg-purple-500/10 text-purple-600 transition-transform duration-200 group-hover:scale-110 dark:text-purple-400">
-              <Layers class="size-5" />
-            </div>
-          </CardHeader>
-          <CardContent class="space-y-1">
-            <div class="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {{ summary.totalCategories }}
-            </div>
-            <p class="text-xs font-medium text-muted-foreground">
-              Organized sections
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          :title="$t('menu.categories')"
+          :value="summary.totalCategories"
+          :subtitle="$t('dashboard.activeItems')"
+          :icon="Layers"
+          icon-color="purple"
+          accent-hover
+        />
       </div>
 
       <!-- Main Row: 7-Day Revenue Trend Chart & Top Selling Items -->
@@ -222,8 +177,8 @@
         <Card class="flex flex-col justify-between lg:col-span-4">
           <CardHeader class="flex flex-row items-center justify-between gap-4 pb-4">
             <div>
-              <CardTitle>Revenue Trend</CardTitle>
-              <CardDescription>Daily sales performance for the last 7 days</CardDescription>
+              <CardTitle>{{ $t('dashboard.salesTrend') }}</CardTitle>
+              <CardDescription>{{ $t('dashboard.salesTrendSubtitle') }}</CardDescription>
             </div>
             <!-- Currency Toggle -->
             <div
@@ -322,12 +277,12 @@
               <div class="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <TrendingUp class="size-5" />
               </div>
-              <p class="text-sm font-medium text-foreground">No sales recorded yet this week</p>
+              <p class="text-sm font-medium text-foreground">{{ $t('dashboard.noSalesToday') }}</p>
               <p class="max-w-xs text-xs text-muted-foreground">
-                Once orders are created via the POS or public menu, your daily sales trend will appear here.
+                {{ $t('dashboard.salesTrendSubtitle') }}
               </p>
               <Button as-child variant="outline" size="sm" class="mt-2">
-                <RouterLink to="/invoice">Open POS</RouterLink>
+                <RouterLink to="/invoice">{{ $t('dashboard.openPos') }}</RouterLink>
               </Button>
             </div>
           </CardContent>
@@ -338,8 +293,8 @@
           <CardHeader class="pb-3">
             <div class="flex items-center justify-between">
               <div>
-                <CardTitle>Top Selling Dishes</CardTitle>
-                <CardDescription>Most popular items in the last 30 days</CardDescription>
+                <CardTitle>{{ $t('dashboard.topSelling') }}</CardTitle>
+                <CardDescription>{{ $t('dashboard.topSellingSubtitle') }}</CardDescription>
               </div>
               <div class="flex size-8 items-center justify-center rounded-lg bg-amber-500/10">
                 <Flame class="size-4 text-amber-500" />
@@ -352,6 +307,7 @@
               <div
                 v-for="(item, index) in summary.topItems"
                 :key="item.id"
+                v-memo="[item.id, item.quantitySold, item.totalRevenueUsd, locale]"
                 class="group flex items-center justify-between rounded-md py-2.5 pr-2 transition-colors first:pt-0 last:pb-0 hover:bg-muted/40"
               >
                 <div class="flex items-center gap-3 overflow-hidden pr-2">
@@ -391,7 +347,7 @@
                 <!-- Quantity and Revenue -->
                 <div class="shrink-0 text-right">
                   <Badge variant="secondary" class="text-xs font-medium tabular-nums">
-                    {{ item.quantitySold }} sold
+                    {{ item.quantitySold }}
                   </Badge>
                   <p class="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                     ${{ item.totalRevenueUsd.toFixed(2) }}
@@ -401,18 +357,13 @@
             </div>
 
             <!-- Empty Top Items State -->
-            <div
+            <EmptyState
               v-else
-              class="flex h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/60 p-6 text-center"
-            >
-              <div class="flex size-10 items-center justify-center rounded-full bg-muted">
-                <Utensils class="size-5 text-muted-foreground" />
-              </div>
-              <p class="text-sm font-medium text-foreground">No dishes sold yet</p>
-              <p class="text-xs text-muted-foreground">
-                Items ordered in the POS will rank here by total quantity sold.
-              </p>
-            </div>
+              :title="$t('dashboard.noTopItems')"
+              :description="$t('dashboard.topSellingSubtitle')"
+              :icon="Utensils"
+              class="h-48 border border-dashed border-border/60 rounded-lg p-6 py-6"
+            />
           </CardContent>
         </Card>
       </div>
@@ -421,12 +372,12 @@
       <Card>
         <CardHeader class="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Recent Orders</CardTitle>
-            <CardDescription>Latest completed invoices from your POS</CardDescription>
+            <CardTitle>{{ $t('dashboard.recentInvoices') }}</CardTitle>
+            <CardDescription>{{ $t('dashboard.recentInvoicesSubtitle') }}</CardDescription>
           </div>
           <Button as-child variant="ghost" size="sm" class="gap-1 text-xs">
             <RouterLink to="/invoice">
-              <span>View POS</span>
+              <span>{{ $t('dashboard.viewAll') }}</span>
               <ArrowUpRight class="size-3.5" />
             </RouterLink>
           </Button>
@@ -437,17 +388,18 @@
             <table class="w-full text-left text-sm">
               <thead class="border-b border-border/60 text-xs text-muted-foreground">
                 <tr>
-                  <th class="pb-3 font-medium">Invoice #</th>
-                  <th class="pb-3 font-medium">Date & Time</th>
-                  <th class="pb-3 font-medium">Payment</th>
-                  <th class="pb-3 font-medium">Table / Server</th>
-                  <th class="pb-3 text-right font-medium">Total</th>
+                  <th class="pb-3 font-medium">{{ $t('dashboard.invoiceNo') }}</th>
+                  <th class="pb-3 font-medium">{{ $t('dashboard.date') }}</th>
+                  <th class="pb-3 font-medium">{{ $t('dashboard.paymentMethod') }}</th>
+                  <th class="pb-3 font-medium">{{ $t('dashboard.table') }}</th>
+                  <th class="pb-3 text-right font-medium">{{ $t('dashboard.total') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-border/40">
                 <tr
                   v-for="invoice in summary.recentInvoices"
                   :key="invoice.id"
+                  v-memo="[invoice.id, invoice.status, invoice.paymentMethod, invoice.totalUsd, invoice.totalKhr, locale]"
                   class="group transition-colors hover:bg-muted/40"
                 >
                   <td class="py-3">
@@ -459,16 +411,15 @@
                     {{ invoice.date || formatDate(invoice.createdAt) }}
                   </td>
                   <td class="py-3">
-                    <Badge
-                      variant="outline"
-                      class="text-[11px] font-medium uppercase tracking-wider"
-                      :class="getPaymentMethodClass(invoice.paymentMethod)"
-                    >
-                      {{ invoice.paymentMethod }}
-                    </Badge>
+                    <StatusBadge
+                      :status="invoice.paymentMethod"
+                      :label="invoice.paymentMethod"
+                      :dot="false"
+                      class="text-[11px] uppercase tracking-wider"
+                    />
                   </td>
                   <td class="py-3 text-xs text-muted-foreground">
-                    <span v-if="invoice.tableNumber">Table {{ invoice.tableNumber }}</span>
+                    <span v-if="invoice.tableNumber">{{ $t('dashboard.tableNumber', { table: invoice.tableNumber }) }}</span>
                     <span v-if="invoice.tableNumber && invoice.serverName"> · </span>
                     <span v-if="invoice.serverName">{{ invoice.serverName }}</span>
                     <span v-if="!invoice.tableNumber && !invoice.serverName">-</span>
@@ -487,21 +438,19 @@
           </div>
 
           <!-- Empty Recent Invoices -->
-          <div
+          <EmptyState
             v-else
-            class="flex flex-col items-center justify-center gap-2 py-10 text-center"
+            :title="$t('dashboard.noRecentInvoices')"
+            :description="$t('dashboard.startFirstInvoice')"
+            :icon="Receipt"
+            class="py-10"
           >
-            <div class="flex size-12 items-center justify-center rounded-full bg-muted">
-              <Receipt class="size-6 text-muted-foreground" />
-            </div>
-            <p class="text-sm font-medium text-foreground">No orders generated yet</p>
-            <p class="max-w-xs text-xs text-muted-foreground">
-              When you checkout orders using the POS builder, receipts and invoices will be logged here.
-            </p>
-            <Button as-child size="sm" class="mt-2">
-              <RouterLink to="/invoice">Go to POS</RouterLink>
-            </Button>
-          </div>
+            <template #action>
+              <Button as-child size="sm" class="mt-2">
+                <RouterLink to="/invoice">{{ $t('dashboard.openPos') }}</RouterLink>
+              </Button>
+            </template>
+          </EmptyState>
         </CardContent>
       </Card>
     </div>
@@ -511,6 +460,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { StatCard, StatusBadge, EmptyState } from '@/components/shared'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -531,6 +482,7 @@ import {
 import { fetchDashboardSummary } from '@/api/dashboard'
 import type { DashboardSummary, DayRevenue } from '@/types/dashboard'
 
+const { t, locale } = useI18n()
 const isLoading = ref(true)
 const error = ref('')
 const summary = ref<DashboardSummary | null>(null)
@@ -548,19 +500,6 @@ function formatDate(isoString: string) {
     minute: '2-digit',
     hour12: false,
   })
-}
-
-function getPaymentMethodClass(method: string) {
-  switch (method?.toLowerCase()) {
-    case 'khqr':
-      return 'border-blue-500/30 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-    case 'cash':
-      return 'border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-    case 'card':
-      return 'border-purple-500/30 bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300'
-    default:
-      return 'border-muted text-muted-foreground'
-  }
 }
 
 // --- Chart calculations ---
@@ -606,7 +545,7 @@ async function loadDashboard() {
     summary.value = await fetchDashboardSummary()
   } catch (err: any) {
     console.error('Failed to load dashboard summary:', err)
-    error.value = err?.response?.data?.message || 'Failed to load dashboard data. Please try again.'
+    error.value = err?.response?.data?.message || t('common.somethingWentWrong')
   } finally {
     isLoading.value = false
   }

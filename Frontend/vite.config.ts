@@ -15,5 +15,11 @@ export default defineConfig({
         allowedHosts: [
             'scissorlike-carl-incompatibly.ngrok-free.dev',
         ],
+        proxy: {
+          '/sitemap.xml': {
+            target: 'http://localhost:3000',
+            changeOrigin: true,
+          },
+        },
     },
 })

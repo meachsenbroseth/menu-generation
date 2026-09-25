@@ -4,15 +4,20 @@ import {
   ConflictException,
   UnauthorizedException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SitemapService } from '../sitemap/sitemap.service.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
 
 @Injectable()
 export class AccountService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly sitemapService?: SitemapService,
+  ) {}
 
   // ─── getAccount ─────────────────────────────────────────────────────────────
   async getAccount(userId: string) {
@@ -200,6 +205,7 @@ export class AccountService {
       });
       restaurantName = updatedRestaurant.name;
       restaurantSlug = updatedRestaurant.slug;
+      this.sitemapService?.invalidateCache();
     }
 
     return {
@@ -274,6 +280,8 @@ export class AccountService {
           ...(data.phoneNumbers !== undefined ? { phoneNumbers: data.phoneNumbers } : {}),
         },
       });
+
+      this.sitemapService?.invalidateCache();
 
       return {
         restaurant: {

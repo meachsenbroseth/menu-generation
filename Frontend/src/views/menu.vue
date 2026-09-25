@@ -3,8 +3,8 @@
     <!-- Sidebar: Categories -->
     <aside class="flex w-64 shrink-0 flex-col gap-4">
       <div class="flex items-center justify-between px-1">
-        <h2 class="text-sm font-semibold">Categories</h2>
-        <Badge variant="secondary">{{ totalCategories }} Total</Badge>
+        <h2 class="text-sm font-semibold">{{ $t('menu.categories') }}</h2>
+        <Badge variant="secondary">{{ totalCategories }}</Badge>
       </div>
 
       <!-- Skeleton loading for categories -->
@@ -27,9 +27,9 @@
           @click="activeCategory = 'all'"
         >
           <LayoutGrid class="size-4 shrink-0 text-muted-foreground" />
-          <span class="flex-1 truncate">All Categories</span>
+          <span class="flex-1 truncate">{{ $t('menu.allCategories') }}</span>
           <Badge variant="outline" class="text-xs font-normal text-muted-foreground">
-            {{ items.length }} items
+            {{ $t('menu.itemsCount', { count: items.length }) }}
           </Badge>
         </button>
 
@@ -47,12 +47,12 @@
           <GripVertical class="size-4 shrink-0 text-muted-foreground" />
           <span class="flex-1 truncate">{{ cat.name }}</span>
           <Badge variant="outline" class="text-xs font-normal text-muted-foreground">
-            {{ itemCountByCategory[cat.id] ?? 0 }} items
+            {{ $t('menu.itemsCount', { count: itemCountByCategory[cat.id] ?? 0 }) }}
           </Badge>
         </button>
 
         <p v-if="categories.length === 0" class="px-2 py-4 text-center text-xs text-muted-foreground">
-          No categories yet. Click below to add one.
+          {{ $t('menu.noCategories') }}
         </p>
       </div>
 
@@ -61,20 +61,20 @@
           <DialogTrigger as-child>
             <Button variant="outline" class="w-full justify-center">
               <FolderPlus class="size-4" />
-              Add Category
+              {{ $t('menu.addCategory') }}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Add category</DialogTitle>
-              <DialogDescription>Create a new category to group your menu items.</DialogDescription>
+              <DialogTitle>{{ $t('menu.addCategoryTitle') }}</DialogTitle>
+              <DialogDescription>{{ $t('menu.addCategoryDesc') }}</DialogDescription>
             </DialogHeader>
             <div class="grid gap-2 py-2">
-              <Label for="new-category">Category name</Label>
+              <Label for="new-category">{{ $t('menu.categoryNameLabel') }}</Label>
               <Input
                 id="new-category"
                 v-model="newCategoryName"
-                placeholder="e.g. Soups"
+                :placeholder="$t('menu.categoryNamePlaceholder')"
                 :disabled="isSavingCategory"
                 @keyup.enter="addCategory"
               />
@@ -84,13 +84,13 @@
             </div>
             <DialogFooter>
               <Button variant="outline" :disabled="isSavingCategory" @click="categoryDialogOpen = false">
-                Cancel
+                {{ $t('common.cancel') }}
               </Button>
               <Button
                 :disabled="isSavingCategory || !newCategoryName.trim() || !!categoryNameError"
                 @click="addCategory"
               >
-                {{ isSavingCategory ? 'Adding...' : 'Add category' }}
+                {{ isSavingCategory ? $t('menu.addingCategory') : $t('menu.addCategory') }}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -104,7 +104,7 @@
         <div>
           <h1 class="text-2xl font-semibold">{{ activeCategoryData?.name }}</h1>
           <p class="text-sm text-primary">
-            {{ categoryDescriptions[activeCategory] ?? 'Managing items for this category' }}
+            {{ categoryDescriptions[activeCategory] ?? $t('menu.managingItems') }}
           </p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
@@ -114,13 +114,13 @@
             :class="{ 'text-destructive border-destructive/30': isAtItemLimit }"
           >
             <template v-if="maxMenuItems === null">
-              {{ items.length }} items (No plan)
+              {{ $t('menu.itemsNoPlan', { count: items.length }) }}
             </template>
             <template v-else-if="maxMenuItems === -1">
-              {{ items.length }}/∞ menu items used
+              {{ $t('menu.itemsUsed', { count: items.length, max: '∞' }) }}
             </template>
             <template v-else>
-              {{ items.length }}/{{ maxMenuItems }} menu items used
+              {{ $t('menu.itemsUsed', { count: items.length, max: maxMenuItems }) }}
             </template>
           </Badge>
           <Button
@@ -129,7 +129,7 @@
             @click="openAddItem"
           >
             <Plus class="size-4" />
-            Add New Item
+            {{ $t('menu.addItem') }}
           </Button>
         </div>
       </div>
@@ -167,6 +167,7 @@
         <div
           v-for="item in filteredItems"
           :key="item.id"
+          v-memo="[item.id, item.name, item.priceKhr, item.image, item.categoryId, locale]"
           class="flex items-center gap-4 rounded-lg border bg-card p-3"
         >
           <img
@@ -183,12 +184,12 @@
           </div>
 
           <div class="min-w-0 flex-1">
-            <p class="text-xs text-muted-foreground">Name</p>
+            <p class="text-xs text-muted-foreground">{{ $t('common.name') }}</p>
             <p class="truncate font-medium text-primary">{{ item.name }}</p>
           </div>
 
           <div class="w-36 shrink-0">
-            <p class="text-xs text-muted-foreground">Price</p>
+            <p class="text-xs text-muted-foreground">{{ $t('common.price') }}</p>
             <div class="mt-1 flex flex-col gap-1.5">
               <Badge variant="secondary">{{ formatKhr(item.priceKhr) }} KHR</Badge>
             </div>
@@ -199,36 +200,26 @@
               <Pencil class="size-4" />
             </Button>
             
-            <!-- Delete Confirmation via AlertDialog -->
-            <AlertDialog>
-              <AlertDialogTrigger as-child>
+            <!-- Delete Confirmation via ConfirmDialog -->
+            <ConfirmDialog
+              :title="$t('menu.deleteItemTitle', { name: item.name })"
+              :description="$t('menu.deleteItemConfirm', { name: item.name })"
+              :confirm-text="$t('common.delete')"
+              :cancel-text="$t('common.cancel')"
+              variant="destructive"
+              @confirm="removeItem(item.id)"
+            >
+              <template #trigger>
                 <Button
                   variant="ghost"
                   size="icon"
                   class="text-muted-foreground hover:text-destructive"
-                  title="Delete item"
+                  :title="$t('common.delete')"
                 >
                   <Trash2 class="size-4" />
                 </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete "{{ item.name }}"?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Delete '{{ item.name }}'? This can't be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    @click="removeItem(item.id)"
-                  >
-                    Delete
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+              </template>
+            </ConfirmDialog>
           </div>
         </div>
 
@@ -245,10 +236,10 @@
         >
           <Utensils class="mb-1 size-5 text-muted-foreground" />
           <p class="text-sm" :class="isAtItemLimit ? 'text-muted-foreground' : 'text-primary'">
-            {{ isAtItemLimit ? 'Plan limit reached' : 'Ready to add more flavor?' }}
+            {{ isAtItemLimit ? $t('menu.planLimitReached') : $t('menu.readyToAddFlavor') }}
           </p>
           <p class="text-sm font-semibold text-muted-foreground">
-            {{ isAtItemLimit ? itemLimitMessage : 'Click here to add a new item' }}
+            {{ isAtItemLimit ? itemLimitMessage : $t('menu.clickToAddItem') }}
           </p>
         </button>
       </div>
@@ -258,17 +249,17 @@
     <Dialog v-model:open="itemDialogOpen">
       <DialogContent class="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>{{ editingItemId ? 'Edit item' : 'Add menu item' }}</DialogTitle>
-          <DialogDescription>Fill in the details for this menu item.</DialogDescription>
+          <DialogTitle>{{ editingItemId ? $t('menu.editItemTitle') : $t('menu.addItemTitle') }}</DialogTitle>
+          <DialogDescription>{{ $t('menu.fillItemDetails') }}</DialogDescription>
         </DialogHeader>
 
         <div class="grid gap-4 py-2">
           <div class="grid gap-2">
-            <Label for="item-name">Name</Label>
+            <Label for="item-name">{{ $t('common.name') }}</Label>
             <Input
               id="item-name"
               v-model="itemForm.name"
-              placeholder="e.g. Lok Lak"
+              :placeholder="$t('menu.itemNamePlaceholder')"
               @blur="itemTouched.name = true"
             />
             <p v-if="(itemTouched.name || itemSubmitted) && nameError" class="text-xs text-destructive">
@@ -277,23 +268,23 @@
           </div>
 
           <div class="grid gap-2">
-            <Label for="item-description">Description</Label>
+            <Label for="item-description">{{ $t('menu.itemDescription') }}</Label>
             <Textarea
               id="item-description"
               v-model="itemForm.description"
-              placeholder="Short description of the dish"
+              :placeholder="$t('menu.itemDescPlaceholder')"
               rows="3"
             />
           </div>
 
           <div v-if="categories.length > 0" class="grid gap-2">
-            <Label for="item-category">Category</Label>
+            <Label for="item-category">{{ $t('menu.categories') }}</Label>
             <Select
               v-model="itemForm.category"
               @update:model-value="itemTouched.category = true"
             >
               <SelectTrigger id="item-category">
-                <SelectValue placeholder="Select a category" />
+                <SelectValue :placeholder="$t('menu.selectCategory')" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="cat in categories" :key="cat.id" :value="cat.id">
@@ -307,7 +298,7 @@
           </div>
 
           <div class="grid gap-2">
-            <Label for="item-price-khr">Price (KHR)</Label>
+            <Label for="item-price-khr">{{ $t('common.price') }} (KHR)</Label>
             <Input
               id="item-price-khr"
               v-model.number="itemForm.priceKhr"
@@ -322,7 +313,7 @@
 
           <!-- File Upload for Image -->
           <div class="grid gap-2">
-            <Label>Item Image</Label>
+            <Label>{{ $t('menu.itemImage') }}</Label>
             <div class="flex items-center gap-4">
               <div class="relative size-20 shrink-0 overflow-hidden rounded-md border bg-muted">
                 <div v-if="isUploadingImage" class="flex size-full items-center justify-center bg-muted">
@@ -340,8 +331,8 @@
               >
                 <Loader2 v-if="isUploadingImage" class="size-4 animate-spin" />
                 <Upload v-else class="size-4" />
-                <span>{{ isUploadingImage ? 'Uploading image...' : itemForm.image ? 'Change image' : 'Click to upload image' }}</span>
-                <span class="text-xs">(JPG, PNG, WEBP — Max 2MB)</span>
+                <span>{{ isUploadingImage ? $t('menu.uploadingImage') : itemForm.image ? $t('menu.changeImage') : $t('menu.clickToUploadImage') }}</span>
+                <span class="text-xs">{{ $t('menu.imageFormatHint') }}</span>
               </div>
               <input
                 ref="fileInputRef"
@@ -356,10 +347,10 @@
 
         <DialogFooter>
           <Button variant="outline" :disabled="isSavingItem || isUploadingImage" @click="itemDialogOpen = false">
-            Cancel
+            {{ $t('common.cancel') }}
           </Button>
           <Button :disabled="!canSubmitItem" @click="saveItem">
-            {{ isSavingItem ? 'Saving...' : editingItemId ? 'Save changes' : 'Add item' }}
+            {{ isSavingItem ? $t('common.saving') : editingItemId ? $t('common.saveChanges') : $t('menu.addItem') }}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -381,17 +372,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
+import { useI18n } from 'vue-i18n'
+import { ConfirmDialog } from '@/components/shared'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -428,6 +410,7 @@ import {
 import { uploadImage } from '@/api/upload'
 
 const authStore = useAuthStore()
+const { locale } = useI18n()
 const maxMenuItems = computed<number | null>(() => authStore.user?.plan?.maxMenuItems ?? null)
 const isAtItemLimit = computed(() => {
   if (maxMenuItems.value === null) return true

@@ -5,17 +5,17 @@
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Complete Upgrade Payment
+            {{ $t('billing.checkoutTitle') }}
           </h1>
           <Badge
             variant="outline"
             class="border-primary/40 bg-primary/10 text-xs font-semibold text-primary shrink-0"
           >
-            KHQR Checkout
+            {{ $t('billing.checkoutBadge') }}
           </Badge>
         </div>
         <p class="text-sm text-muted-foreground mt-1 max-w-2xl">
-          Scan the ABA KHQR code below with ABA Mobile or any KHQR banking app for instant plan activation.
+          {{ $t('billing.checkoutSubtitle') }}
         </p>
       </div>
 
@@ -28,7 +28,7 @@
         >
           <router-link to="/billing">
             <ArrowLeft class="size-3.5" />
-            <span>Back to Plans</span>
+            <span>{{ $t('billing.backToPlans') }}</span>
           </router-link>
         </Button>
       </div>
@@ -78,7 +78,7 @@
           >
             <router-link to="/billing">
               <ArrowLeft class="mr-1.5 size-3.5" />
-              <span>Return to Subscription Plans</span>
+              <span>{{ $t('billing.returnToPlans') }}</span>
             </router-link>
           </Button>
         </div>
@@ -94,37 +94,36 @@
           </div>
           <div>
             <h2 class="text-xl font-bold tracking-tight text-foreground">
-              Payment Confirmed!
+              {{ $t('billing.paymentConfirmedTitle') }}
             </h2>
             <p class="text-xs text-muted-foreground mt-1 max-w-sm mx-auto leading-relaxed">
-              Your restaurant subscription has been successfully upgraded to
-              <strong class="text-foreground font-semibold">{{ requestData?.requestedPlanName }}</strong>.
+              {{ $t('billing.paymentConfirmedText', { plan: requestData?.requestedPlanName }) }}
             </p>
           </div>
           <Badge class="bg-emerald-600 hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-1">
-            Active &amp; Unlocked
+            {{ $t('billing.activeAndUnlocked') }}
           </Badge>
         </div>
 
         <CardContent class="p-6 space-y-4 text-left">
           <div class="rounded-lg border border-border/70 bg-muted/20 p-4 space-y-2.5 text-xs">
             <div class="flex items-center justify-between gap-3">
-              <span class="text-muted-foreground">Activated Plan:</span>
+              <span class="text-muted-foreground">{{ $t('billing.activatedPlan') }}</span>
               <span class="font-bold text-foreground text-sm text-right">{{ requestData?.requestedPlanName }}</span>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <span class="text-muted-foreground">Amount Paid:</span>
+              <span class="text-muted-foreground">{{ $t('billing.amountPaid') }}</span>
               <span class="font-semibold text-foreground tabular-nums">
                 ${{ (requestData?.amount || requestData?.requestedPlanPrice || 0).toFixed(2) }} USD
               </span>
             </div>
             <div v-if="requestData?.tranId" class="flex items-center justify-between gap-3">
-              <span class="text-muted-foreground">Transaction Ref:</span>
+              <span class="text-muted-foreground">{{ $t('billing.transactionRef') }}</span>
               <span class="font-mono text-foreground break-all text-right">{{ requestData.tranId }}</span>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <span class="text-muted-foreground">Billing Interval:</span>
-              <span class="font-medium text-foreground">Monthly Recurring</span>
+              <span class="text-muted-foreground">{{ $t('billing.billingInterval') }}</span>
+              <span class="font-medium text-foreground">{{ $t('billing.monthlyRecurring') }}</span>
             </div>
           </div>
 
@@ -136,7 +135,7 @@
             >
               <router-link to="/billing">
                 <Sparkles class="mr-1.5 size-3.5" />
-                <span>View Subscription Status</span>
+                <span>{{ $t('billing.viewSubscriptionStatus') }}</span>
               </router-link>
             </Button>
             <Button
@@ -145,7 +144,7 @@
               as-child
             >
               <router-link to="/dashboard">
-                <span>Go to Dashboard</span>
+                <span>{{ $t('billing.goToDashboard') }}</span>
               </router-link>
             </Button>
           </div>
@@ -157,12 +156,7 @@
     <div v-else-if="requestData" class="mx-auto w-full max-w-xl flex flex-col items-center text-center space-y-4">
       <!-- Clean, visually light target plan & price header line -->
       <div class="text-sm font-medium text-muted-foreground flex items-center justify-center gap-2 flex-wrap">
-        <span>Upgrade to <strong class="text-foreground font-semibold">{{ requestData.requestedPlanName }}</strong></span>
-        <span class="text-muted-foreground/60">•</span>
-        <span class="font-bold text-foreground tabular-nums">
-          ${{ (requestData.amount || requestData.requestedPlanPrice || 0).toFixed(2) }} USD
-        </span>
-        <span class="text-xs text-muted-foreground">/ month</span>
+        <span>{{ $t('billing.targetSummary', { plan: requestData.requestedPlanName, amount: (requestData.amount || requestData.requestedPlanPrice || 0).toFixed(2) }) }}</span>
       </div>
 
       <!-- ABA KHQR Code (The single lightly framed element) -->
@@ -173,13 +167,13 @@
         v-if="requestData.tranId"
         class="flex items-center justify-center gap-1.5 text-[11px] font-mono text-muted-foreground flex-wrap pt-0.5"
       >
-        <span>Ref:</span>
+        <span>{{ $t('billing.refId') }}</span>
         <span class="font-semibold text-foreground select-all break-all">{{ requestData.tranId }}</span>
         <button
           type="button"
           class="p-1 rounded hover:text-foreground hover:bg-muted text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          title="Copy reference ID"
-          aria-label="Copy reference ID"
+          :title="$t('common.copy')"
+          :aria-label="$t('common.copy')"
           @click="copyTranId"
         >
           <Copy class="size-3" />
@@ -193,10 +187,10 @@
         aria-live="polite"
       >
         <RefreshCw class="size-3.5 animate-spin" aria-hidden="true" />
-        <span>Waiting for payment confirmation...</span>
+        <span>{{ $t('billing.waitingConfirmation') }}</span>
       </div>
       <p class="text-[11px] text-muted-foreground max-w-sm">
-        Keep this window open. Your plan activates automatically upon payment.
+        {{ $t('billing.keepWindowOpen') }}
       </p>
 
       <!-- Action Buttons -->
@@ -209,7 +203,7 @@
           class="w-full sm:flex-1 inline-flex items-center justify-center gap-1.5 h-10 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 rounded-md transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <ExternalLink class="size-3.5" aria-hidden="true" />
-          <span>Open in ABA Mobile</span>
+          <span>{{ $t('billing.openInAba') }}</span>
         </a>
 
         <Button
@@ -220,7 +214,7 @@
           @click="handleManualCheck"
         >
           <RefreshCw class="size-3.5" :class="{ 'animate-spin': isCheckingPayment }" aria-hidden="true" />
-          <span>Check Status</span>
+          <span>{{ $t('billing.checkStatus') }}</span>
         </Button>
       </div>
 
@@ -235,7 +229,7 @@
           @click="handleCancelPayment"
         >
           <XCircle class="mr-1.5 size-3.5" aria-hidden="true" />
-          <span>{{ isCancelling ? 'Cancelling payment...' : 'Cancel Payment' }}</span>
+          <span>{{ isCancelling ? $t('common.cancelling') : $t('billing.cancelPayment') }}</span>
         </Button>
       </div>
     </div>

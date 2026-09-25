@@ -3,8 +3,8 @@
   <!-- Removed mx-auto and set to max-w-4xl to align left -->
   <div class="flex w-full max-w-4xl flex-col gap-6 p-4 md:p-8">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Account</h1>
-      <p class="text-sm text-muted-foreground">Manage your profile, security, and account settings.</p>
+      <h1 class="text-2xl font-semibold tracking-tight">{{ $t('account.title') }}</h1>
+      <p class="text-sm text-muted-foreground">{{ $t('account.subtitle') }}</p>
     </div>
 
     <div class="grid gap-8 lg:grid-cols-[220px_1fr]">
@@ -52,8 +52,8 @@
         <!-- Profile -->
         <Card v-if="activeTab === 'profile'">
           <CardHeader>
-            <CardTitle>Profile</CardTitle>
-            <CardDescription>Update your personal information and how others see you.</CardDescription>
+            <CardTitle>{{ $t('account.profileInfo') }}</CardTitle>
+            <CardDescription>{{ $t('account.profileInfoDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-6">
             <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
@@ -65,7 +65,7 @@
                 <Button variant="outline" size="sm" :disabled="isUploadingAvatar" @click="triggerAvatarUpload">
                   <Loader2 v-if="isUploadingAvatar" class="mr-1 size-3.5 animate-spin" />
                   <Upload v-else class="mr-1 size-3.5" />
-                  {{ isUploadingAvatar ? 'Uploading...' : 'Upload' }}
+                  {{ isUploadingAvatar ? $t('common.loading') : $t('common.upload') }}
                 </Button>
                 <Button
                   v-if="form.avatar"
@@ -75,9 +75,9 @@
                   :disabled="isUploadingAvatar"
                   @click="removeAvatar"
                 >
-                  Remove
+                  {{ $t('common.remove') }}
                 </Button>
-                <p class="w-full text-xs text-muted-foreground sm:w-auto">JPG, PNG, WEBP. Max 2MB.</p>
+                <p class="w-full text-xs text-muted-foreground sm:w-auto">{{ $t('account.avatarHint') }}</p>
                 <p v-if="avatarError" class="w-full text-xs text-destructive">{{ avatarError }}</p>
               </div>
               <input ref="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="onAvatarSelected" />
@@ -87,19 +87,19 @@
 
             <div class="grid gap-4 sm:grid-cols-2">
               <div class="grid gap-1.5">
-                <Label for="name">Full name</Label>
+                <Label for="name">{{ $t('account.fullName') }}</Label>
                 <Input id="name" v-model="form.name" placeholder="e.g. Meach Senbroseth" class="w-full" />
               </div>
               <div class="grid gap-1.5">
-                <Label for="email">Email</Label>
+                <Label for="email">{{ $t('account.emailAddress') }}</Label>
                 <Input id="email" v-model="form.email" type="email" placeholder="you@example.com" class="w-full" />
               </div>
               <div class="grid gap-1.5">
-                <Label for="phone">Phone</Label>
+                <Label for="phone">{{ $t('common.phone') }}</Label>
                 <Input id="phone" v-model="form.phone" placeholder="+855 ..." class="w-full" />
               </div>
               <div class="grid gap-1.5">
-                <Label for="restaurant">Restaurant name</Label>
+                <Label for="restaurant">{{ $t('settings.restaurantName') }}</Label>
                 <Input id="restaurant" v-model="form.restaurantName" placeholder="e.g. Mekong Table" class="w-full" />
               </div>
             </div>
@@ -109,21 +109,21 @@
         <!-- Security: Password -->
         <Card v-if="activeTab === 'security'">
           <CardHeader>
-            <CardTitle>Password</CardTitle>
-            <CardDescription>Change your password. You'll stay logged in on this device.</CardDescription>
+            <CardTitle>{{ $t('account.changePassword') }}</CardTitle>
+            <CardDescription>{{ $t('account.changePasswordDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4">
             <div class="grid gap-4 sm:grid-cols-2">
               <div class="grid gap-1.5 sm:col-span-2">
-                <Label for="current-password">Current password</Label>
+                <Label for="current-password">{{ $t('account.currentPassword') }}</Label>
                 <Input id="current-password" v-model="passwordForm.current" type="password" class="w-full" />
               </div>
               <div class="grid gap-1.5">
-                <Label for="new-password">New password</Label>
+                <Label for="new-password">{{ $t('account.newPassword') }}</Label>
                 <Input id="new-password" v-model="passwordForm.next" type="password" class="w-full" />
               </div>
               <div class="grid gap-1.5">
-                <Label for="confirm-password">Confirm new password</Label>
+                <Label for="confirm-password">{{ $t('account.confirmNewPassword') }}</Label>
                 <Input id="confirm-password" v-model="passwordForm.confirm" type="password" class="w-full" />
               </div>
             </div>
@@ -131,7 +131,7 @@
             <div>
               <Button variant="outline" :disabled="!canSubmitPassword || savingPassword" @click="changePassword">
                 <Loader2 v-if="savingPassword" class="mr-1 size-4 animate-spin" />
-                Update password
+                {{ $t('account.updatePassword') }}
               </Button>
             </div>
           </CardContent>
@@ -140,13 +140,13 @@
         <!-- Security: 2FA -->
         <Card v-if="activeTab === 'security'">
           <CardHeader>
-            <CardTitle>Two-Factor Authentication (2FA)</CardTitle>
-            <CardDescription>Add an extra layer of security to your account.</CardDescription>
+            <CardTitle>{{ $t('account.twoFactorTitle') }}</CardTitle>
+            <CardDescription>{{ $t('account.twoFactorDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex items-center justify-between">
             <div class="pr-4">
-              <p class="text-sm font-medium">Authenticator App</p>
-              <p class="text-xs text-muted-foreground">Use an app like Google Authenticator to get verification codes.</p>
+              <p class="text-sm font-medium">{{ $t('account.authApp') }}</p>
+              <p class="text-xs text-muted-foreground">{{ $t('account.authAppDesc') }}</p>
             </div>
             <Switch v-model:checked="twoFactorEnabled" @update:checked="toggle2FA" />
           </CardContent>
@@ -155,33 +155,26 @@
         <!-- Danger zone -->
         <Card v-if="activeTab === 'security'" class="border-destructive/50">
           <CardHeader>
-            <CardTitle class="text-destructive">Danger zone</CardTitle>
-            <CardDescription>Irreversible actions. Proceed with caution.</CardDescription>
+            <CardTitle class="text-destructive">{{ $t('account.dangerZone') }}</CardTitle>
+            <CardDescription>{{ $t('account.dangerZoneDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p class="text-sm font-medium">Delete account</p>
-              <p class="text-xs text-muted-foreground">Permanently deletes your account, menus, and invoice history.</p>
+              <p class="text-sm font-medium">{{ $t('account.deleteAccount') }}</p>
+              <p class="text-xs text-muted-foreground">{{ $t('account.deleteAccountDesc') }}</p>
             </div>
-            <AlertDialog>
-              <AlertDialogTrigger as-child>
-                <Button variant="destructive" class="w-full sm:w-auto">Delete account</Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This will permanently delete your account and all associated data. This action cannot be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction class="bg-destructive text-destructive-foreground hover:bg-destructive/90" @click="deleteAccount">
-                    Yes, delete my account
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+              :title="$t('account.deleteAccountConfirmTitle')"
+              :description="$t('account.deleteAccountConfirmDesc')"
+              :confirm-text="$t('account.confirmDeleteAccount')"
+              :cancel-text="$t('common.cancel')"
+              variant="destructive"
+              @confirm="deleteAccount"
+            >
+              <template #trigger>
+                <Button variant="destructive" class="w-full sm:w-auto">{{ $t('account.deleteAccount') }}</Button>
+              </template>
+            </ConfirmDialog>
           </CardContent>
         </Card>
 
@@ -191,10 +184,10 @@
           class="sticky bottom-4 z-20 mt-2 flex items-center justify-end gap-3 rounded-lg border bg-background/80 p-3 shadow-sm backdrop-blur transition-all"
           :class="{ 'opacity-0 translate-y-4 pointer-events-none': !isDirty }"
         >
-          <span v-if="profileSavedAt" class="text-xs text-muted-foreground">Last saved {{ profileSavedAt }}</span>
+          <span v-if="profileSavedAt" class="text-xs text-muted-foreground">{{ $t('common.lastSaved', { time: profileSavedAt }) }}</span>
           <Button :disabled="!isDirty || savingProfile" @click="saveProfile">
             <Loader2 v-if="savingProfile" class="mr-1 size-4 animate-spin" />
-            Save changes
+            {{ savingProfile ? $t('common.saving') : $t('common.saveChanges') }}
           </Button>
         </div>
       </div>
@@ -205,6 +198,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -214,17 +208,7 @@ import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
+import { ConfirmDialog } from '@/components/shared'
 import { Upload, Loader2, UserRound, ShieldCheck } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
 import { fetchAccount, updateProfile, updatePassword, deleteAccount as apiDeleteAccount } from '@/api/account'
@@ -232,11 +216,12 @@ import { uploadImage, deleteImage } from '@/api/upload'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const { t } = useI18n()
 
-const tabs = [
-  { id: 'profile', label: 'Profile', icon: UserRound },
-  { id: 'security', label: 'Security', icon: ShieldCheck },
-] as const
+const tabs = computed(() => [
+  { id: 'profile', label: t('account.tabProfile'), icon: UserRound },
+  { id: 'security', label: t('account.tabSecurity'), icon: ShieldCheck },
+] as const)
 
 const activeTab = ref<'profile' | 'security'>('profile')
 const isLoading = ref(true)

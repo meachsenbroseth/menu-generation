@@ -4,14 +4,14 @@
     <!-- Toolbar (screen only) -->
     <div class="mb-4 flex items-center justify-between print:hidden">
       <Button variant="ghost" size="sm" type="button" @click="emit('back')">
-        ← Back to builder
+        ← {{ $t('invoice.backToBuilder') }}
       </Button>
       <div class="flex gap-2">
         <Button variant="outline" size="sm" type="button" @click="handlePrint">
-          <Printer class="size-4" /> Print
+          <Printer class="size-4" /> {{ $t('common.print') }}
         </Button>
         <Button size="sm" type="button" @click="emit('download')">
-          <Download class="size-4" /> Download PDF
+          <Download class="size-4" /> {{ $t('invoice.downloadPdf') }}
         </Button>
       </div>
     </div>

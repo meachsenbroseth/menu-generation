@@ -2,8 +2,8 @@
 <template>
   <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-8">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">QR Code Generator</h1>
-      <p class="text-sm text-muted-foreground">Create print-ready QR codes that link customers straight to your menu.</p>
+      <h1 class="text-2xl font-semibold tracking-tight">{{ $t('qr.title') }}</h1>
+      <p class="text-sm text-muted-foreground">{{ $t('qr.subtitle') }}</p>
     </div>
 
     <div class="grid gap-6 lg:grid-cols-[1fr_400px]">
@@ -12,19 +12,19 @@
         <!-- Destination -->
         <Card>
           <CardHeader>
-            <CardTitle>Destination</CardTitle>
-            <CardDescription>Your menu URL is generated automatically from your restaurant slug.</CardDescription>
+            <CardTitle>{{ $t('qr.destination') }}</CardTitle>
+            <CardDescription>{{ $t('qr.destinationDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4">
             <div class="grid gap-1.5">
-              <Label for="restaurant-slug">Restaurant slug</Label>
+              <Label for="restaurant-slug">{{ $t('settings.restaurantSlug') }}</Label>
               <div class="flex items-center gap-2">
                 <span class="shrink-0 text-sm text-muted-foreground">{{ APP_URL }}/m/</span>
                 <Input id="restaurant-slug" v-model="slugInput" placeholder="mekong-table" @blur="normalizeSlug" />
               </div>
               <p class="text-xs text-muted-foreground">
                 Auto-generated from your restaurant name in
-                <router-link to="/settings" class="underline">Settings</router-link>. Edit here to override.
+                <router-link to="/settings" class="underline">{{ $t('nav.settings') }}</router-link>. Edit here to override.
               </p>
             </div>
 
@@ -40,20 +40,20 @@
         <!-- Style -->
         <Card>
           <CardHeader>
-            <CardTitle>Style</CardTitle>
-            <CardDescription>Foreground and background colors for printing.</CardDescription>
+            <CardTitle>{{ $t('qr.style') }}</CardTitle>
+            <CardDescription>{{ $t('qr.styleDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4">
             <div class="grid grid-cols-2 gap-4">
               <div class="grid gap-1.5">
-                <Label for="fg-color">Foreground (QR modules)</Label>
+                <Label for="fg-color">{{ $t('qr.fgColor') }}</Label>
                 <div class="flex items-center gap-2">
                   <input id="fg-color" v-model="config.fgColor" type="color" class="h-9 w-9 shrink-0 cursor-pointer rounded border" />
                   <Input v-model="config.fgColor" class="w-full font-mono text-xs" />
                 </div>
               </div>
               <div class="grid gap-1.5">
-                <Label for="bg-color">Background</Label>
+                <Label for="bg-color">{{ $t('qr.bgColor') }}</Label>
                 <div class="flex items-center gap-2">
                   <input id="bg-color" v-model="config.bgColor" type="color" class="h-9 w-9 shrink-0 cursor-pointer rounded border" />
                   <Input v-model="config.bgColor" class="w-full font-mono text-xs" />
@@ -66,8 +66,8 @@
         <!-- Logo -->
         <Card>
           <CardHeader>
-            <CardTitle>Logo Overlay</CardTitle>
-            <CardDescription>Center your restaurant logo in the QR code.</CardDescription>
+            <CardTitle>{{ $t('qr.logoOverlay') }}</CardTitle>
+            <CardDescription>{{ $t('qr.logoOverlayDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4">
             <div class="flex items-center gap-3">
@@ -79,10 +79,10 @@
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" @click="triggerLogoUpload">
-                  <Upload class="mr-1 size-3.5" /> {{ hasLogo ? 'Replace logo' : 'Upload logo' }}
+                  <Upload class="mr-1 size-3.5" /> {{ hasLogo ? $t('qr.replaceLogo') : $t('qr.uploadLogo') }}
                 </Button>
                 <Button v-if="hasLogo" variant="ghost" size="sm" class="text-destructive hover:text-destructive" @click="removeLogo">
-                  Remove
+                  {{ $t('common.remove') }}
                 </Button>
               </div>
               <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/svg+xml" class="hidden" @change="onLogoSelected" />
@@ -90,12 +90,12 @@
 
             <div v-if="hasLogo" class="grid gap-1.5">
               <div class="flex items-center justify-between">
-                <Label for="logo-size">Logo size: {{ config.logoSizeRatio }}%</Label>
-                <span class="text-xs text-muted-foreground">Safe maximum: 24%</span>
+                <Label for="logo-size">{{ $t('qr.logoSize', { size: config.logoSizeRatio }) }}</Label>
+                <span class="text-xs text-muted-foreground">{{ $t('qr.safeMax') }}</span>
               </div>
               <input id="logo-size" v-model.number="config.logoSizeRatio" type="range" min="10" max="24" step="1" class="w-full accent-sidebar-primary" />
               <p class="text-xs text-muted-foreground">
-                Capped at 24% with rounded backing to guarantee the logo stays safely within the 30% error-recovery capacity.
+                {{ $t('qr.logoSizeHint') }}
               </p>
             </div>
           </CardContent>
@@ -106,13 +106,13 @@
       <div class="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
         <Card>
           <CardHeader>
-            <CardTitle>Preview</CardTitle>
-            <CardDescription>Scan with your phone camera to test before printing.</CardDescription>
+            <CardTitle>{{ $t('qr.preview') }}</CardTitle>
+            <CardDescription>{{ $t('qr.previewDesc') }}</CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col items-center gap-4">
             <div v-if="!config.menuUrl" class="flex h-64 w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center">
               <QrCode class="size-8 text-muted-foreground/50" />
-              <p class="text-sm text-muted-foreground">Enter a restaurant slug to generate a QR code</p>
+              <p class="text-sm text-muted-foreground">{{ $t('qr.enterSlugHint') }}</p>
             </div>
 
             <template v-else>
@@ -121,10 +121,10 @@
               </div>
               <div class="flex w-full gap-2">
                 <Button class="flex-1" @click="downloadSingle">
-                  <Download class="mr-1 size-4" /> Download PNG
+                  <Download class="mr-1 size-4" /> {{ $t('qr.downloadQr') }}
                 </Button>
                 <Button variant="outline" class="flex-1" @click="printSingle">
-                  <Printer class="mr-1 size-4" /> Print
+                  <Printer class="mr-1 size-4" /> {{ $t('qr.printQr') }}
                 </Button>
               </div>
             </template>
