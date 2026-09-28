@@ -15,6 +15,7 @@ import { AdminModule } from './admin/admin.module.js';
 import { UpgradeRequestModule } from './upgrade-request/upgrade-request.module.js';
 import { AbaPaywayModule } from './aba-payway/aba-payway.module.js';
 import { SitemapModule } from './sitemap/sitemap.module.js';
+import { PlanModule } from './plan/plan.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { SitemapModule } from './sitemap/sitemap.module.js';
     UpgradeRequestModule,
     AbaPaywayModule,
     SitemapModule,
+    PlanModule,
   ],
   controllers: [AppController],
   providers: [AppService],

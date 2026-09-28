@@ -23,13 +23,15 @@ client.interceptors.response.use(
     const isRefreshUrl = originalRequest.url?.includes('/auth/refresh')
     const isMeUrl = originalRequest.url?.includes('/auth/me')
     const isPublicMenuUrl = originalRequest.url?.includes('/menu/public')
+    const isPublicPlansUrl = originalRequest.url?.includes('/plans')
 
     if (
       error.response?.status === 401 &&
       !originalRequest._retry &&
       !isRefreshUrl &&
       !isMeUrl &&
-      !isPublicMenuUrl
+      !isPublicMenuUrl &&
+      !isPublicPlansUrl
     ) {
       originalRequest._retry = true
 

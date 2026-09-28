@@ -449,68 +449,93 @@
           </p>
         </div>
 
-        <!-- 2-Card Comparison: Free vs Pro (Pro visually emphasized) -->
-        <div class="grid md:grid-cols-2 gap-8 items-stretch max-w-4xl mx-auto">
-          <!-- Card 1: Free Starter -->
-          <Card class="border-border/80 bg-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-sm">
+        <!-- Dynamic Pricing Cards with Skeleton Loader and Error Fallback -->
+        <!-- 1. Loading Skeleton -->
+        <div v-if="isLoadingPlans" class="grid md:grid-cols-2 gap-8 items-stretch max-w-4xl mx-auto">
+          <div v-for="s in 2" :key="s" class="border border-border/70 bg-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between animate-pulse min-h-[480px]">
             <div class="space-y-6">
-              <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  {{ currentLang === 'en' ? 'Starter' : 'កញ្ចប់សាកល្បង' }}
-                </span>
-                <h3 class="text-2xl font-bold text-foreground mt-1">
-                  {{ currentLang === 'en' ? 'Free Forever' : 'ឥតគិតថ្លៃរហូត' }}
-                </h3>
-                <p class="text-xs text-muted-foreground mt-1">
-                  {{ currentLang === 'en' ? 'Ideal for cafes and single-table testing.' : 'ស័ក្តិសមសម្រាប់ហាងកាហ្វេតូច ឬការសាកល្បងដំបូង។' }}
-                </p>
+              <div class="space-y-2">
+                <div class="h-4 w-20 bg-muted rounded"></div>
+                <div class="h-8 w-36 bg-muted rounded"></div>
+                <div class="h-3 w-48 bg-muted rounded"></div>
               </div>
-
-              <div class="flex items-baseline gap-1">
-                <span class="text-4xl font-extrabold text-foreground">$0</span>
-                <span class="text-sm text-muted-foreground">/ {{ currentLang === 'en' ? 'month' : 'ខែ' }}</span>
+              <div class="h-10 w-28 bg-muted rounded"></div>
+              <div class="h-px w-full bg-border/60"></div>
+              <div class="space-y-3">
+                <div v-for="i in 5" :key="i" class="flex items-center gap-2.5">
+                  <div class="size-4 rounded-full bg-muted"></div>
+                  <div class="h-4 w-44 bg-muted rounded"></div>
+                </div>
               </div>
-
-              <Separator />
-
-              <!-- Feature List -->
-              <ul class="space-y-3 text-sm text-foreground/80">
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-primary shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'Up to 20 Menu Items' : 'មុខម្ហូបរហូតដល់ ២០ មុខ' }}</span>
-                </li>
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-primary shrink-0" />
-                  <span>{{ currentLang === 'en' ? '1 Printable QR Code' : 'QR Code សម្រាប់តុ ១' }}</span>
-                </li>
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-primary shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'Dual USD ($) & KHR (៛) Display' : 'បង្ហាញតម្លៃ $ និង ៛' }}</span>
-                </li>
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-primary shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'Public /m/:slug Mobile Menu' : 'តំណភ្ជាប់ម៉ឺនុយតាមទូរស័ព្ទ' }}</span>
-                </li>
-                <li class="flex items-center gap-2.5 text-muted-foreground/60">
-                  <Check class="size-4 opacity-40 shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'Standard Resolution Downloads' : 'ការទាញយកកម្រិតធម្មតា' }}</span>
-                </li>
-              </ul>
             </div>
+            <div class="h-11 w-full bg-muted rounded-xl mt-8"></div>
+          </div>
+        </div>
 
-            <div class="pt-8">
-              <Button as-child variant="outline" class="w-full h-11 rounded-xl font-medium border-border hover:bg-muted/80">
-                <router-link to="/register" @click="trackCtaClick('get_started_free', 'pricing_starter')">
-                  {{ currentLang === 'en' ? 'Get Started Free' : 'ចុះឈ្មោះដោយឥតគិតថ្លៃ' }}
-                </router-link>
-              </Button>
-            </div>
-          </Card>
+        <!-- 2. Error Fallback Card: Contact Us for Pricing -->
+        <div
+          v-else-if="plansError || plans.length === 0"
+          class="max-w-xl mx-auto border border-border/80 bg-card rounded-3xl p-8 text-center shadow-sm space-y-6"
+        >
+          <div class="size-12 mx-auto rounded-full bg-primary/10 flex items-center justify-center text-primary">
+            <Sparkles class="size-6" />
+          </div>
+          <div class="space-y-2">
+            <h3 class="text-2xl font-bold text-foreground">
+              {{ currentLang === 'en' ? 'Flexible Plans for Every Restaurant' : 'គម្រោងតម្លៃស័ក្តិសមសម្រាប់គ្រប់ភោជនីយដ្ឋាន' }}
+            </h3>
+            <p class="text-sm text-muted-foreground leading-relaxed">
+              {{ currentLang === 'en'
+                ? 'We offer tailored digital menu plans starting from free forever up to custom multi-table and multi-branch setups. Contact our team for pricing and instant onboarding.'
+                : 'យើងខ្ញុំមានកញ្ចប់សេវាកម្មម៉ឺនុយឌីជីថលចាប់ពីឥតគិតថ្លៃរហូតដល់កញ្ចប់តុច្រើន។ សូមទាក់ទងមកកាន់ក្រុមការងារយើងខ្ញុំដើម្បីទទួលបានតម្លៃសមរម្យ និងការដំឡើងភ្លាមៗ។' }}
+            </p>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <Button
+              v-if="companyContact.social.telegram"
+              as-child
+              class="w-full sm:w-auto h-11 px-6 rounded-xl bg-primary text-primary-foreground font-semibold"
+            >
+              <a :href="companyContact.social.telegram" target="_blank" rel="noopener noreferrer">
+                <Send class="size-4 mr-2" />
+                {{ currentLang === 'en' ? 'Contact Us on Telegram' : 'ទាក់ទងមកយើងខ្ញុំតាម Telegram' }}
+              </a>
+            </Button>
+            <Button
+              v-else-if="companyContact.email"
+              as-child
+              class="w-full sm:w-auto h-11 px-6 rounded-xl bg-primary text-primary-foreground font-semibold"
+            >
+              <a :href="`mailto:${companyContact.email}`">
+                <Mail class="size-4 mr-2" />
+                {{ currentLang === 'en' ? 'Contact Us via Email' : 'ទាក់ទងមកយើងខ្ញុំតាមអ៊ីមែល' }}
+              </a>
+            </Button>
+            <Button as-child variant="outline" class="w-full sm:w-auto h-11 px-6 rounded-xl font-medium">
+              <router-link to="/register">
+                {{ currentLang === 'en' ? 'Get Started Free' : 'ចុះឈ្មោះដោយឥតគិតថ្លៃ' }}
+              </router-link>
+            </Button>
+          </div>
+        </div>
 
-          <!-- Card 2: Pro Restaurant (Emphasized: Dark Forest Green Background) -->
-          <div class="relative rounded-3xl bg-[#1B4332] text-white p-6 sm:p-8 flex flex-col justify-between shadow-2xl ring-2 ring-[#1B4332]/40 overflow-hidden">
+        <!-- 3. Dynamic Pricing Cards -->
+        <div
+          v-else
+          class="grid gap-8 items-stretch max-w-5xl mx-auto"
+          :class="plans.length === 1 ? 'max-w-md' : plans.length === 2 ? 'md:grid-cols-2 max-w-4xl' : 'md:grid-cols-3'"
+        >
+          <div
+            v-for="plan in plans"
+            :key="plan.id"
+            :class="[
+              plan.isPopular
+                ? 'relative rounded-3xl bg-[#1B4332] text-white p-6 sm:p-8 flex flex-col justify-between shadow-2xl ring-2 ring-[#1B4332]/40 overflow-hidden'
+                : 'border-border/80 bg-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-sm'
+            ]"
+          >
             <!-- Top Right Recommended Badge -->
-            <div class="absolute top-4 right-4">
+            <div v-if="plan.isPopular" class="absolute top-4 right-4">
               <Badge class="bg-white/20 hover:bg-white/25 text-white font-semibold text-xs backdrop-blur-sm border-none px-3 py-1 rounded-full">
                 {{ currentLang === 'en' ? 'Recommended' : 'ពេញនិយមបំផុត' }}
               </Badge>
@@ -518,58 +543,89 @@
 
             <div class="space-y-6">
               <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-emerald-200">
-                  {{ currentLang === 'en' ? 'Professional' : 'កញ្ចប់អាជីវកម្ម' }}
+                <span
+                  class="text-xs font-bold uppercase tracking-wider"
+                  :class="plan.isPopular ? 'text-emerald-200' : 'text-muted-foreground'"
+                >
+                  {{ getPlanTierLabel(plan, currentLang) }}
                 </span>
-                <h3 class="text-2xl font-bold text-white mt-1">
-                  {{ currentLang === 'en' ? 'Pro Restaurant' : 'គម្រោងភោជនីយដ្ឋាន Pro' }}
+                <h3
+                  class="text-2xl font-bold mt-1"
+                  :class="plan.isPopular ? 'text-white' : 'text-foreground'"
+                >
+                  {{ getPlanDisplayName(plan, currentLang) }}
                 </h3>
-                <p class="text-xs text-emerald-100/80 mt-1">
-                  {{ currentLang === 'en' ? 'Full toolkit for busy restaurants with multiple tables.' : 'មុខងារពេញលេញសម្រាប់ភោជនីយដ្ឋានដែលមានតុច្រើន។' }}
+                <p
+                  class="text-xs mt-1"
+                  :class="plan.isPopular ? 'text-emerald-100/80' : 'text-muted-foreground'"
+                >
+                  {{ plan.description || getPlanSubtitle(plan, currentLang) }}
                 </p>
               </div>
 
               <div class="flex items-baseline gap-1">
-                <span class="text-4xl font-extrabold text-white">$19</span>
-                <span class="text-sm text-emerald-200">/ {{ currentLang === 'en' ? 'month' : 'ខែ' }}</span>
-                <span class="text-xs text-emerald-300 ml-2">({{ currentLang === 'en' ? 'Billed monthly' : 'គិតជាខែ' }})</span>
+                <span
+                  class="text-4xl font-extrabold"
+                  :class="plan.isPopular ? 'text-white' : 'text-foreground'"
+                >
+                  ${{ plan.price }}
+                </span>
+                <span
+                  class="text-sm"
+                  :class="plan.isPopular ? 'text-emerald-200' : 'text-muted-foreground'"
+                >
+                  / {{ currentLang === 'en' ? 'month' : 'ខែ' }}
+                </span>
+                <span
+                  v-if="plan.price > 0"
+                  class="text-xs ml-2"
+                  :class="plan.isPopular ? 'text-emerald-300' : 'text-muted-foreground'"
+                >
+                  ({{ currentLang === 'en' ? 'Billed monthly' : 'គិតជាខែ' }})
+                </span>
               </div>
 
-              <div class="h-px w-full bg-white/20" />
+              <div :class="plan.isPopular ? 'h-px w-full bg-white/20' : 'h-px w-full bg-border'" />
 
               <!-- Feature List -->
-              <ul class="space-y-3 text-sm text-white/90">
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-emerald-300 shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'Unlimited Menu Items & Categories' : 'មុខម្ហូប និងប្រភេទមុខម្ហូបមិនកំណត់' }}</span>
-                </li>
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-emerald-300 shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'Batch QR Generator (1 to 50 Tables)' : 'បង្កើត QR Code ពីតុ ១ ដល់ ៥០' }}</span>
-                </li>
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-emerald-300 shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'High-Resolution Print-Ready PNGs' : 'ទាញយក PNG កម្រិតខ្ពស់សម្រាប់បោះពុម្ព' }}</span>
-                </li>
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-emerald-300 shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'Dual USD & KHR Price Calculations' : 'គណនាតម្លៃ $ និង ៛ ដោយស្វ័យប្រវត្តិ' }}</span>
-                </li>
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-emerald-300 shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'Hero Banners & Custom Logo Upload' : 'រូបភាព Banner លើម៉ឺនុយ និង Logo ហាង' }}</span>
-                </li>
-                <li class="flex items-center gap-2.5">
-                  <Check class="size-4 text-emerald-300 shrink-0" />
-                  <span>{{ currentLang === 'en' ? 'Fast Priority Support (Telegram)' : 'សេវាគាំទ្ររហ័សតាម Telegram' }}</span>
+              <ul
+                class="space-y-3 text-sm"
+                :class="plan.isPopular ? 'text-white/90' : 'text-foreground/80'"
+              >
+                <li
+                  v-for="(feature, idx) in getPlanFeatures(plan, currentLang)"
+                  :key="idx"
+                  class="flex items-center gap-2.5"
+                >
+                  <Check
+                    class="size-4 shrink-0"
+                    :class="plan.isPopular ? 'text-emerald-300' : 'text-primary'"
+                  />
+                  <span>{{ feature }}</span>
                 </li>
               </ul>
             </div>
 
             <div class="pt-8">
-              <Button as-child class="w-full h-11 rounded-xl bg-white text-[#1B4332] hover:bg-white/95 font-bold shadow-md">
-                <router-link to="/register" @click="trackCtaClick('get_started_pro', 'pricing_pro')">
-                  {{ currentLang === 'en' ? 'Get Started with Pro' : 'ចាប់ផ្តើមប្រើគម្រោង Pro' }}
+              <Button
+                as-child
+                :variant="plan.isPopular ? 'default' : 'outline'"
+                :class="[
+                  'w-full h-11 rounded-xl font-bold transition',
+                  plan.isPopular
+                    ? 'bg-white text-[#1B4332] hover:bg-white/95 shadow-md'
+                    : 'border-border hover:bg-muted/80 text-foreground font-medium'
+                ]"
+              >
+                <router-link
+                  :to="authStore.isAuthenticated ? '/billing' : { path: '/register', query: { plan: plan.id } }"
+                  @click="trackCtaClick(`choose_plan_${plan.id}`, 'pricing_card')"
+                >
+                  {{
+                    plan.price === 0
+                      ? (currentLang === 'en' ? 'Get Started Free' : 'ចុះឈ្មោះឥតគិតថ្លៃ')
+                      : (currentLang === 'en' ? `Choose ${plan.name}` : `ជ្រើសរើស ${plan.name}`)
+                  }}
                 </router-link>
               </Button>
             </div>
@@ -596,7 +652,7 @@
               <div class="flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
                 <Store class="size-4" />
               </div>
-              <span class="font-bold text-lg text-foreground">MenuGen Pro</span>
+              <span class="font-bold text-lg text-foreground">{{ companyContact.name }}</span>
             </div>
             <p class="text-xs text-muted-foreground max-w-sm leading-relaxed">
               {{ currentLang === 'en'
@@ -604,7 +660,35 @@
                 : 'វេទិកាម៉ឺនុយឌីជីថល និង QR Code ឈានមុខគេ ជួយលើកកម្ពស់អាជីវកម្មភោជនីយដ្ឋាននៅកម្ពុជាឱ្យកាន់តែទំនើប។' }}
             </p>
             <div class="flex items-center gap-3 pt-1">
-              <span class="text-xs font-semibold text-foreground">Phnom Penh, Cambodia 🇰🇭</span>
+              <a
+                v-if="companyContact.social.googleMaps"
+                :href="companyContact.social.googleMaps"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-xs font-semibold text-foreground hover:text-primary transition flex items-center gap-1.5"
+              >
+                <MapPin class="size-3.5 text-primary shrink-0" />
+                <span>{{ companyContact.address }}</span>
+              </a>
+              <div v-else class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <MapPin class="size-3.5 text-primary shrink-0" />
+                <span>{{ companyContact.address }}</span>
+              </div>
+            </div>
+
+            <!-- Social Links Icons Row -->
+            <div v-if="activeSocialLinks.length > 0" class="flex items-center gap-2 pt-1">
+              <a
+                v-for="link in activeSocialLinks"
+                :key="link.platform"
+                :href="link.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="link.label"
+                class="size-8 rounded-lg border border-border/70 flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-foreground/30 hover:bg-muted/50 transition"
+              >
+                <SocialIcon :name="link.platform" class="size-4" />
+              </a>
             </div>
           </div>
 
@@ -639,16 +723,22 @@
               {{ currentLang === 'en' ? 'Contact & Support' : 'ទំនាក់ទំនង' }}
             </p>
             <ul class="space-y-2 text-xs">
-              <li class="flex items-center gap-1.5">
-                <Mail class="size-3.5 text-primary" />
-                <a href="mailto:support@menugenpro.com" class="hover:text-foreground transition">support@menugenpro.com</a>
+              <li v-if="companyContact.email" class="flex items-center gap-1.5">
+                <Mail class="size-3.5 text-primary shrink-0" />
+                <a :href="`mailto:${companyContact.email}`" class="hover:text-foreground transition break-all">{{ companyContact.email }}</a>
               </li>
-              <li class="flex items-center gap-1.5">
-                <Send class="size-3.5 text-primary" />
-                <a href="https://t.me" target="_blank" class="hover:text-foreground transition">Telegram: @menugenpro</a>
+              <li v-if="companyContact.phone" class="flex items-center gap-1.5">
+                <Phone class="size-3.5 text-primary shrink-0" />
+                <a :href="`tel:${companyContact.phone.replace(/[^+\d]/g, '')}`" class="hover:text-foreground transition">{{ companyContact.phone }}</a>
               </li>
-              <li class="text-muted-foreground pt-1">
-                {{ currentLang === 'en' ? 'Mon – Sat: 8:00 AM – 6:00 PM' : 'ច័ន្ទ – សៅរ៍៖ ៨:០០ ព្រឹក – ៦:០០ ល្ងាច' }}
+              <li v-if="companyContact.social.telegram" class="flex items-center gap-1.5">
+                <Send class="size-3.5 text-primary shrink-0" />
+                <a :href="companyContact.social.telegram" target="_blank" rel="noopener noreferrer" class="hover:text-foreground transition">
+                  Telegram: {{ companyContact.social.telegramHandle }}
+                </a>
+              </li>
+              <li v-if="companyContact.supportHours" class="text-muted-foreground pt-1">
+                {{ currentLang === 'en' ? companyContact.supportHours : companyContact.supportHoursKh }}
               </li>
             </ul>
           </div>
@@ -668,7 +758,7 @@
 
         <!-- Bottom Copyright Row -->
         <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <p>© {{ new Date().getFullYear() }} MenuGen Pro. All rights reserved.</p>
+          <p>© {{ new Date().getFullYear() }} {{ companyContact.name }}. All rights reserved.</p>
           <div class="flex items-center gap-4 text-muted-foreground">
             <span>English / ភាសាខ្មែរ</span>
             <span>•</span>
@@ -681,7 +771,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -700,12 +790,17 @@ import {
   Coffee,
   Mail,
   Send,
+  Phone,
+  MapPin,
 } from '@lucide/vue'
 
 import { useI18n } from 'vue-i18n'
 import { useHead, useSeoMeta } from '@unhead/vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import SocialIcon from '@/components/SocialIcon.vue'
 import { trackCtaClick, trackLanguageSwitched } from '@/lib/analytics'
+import { fetchPublicPlans, type PublicPlan } from '@/api/plans'
+import { companyContact } from '@/config/contact'
 
 const authStore = useAuthStore()
 const { locale } = useI18n()
@@ -717,10 +812,105 @@ watch(locale, (newLang, oldLang) => {
   }
 })
 
+// ─── Dynamic Plans State & Loading ──────────────────────────────────────────
+const plans = ref<PublicPlan[]>([])
+const isLoadingPlans = ref(true)
+const plansError = ref<string | null>(null)
+
+async function loadPlans() {
+  isLoadingPlans.value = true
+  plansError.value = null
+  try {
+    const data = await fetchPublicPlans()
+    // Sort by price ascending
+    plans.value = (data || []).slice().sort((a, b) => a.price - b.price)
+  } catch (err: unknown) {
+    console.error('Failed to load public plans:', err)
+    plansError.value = 'Failed to load plans'
+  } finally {
+    isLoadingPlans.value = false
+  }
+}
+
+onMounted(() => {
+  loadPlans()
+})
+
+function getPlanDisplayName(plan: PublicPlan, lang: 'en' | 'km'): string {
+  if (lang === 'km') {
+    if (plan.name.toLowerCase().includes('starter')) return 'កញ្ចប់សាកល្បង (Starter)'
+    if (plan.name.toLowerCase().includes('grow') || plan.name.toLowerCase().includes('pro')) return 'គម្រោងភោជនីយដ្ឋាន Grow/Pro'
+  }
+  return plan.name
+}
+
+function getPlanSubtitle(plan: PublicPlan, lang: 'en' | 'km'): string {
+  if (plan.price === 0) {
+    return lang === 'en'
+      ? 'Ideal for cafes and single-table testing.'
+      : 'ស័ក្តិសមសម្រាប់ហាងកាហ្វេតូច ឬការសាកល្បងដំបូង។'
+  }
+  return lang === 'en'
+    ? 'Full toolkit for busy restaurants with multiple tables.'
+    : 'មុខងារពេញលេញសម្រាប់ភោជនីយដ្ឋានដែលមានតុច្រើន។'
+}
+
+function getPlanTierLabel(plan: PublicPlan, lang: 'en' | 'km'): string {
+  if (plan.price === 0) {
+    return lang === 'en' ? 'Starter' : 'កញ្ចប់ដំបូង'
+  }
+  return lang === 'en' ? 'Professional' : 'កញ្ចប់អាជីវកម្ម'
+}
+
+function getPlanFeatures(plan: PublicPlan, lang: 'en' | 'km'): string[] {
+  if (lang === 'km') {
+    return plan.features.map((f) => {
+      if (f.includes('Up to') && f.includes('Menu Items')) return `មុខម្ហូបរហូតដល់ ${plan.maxMenuItems} មុខ`
+      if (f.includes('Unlimited Menu Items')) return 'មុខម្ហូប និងប្រភេទមុខម្ហូបមិនកំណត់'
+      if (f.includes('1 Printable QR Code')) return 'QR Code សម្រាប់តុ ១'
+      if (f.includes('Batch QR Generator')) return 'បង្កើត QR Code ពីតុ ១ ដល់ ៥០'
+      if (f.includes('Dual USD')) return 'បង្ហាញតម្លៃ $ និង ៛ (គណនាស្វ័យប្រវត្តិ)'
+      if (f.includes('Public /m/:slug')) return 'តំណភ្ជាប់ម៉ឺនុយតាមទូរស័ព្ទ /m/:slug'
+      if (f.includes('Standard Resolution')) return 'ការទាញយកកម្រិតធម្មតា'
+      if (f.includes('High-Resolution')) return 'ទាញយក PNG កម្រិតខ្ពស់សម្រាប់បោះពុម្ព'
+      if (f.includes('Hero Banners')) return `រូបភាព Banner លើម៉ឺនុយ (រហូតដល់ ${plan.maxBannerSlides}) & Logo`
+      if (f.includes('Invoicing') || f.includes('Invoice')) return 'មុខងារចេញវិក្កយបត្រ'
+      if (f.includes('Fast Priority Support') || f.includes('Support')) return 'សេវាគាំទ្ររហ័សតាម Telegram'
+      return f
+    })
+  }
+  return plan.features
+}
+
+// ─── Company Social Links ───────────────────────────────────────────────────
+const activeSocialLinks = computed(() => {
+  const links: { platform: string; url: string; label: string }[] = []
+  if (companyContact.social.facebook) {
+    links.push({ platform: 'facebook', url: companyContact.social.facebook, label: 'Facebook' })
+  }
+  if (companyContact.social.telegram) {
+    links.push({ platform: 'telegram', url: companyContact.social.telegram, label: 'Telegram' })
+  }
+  if (companyContact.social.instagram) {
+    links.push({ platform: 'instagram', url: companyContact.social.instagram, label: 'Instagram' })
+  }
+  if (companyContact.social.line) {
+    links.push({ platform: 'line', url: companyContact.social.line, label: 'LINE' })
+  }
+  if (companyContact.social.tiktok) {
+    links.push({ platform: 'tiktok', url: companyContact.social.tiktok, label: 'TikTok' })
+  }
+  if (companyContact.social.googleMaps) {
+    links.push({ platform: 'googlemaps', url: companyContact.social.googleMaps, label: 'Google Maps' })
+  }
+  return links
+})
+
+// ─── SEO Metadata ───────────────────────────────────────────────────────────
 const pageTitle = computed(() =>
   currentLang.value === 'en'
-    ? 'MenuGen Pro — Smart Digital Menus & QR Ordering for Restaurants in Cambodia'
-    : 'MenuGen Pro — ម៉ឺនុយឌីជីថលឆ្លាតវៃ & QR Code សម្រាប់ភោជនីយដ្ឋានកម្ពុជា'
+    ? `${companyContact.name} — Smart Digital Menus & QR Ordering for Restaurants in Cambodia`
+    : `${companyContact.name} — ម៉ឺនុយឌីជីថលឆ្លាតវៃ & QR Code សម្រាប់ភោជនីយដ្ឋានកម្ពុជា`
 )
 
 const pageDescription = computed(() =>
