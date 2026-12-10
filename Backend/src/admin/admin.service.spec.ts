@@ -172,7 +172,7 @@ describe('AdminService', () => {
 
       const user = await service.getUserById('u-1');
       expect(user.id).toBe('u-1');
-      expect(user.restaurant.slug).toBe('alice-kitchen');
+      expect(user.restaurant!.slug).toBe('alice-kitchen');
     });
 
     it('throws NotFoundException when user does not exist', async () => {

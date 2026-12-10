@@ -7,6 +7,7 @@ export interface InvoiceCatalogItem {
   imageUrl?: string | null
   image: string
   isAvailable: boolean
+  inStock: boolean
   sortOrder: number
   categoryId: string
   category: string

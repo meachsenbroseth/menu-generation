@@ -4,12 +4,15 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import cookieParser from 'cookie-parser';
 import { AppModule } from '../src/app.module.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('MenuModule & BannerModule (e2e)', () => {
   let app: INestApplication;
   let authCookie: string;
   let categoryId: string;
+  let secondCategoryId: string;
   let itemId: string;
+  let unavailableItemId: string;
   let restaurantSlug: string;
   let bannerId: string;
 
@@ -67,6 +70,24 @@ describe('MenuModule & BannerModule (e2e)', () => {
     expect(res.body.id).toBeDefined();
     expect(res.body.name).toBe('Appetizers');
     categoryId = res.body.id;
+
+    const second = await request(app.getHttpServer())
+      .post('/menu/categories')
+      .set('Cookie', authCookie)
+      .send({ name: 'Drinks', sortOrder: 0 })
+      .expect(201);
+    secondCategoryId = second.body.id;
+
+    await request(app.getHttpServer())
+      .post('/menu/categories')
+      .set('Cookie', authCookie)
+      .send({ name: ' appetizers ' })
+      .expect(409);
+    await request(app.getHttpServer())
+      .post('/menu/categories')
+      .set('Cookie', authCookie)
+      .send({ name: '   ' })
+      .expect(400);
   });
 
   it('lists categories with nested items (GET /menu/categories)', async () => {
@@ -76,20 +97,81 @@ describe('MenuModule & BannerModule (e2e)', () => {
       .expect(200);
 
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.length).toBe(2);
     const cat = res.body.find((c: any) => c.id === categoryId);
     expect(cat).toBeDefined();
     expect(cat.items).toEqual([]);
+  });
+
+  it('reorders categories and persists the requested order', async () => {
+    await request(app.getHttpServer())
+      .patch('/menu/categories/reorder')
+      .set('Cookie', authCookie)
+      .send({ ids: [categoryId, secondCategoryId] })
+      .expect(200);
+
+    const listed = await request(app.getHttpServer())
+      .get('/menu/categories')
+      .set('Cookie', authCookie)
+      .expect(200);
+    expect(listed.body.map((category: any) => category.id)).toEqual([
+      categoryId,
+      secondCategoryId,
+    ]);
+    expect(listed.body.map((category: any) => category.sortOrder)).toEqual([0, 1]);
+
+    await request(app.getHttpServer())
+      .patch('/menu/categories/reorder')
+      .set('Cookie', authCookie)
+      .send({ ids: [categoryId] })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch('/menu/categories/reorder')
+      .set('Cookie', authCookie)
+      .send({ ids: [categoryId, 'category-owned-by-another-restaurant'] })
+      .expect(404);
   });
 
   it('updates a category (PATCH /menu/categories/:id)', async () => {
     const res = await request(app.getHttpServer())
       .patch(`/menu/categories/${categoryId}`)
       .set('Cookie', authCookie)
-      .send({ name: 'Fresh Appetizers' })
+      .send({ name: 'Fresh Appetizers', nameKm: 'អាហារចាប់ផ្តើម' })
       .expect(200);
 
     expect(res.body.name).toBe('Fresh Appetizers');
+    expect(res.body.nameKm).toBe('អាហារចាប់ផ្តើម');
+    expect(Array.isArray(res.body.items)).toBe(true);
+
+    await request(app.getHttpServer())
+      .patch(`/menu/categories/${categoryId}`)
+      .set('Cookie', authCookie)
+      .send({ name: 'fresh appetizers' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .patch(`/menu/categories/${categoryId}`)
+      .set('Cookie', authCookie)
+      .send({ name: 'DRINKS' })
+      .expect(409);
+    await request(app.getHttpServer())
+      .patch(`/menu/categories/${categoryId}`)
+      .set('Cookie', authCookie)
+      .send({ name: '   ' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .patch(`/menu/categories/${categoryId}`)
+      .set('Cookie', authCookie)
+      .send({ name: 'Fresh Appetizers' })
+      .expect(200);
+
+    const publicMenu = await request(app.getHttpServer())
+      .get(`/menu/public/${restaurantSlug}`)
+      .expect(200);
+    const publicCategory = publicMenu.body.categories.find((category: any) => category.id === categoryId);
+    expect(publicCategory.name).toBe('Fresh Appetizers');
+    expect(publicCategory.nameKm).toBe('អាហារចាប់ផ្តើម');
   });
 
   it('creates an available and an unavailable menu item (POST /menu/items)', async () => {
@@ -115,7 +197,7 @@ describe('MenuModule & BannerModule (e2e)', () => {
     itemId = res.body.id;
 
     // Create unavailable item
-    await request(app.getHttpServer())
+    const unavailable = await request(app.getHttpServer())
       .post('/menu/items')
       .set('Cookie', authCookie)
       .send({
@@ -126,6 +208,22 @@ describe('MenuModule & BannerModule (e2e)', () => {
         isAvailable: false,
       })
       .expect(201);
+    unavailableItemId = unavailable.body.id;
+  });
+
+  it('blocks deletion of a category that still contains menu items', async () => {
+    const response = await request(app.getHttpServer())
+      .delete(`/menu/categories/${categoryId}`)
+      .set('Cookie', authCookie)
+      .expect(409);
+    expect(response.body.message).toContain('2 menu item(s)');
+
+    const items = await request(app.getHttpServer())
+      .get('/menu/items')
+      .set('Cookie', authCookie)
+      .expect(200);
+    expect(items.body.some((item: any) => item.id === itemId)).toBe(true);
+    expect(items.body.some((item: any) => item.id === unavailableItemId)).toBe(true);
   });
 
   it('updates a menu item (PATCH /menu/items/:id)', async () => {
@@ -135,12 +233,94 @@ describe('MenuModule & BannerModule (e2e)', () => {
       .send({
         name: 'Crispy Spring Rolls (4 pcs)',
         priceUsd: 5.0,
+        inStock: false,
       })
       .expect(200);
 
     expect(res.body.name).toBe('Crispy Spring Rolls (4 pcs)');
     expect(res.body.priceUsd).toBe(5.0);
     expect(res.body.priceKhr).toBe(20000);
+    expect(res.body.inStock).toBe(false);
+    const prisma = app.get(PrismaService);
+    const updated = await prisma.menuItem.findUnique({
+      where: { id: itemId },
+      select: { inStock: true },
+    });
+    expect(updated).toEqual({ inStock: false });
+
+    await request(app.getHttpServer())
+      .patch(`/menu/items/${itemId}`)
+      .set('Cookie', authCookie)
+      .send({ inStock: true })
+      .expect(200);
+  });
+
+  it('persists stock changes and returns inStock from owner and public endpoints', async () => {
+    const prisma = app.get(PrismaService);
+    const before = await prisma.menuItem.findUnique({
+      where: { id: itemId },
+      select: { inStock: true },
+    });
+    expect(before).toEqual({ inStock: true });
+
+    const stockPatchPath = `/menu/items/${itemId}/stock`;
+    const stockPatchBody = { inStock: false };
+    const patched = await request(app.getHttpServer())
+      .patch(stockPatchPath)
+      .set('Cookie', authCookie)
+      .send(stockPatchBody)
+      .expect(200);
+
+    expect(patched.body.id).toBe(itemId);
+    expect(patched.body.inStock).toBe(false);
+    const after = await prisma.menuItem.findUnique({
+      where: { id: itemId },
+      select: { inStock: true },
+    });
+    expect(after).toEqual({ inStock: false });
+
+    // Owner list endpoint returns the persisted value
+    const list = await request(app.getHttpServer())
+      .get('/menu/categories')
+      .set('Cookie', authCookie)
+      .expect(200);
+    const listedItem = list.body
+      .find((c: any) => c.id === categoryId)
+      ?.items.find((i: any) => i.id === itemId);
+    expect(listedItem).toBeDefined();
+    expect(listedItem.inStock).toBe(false);
+
+    // Owner detail endpoint returns the persisted value
+    const detail = await request(app.getHttpServer())
+      .get(`/menu/items/${itemId}`)
+      .set('Cookie', authCookie)
+      .expect(200);
+    expect(detail.body.inStock).toBe(false);
+
+    // Public menu still exposes the item (out-of-stock items stay visible)
+    const publicRes = await request(app.getHttpServer())
+      .get(`/menu/public/${restaurantSlug}`)
+      .expect(200);
+    const publicItem = publicRes.body.categories
+      .flatMap((c: any) => c.items)
+      .find((i: any) => i.id === itemId);
+    expect(publicItem).toBeDefined();
+    expect(publicItem.inStock).toBe(false);
+
+    // Non-boolean values are rejected
+    await request(app.getHttpServer())
+      .patch(`/menu/items/${itemId}/stock`)
+      .set('Cookie', authCookie)
+      .send({ inStock: 'nope' })
+      .expect(400);
+
+    // Restore stock for the following tests
+    const restored = await request(app.getHttpServer())
+      .patch(`/menu/items/${itemId}/stock`)
+      .set('Cookie', authCookie)
+      .send({ inStock: true })
+      .expect(200);
+    expect(restored.body.inStock).toBe(true);
   });
 
   it('updates restaurant menuTemplate to modern via PATCH /account/settings', async () => {
@@ -259,6 +439,11 @@ describe('MenuModule & BannerModule (e2e)', () => {
       .delete(`/menu/items/${itemId}`)
       .set('Cookie', authCookie)
       .expect(200);
+
+    await request(app.getHttpServer())
+      .delete(`/menu/items/${unavailableItemId}`)
+      .set('Cookie', authCookie)
+      .expect(200);
   });
 
   it('deletes a category (DELETE /menu/categories/:id)', async () => {
@@ -274,5 +459,10 @@ describe('MenuModule & BannerModule (e2e)', () => {
 
     const cat = res.body.find((c: any) => c.id === categoryId);
     expect(cat).toBeUndefined();
+
+    await request(app.getHttpServer())
+      .delete(`/menu/categories/${secondCategoryId}`)
+      .set('Cookie', authCookie)
+      .expect(200);
   });
 });

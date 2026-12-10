@@ -33,81 +33,130 @@
           </Badge>
         </button>
 
-        <button
+        <div
           v-for="cat in categories"
           :key="cat.id"
-          class="flex items-center gap-2 rounded-md border-l-2 px-3 py-2 text-left text-sm transition-colors"
+          class="group flex items-center gap-1 rounded-md border-l-2 pr-1 text-sm transition-colors"
+          :draggable="!isReorderingCategories"
           :class="
             activeCategory === cat.id
               ? 'border-l-primary bg-accent font-medium text-accent-foreground'
               : 'border-l-transparent text-foreground hover:bg-accent/50'
           "
-          @click="activeCategory = cat.id"
+          @dragstart="startCategoryDrag($event, cat.id)"
+          @dragover.prevent
+          @drop.prevent="dropCategory(cat.id)"
+          @dragend="draggingCategoryId = null"
         >
-          <GripVertical class="size-4 shrink-0 text-muted-foreground" />
-          <span class="flex-1 truncate">{{ cat.name }}</span>
-          <Badge variant="outline" class="text-xs font-normal text-muted-foreground">
-            {{ $t('menu.itemsCount', { count: itemCountByCategory[cat.id] ?? 0 }) }}
-          </Badge>
-        </button>
+          <button
+            type="button"
+            class="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+            @click="activeCategory = cat.id"
+          >
+            <GripVertical class="size-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden="true" />
+            <span class="flex-1 truncate">{{ categoryDisplayName(cat) }}</span>
+            <Badge variant="outline" class="text-xs font-normal text-muted-foreground">
+              {{ $t('menu.itemsCount', { count: itemCountByCategory[cat.id] ?? 0 }) }}
+            </Badge>
+          </button>
+          <div class="flex shrink-0 items-center">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="size-7 opacity-100 [@media(hover:hover)]:opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+              :aria-label="$t('menu.moveCategoryUp', { name: categoryDisplayName(cat) })"
+              :disabled="isReorderingCategories || categories[0]?.id === cat.id"
+              @click="moveCategory(cat.id, -1)"
+            >
+              <ChevronUp class="size-3.5" aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="size-7 opacity-100 [@media(hover:hover)]:opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+              :aria-label="$t('menu.moveCategoryDown', { name: categoryDisplayName(cat) })"
+              :disabled="isReorderingCategories || categories[categories.length - 1]?.id === cat.id"
+              @click="moveCategory(cat.id, 1)"
+            >
+              <ChevronDown class="size-3.5" aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              class="size-7 opacity-100 [@media(hover:hover)]:opacity-0 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+              :aria-label="$t('menu.editCategoryAria', { name: categoryDisplayName(cat) })"
+              :disabled="isReorderingCategories"
+              @click="openEditCategory(cat)"
+            >
+              <Pencil class="size-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
 
         <p v-if="categories.length === 0" class="px-2 py-4 text-center text-xs text-muted-foreground">
           {{ $t('menu.noCategories') }}
         </p>
       </div>
 
-      <div class="mt-auto pt-4">
-        <Dialog v-model:open="categoryDialogOpen">
-          <DialogTrigger as-child>
-            <Button variant="outline" class="w-full justify-center">
-              <FolderPlus class="size-4" />
-              {{ $t('menu.addCategory') }}
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{{ $t('menu.addCategoryTitle') }}</DialogTitle>
-              <DialogDescription>{{ $t('menu.addCategoryDesc') }}</DialogDescription>
-            </DialogHeader>
-            <div class="grid gap-2 py-2">
-              <Label for="new-category">{{ $t('menu.categoryNameLabel') }}</Label>
-              <Input
-                id="new-category"
-                v-model="newCategoryName"
-                :placeholder="$t('menu.categoryNamePlaceholder')"
-                :disabled="isSavingCategory"
-                @keyup.enter="addCategory"
-              />
-              <p v-if="categoryNameError" class="text-xs text-destructive">
-                {{ categoryNameError }}
-              </p>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" :disabled="isSavingCategory" @click="categoryDialogOpen = false">
-                {{ $t('common.cancel') }}
-              </Button>
-              <Button
-                :disabled="isSavingCategory || !newCategoryName.trim() || !!categoryNameError"
-                @click="addCategory"
-              >
-                {{ isSavingCategory ? $t('menu.addingCategory') : $t('menu.addCategory') }}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+      <div class="mt-auto space-y-2 pt-4">
+        <Button
+          variant="outline"
+          class="w-full justify-center"
+          :disabled="isLoading"
+          @click="tagManagerOpen = true"
+        >
+          <Tags class="size-4" />
+          {{ $t('menu.manageTags') }}
+          <Badge v-if="tags.length" variant="secondary" class="ml-auto text-[10px]">
+            {{ tags.length }}
+          </Badge>
+        </Button>
+
+        <Button variant="outline" class="w-full justify-center" @click="openAddCategory">
+          <FolderPlus class="size-4" />
+          {{ $t('menu.addCategory') }}
+        </Button>
       </div>
     </aside>
 
     <!-- Main: Items for active category -->
     <section class="flex flex-1 flex-col gap-4 overflow-y-auto pr-2">
-      <div class="flex items-start justify-between gap-4">
+      <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 class="text-2xl font-semibold">{{ activeCategoryData?.name }}</h1>
           <p class="text-sm text-primary">
             {{ categoryDescriptions[activeCategory] ?? $t('menu.managingItems') }}
           </p>
         </div>
-        <div class="flex items-center gap-3 shrink-0">
+        <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <Select v-model="stockFilter">
+            <SelectTrigger class="h-9 w-[160px]" :aria-label="$t('menu.stockFilter')">
+              <Package class="size-3.5 shrink-0 text-muted-foreground" />
+              <SelectValue :placeholder="$t('menu.allStock')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{{ $t('menu.allStock') }}</SelectItem>
+              <SelectItem value="in">{{ $t('menu.inStockOnly') }}</SelectItem>
+              <SelectItem value="out">{{ $t('menu.outOfStockOnly') }}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select v-if="tags.length > 0" v-model="activeTag">
+            <SelectTrigger class="h-9 w-[180px]" :aria-label="$t('menu.tagFilter')">
+              <TagIcon class="size-3.5 shrink-0 text-muted-foreground" />
+              <SelectValue :placeholder="$t('menu.allTags')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{{ $t('menu.allTags') }}</SelectItem>
+              <SelectItem v-for="tag in tags" :key="tag.id" :value="tag.id">
+                {{ tag.name }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+
           <Badge
             variant="secondary"
             class="text-xs font-normal"
@@ -167,60 +216,124 @@
         <div
           v-for="item in filteredItems"
           :key="item.id"
-          v-memo="[item.id, item.name, item.priceKhr, item.image, item.categoryId, locale]"
-          class="flex items-center gap-4 rounded-lg border bg-card p-3"
+          v-memo="[
+            item.id,
+            item.name,
+            item.priceKhr,
+            item.image,
+            item.categoryId,
+            item.inStock,
+            stockUpdating[item.id],
+            locale,
+            item.tags,
+          ]"
+          class="rounded-lg border bg-card p-3 transition-colors"
+          :class="{ 'border-dashed bg-muted/20': !item.inStock }"
         >
-          <img
-            v-if="item.image"
-            :src="item.image"
-            :alt="item.name"
-            class="size-16 shrink-0 rounded-md object-cover"
-          />
-          <div
-            v-else
-            class="flex size-16 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground"
-          >
-            <ImageIcon class="size-6" />
+          <!-- Stock toggle row -->
+          <div class="mb-3 flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+            <div class="flex items-center gap-2">
+              <Switch
+                :model-value="item.inStock"
+                :disabled="!!stockUpdating[item.id]"
+                :class="
+                  item.inStock
+                    ? 'data-[state=checked]:bg-[#0A400C]'
+                    : 'data-[state=unchecked]:bg-red-700/70'
+                "
+                :aria-label="item.inStock ? $t('menu.markOutOfStock') : $t('menu.markInStock')"
+                @update:model-value="setStock(item, $event)"
+                @click.stop
+              />
+              <span
+                class="text-xs font-semibold"
+                :class="item.inStock ? 'text-[#0A400C] dark:text-emerald-400' : 'text-red-700 dark:text-red-400'"
+              >
+                {{ item.inStock ? $t('menu.inStock') : $t('menu.outOfStock') }}
+              </span>
+              <Loader2
+                v-if="stockUpdating[item.id]"
+                class="size-3 animate-spin text-muted-foreground"
+              />
+            </div>
+            <Badge
+              variant="secondary"
+              class="text-[10px] font-semibold"
+              :class="
+                item.inStock
+                  ? 'border-transparent bg-[#0A400C] text-white'
+                  : 'border-transparent bg-red-700/80 text-white'
+              "
+            >
+              {{ item.inStock ? $t('menu.inStock') : $t('menu.outOfStock') }}
+            </Badge>
           </div>
 
-          <div class="min-w-0 flex-1">
-            <p class="text-xs text-muted-foreground">{{ $t('common.name') }}</p>
-            <p class="truncate font-medium text-primary">{{ item.name }}</p>
-          </div>
+          <div class="flex items-center gap-4">
+            <img
+              v-if="item.image"
+              :src="item.image"
+              :alt="item.name"
+              class="size-16 shrink-0 rounded-md object-cover transition-opacity"
+              :class="{ 'opacity-50 grayscale': !item.inStock }"
+            />
+            <div
+              v-else
+              class="flex size-16 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground transition-opacity"
+              :class="{ 'opacity-50 grayscale': !item.inStock }"
+            >
+              <ImageIcon class="size-6" />
+            </div>
 
-          <div class="w-36 shrink-0">
-            <p class="text-xs text-muted-foreground">{{ $t('common.price') }}</p>
-            <div class="mt-1 flex flex-col gap-1.5">
-              <Badge variant="secondary">{{ formatKhr(item.priceKhr) }} KHR</Badge>
+            <div class="min-w-0 flex-1 transition-opacity" :class="{ 'opacity-70': !item.inStock }">
+              <p class="text-xs text-muted-foreground">{{ $t('common.name') }}</p>
+              <p class="truncate font-medium text-primary">{{ item.name }}</p>
+              <div v-if="item.tags?.length" class="mt-1.5 flex flex-wrap gap-1">
+                <TagBadge v-for="tag in item.tags" :key="tag.id" :tag="tag" />
+              </div>
+            </div>
+
+            <div class="w-36 shrink-0 transition-opacity" :class="{ 'opacity-70': !item.inStock }">
+              <p class="text-xs text-muted-foreground">{{ $t('common.price') }}</p>
+              <div class="mt-1 flex flex-col gap-1.5">
+                <Badge variant="secondary">{{ formatKhr(item.priceKhr) }} KHR</Badge>
+              </div>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-1">
+              <Button variant="ghost" size="icon" @click="openEditItem(item)">
+                <Pencil class="size-4" />
+              </Button>
+
+              <!-- Delete Confirmation via ConfirmDialog -->
+              <ConfirmDialog
+                :title="$t('menu.deleteItemTitle', { name: item.name })"
+                :description="$t('menu.deleteItemConfirm', { name: item.name })"
+                :confirm-text="$t('common.delete')"
+                :cancel-text="$t('common.cancel')"
+                variant="destructive"
+                @confirm="removeItem(item.id)"
+              >
+                <template #trigger>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="text-muted-foreground hover:text-destructive"
+                    :title="$t('common.delete')"
+                  >
+                    <Trash2 class="size-4" />
+                  </Button>
+                </template>
+              </ConfirmDialog>
             </div>
           </div>
+        </div>
 
-          <div class="flex shrink-0 items-center gap-1">
-            <Button variant="ghost" size="icon" @click="openEditItem(item)">
-              <Pencil class="size-4" />
-            </Button>
-            
-            <!-- Delete Confirmation via ConfirmDialog -->
-            <ConfirmDialog
-              :title="$t('menu.deleteItemTitle', { name: item.name })"
-              :description="$t('menu.deleteItemConfirm', { name: item.name })"
-              :confirm-text="$t('common.delete')"
-              :cancel-text="$t('common.cancel')"
-              variant="destructive"
-              @confirm="removeItem(item.id)"
-            >
-              <template #trigger>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="text-muted-foreground hover:text-destructive"
-                  :title="$t('common.delete')"
-                >
-                  <Trash2 class="size-4" />
-                </Button>
-              </template>
-            </ConfirmDialog>
-          </div>
+        <div
+          v-if="filteredItems.length === 0"
+          class="rounded-lg border border-dashed bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground"
+        >
+          {{ $t('menu.noItemsInCategory') }}
         </div>
 
         <!-- Add new item prompt -->
@@ -291,7 +404,7 @@
               </SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="cat in categories" :key="cat.id" :value="cat.id">
-                  {{ cat.name }}
+                  {{ categoryDisplayName(cat) }}
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -311,6 +424,46 @@
             >
               {{ categoryError }}
             </p>
+          </div>
+
+          <div class="grid gap-2">
+            <Label>{{ $t('menu.tags') }}</Label>
+            <TagCombobox
+              v-model="itemForm.tags"
+              :tags="tags"
+              :max="10"
+              :disabled="isSavingItem"
+              @created="handleTagCreated"
+            />
+          </div>
+
+          <div class="grid gap-2">
+            <Label>{{ $t('menu.stockStatus') }}</Label>
+            <div class="flex items-center gap-3 rounded-md border px-3 py-2.5">
+              <Switch
+                v-model="itemForm.inStock"
+                :disabled="isSavingItem"
+                :class="
+                  itemForm.inStock
+                    ? 'data-[state=checked]:bg-[#0A400C]'
+                    : 'data-[state=unchecked]:bg-red-700/70'
+                "
+                :aria-label="itemForm.inStock ? $t('menu.markOutOfStock') : $t('menu.markInStock')"
+              />
+              <div class="min-w-0">
+                <p
+                  class="text-sm font-semibold"
+                  :class="
+                    itemForm.inStock
+                      ? 'text-[#0A400C] dark:text-emerald-400'
+                      : 'text-red-700 dark:text-red-400'
+                  "
+                >
+                  {{ itemForm.inStock ? $t('menu.inStock') : $t('menu.outOfStock') }}
+                </p>
+                <p class="text-xs text-muted-foreground">{{ $t('menu.stockHint') }}</p>
+              </div>
+            </div>
           </div>
 
           <div class="grid gap-2">
@@ -371,6 +524,15 @@
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <CategoryDialog
+      v-model:open="categoryDialogOpen"
+      :category="editingCategory"
+      :categories="categories"
+      @saved="handleCategorySaved"
+      @deleted="handleCategoryDeleted"
+    />
+    <TagManagerDialog v-model:open="tagManagerOpen" :tags="tags" @changed="handleTagsChanged" />
   </div>
 </template>
 
@@ -386,10 +548,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog'
+import { Switch } from '@/components/ui/switch'
 import { useI18n } from 'vue-i18n'
-import { ConfirmDialog } from '@/components/shared'
+import { ConfirmDialog, TagBadge } from '@/components/shared'
+import TagCombobox from '@/components/menu/TagCombobox.vue'
+import TagManagerDialog from '@/components/menu/TagManagerDialog.vue'
+import CategoryDialog from '@/components/menu/CategoryDialog.vue'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -406,6 +571,8 @@ import {
   Pencil,
   Trash2,
   GripVertical,
+  ChevronUp,
+  ChevronDown,
   Utensils,
   FolderPlus,
   Upload,
@@ -413,20 +580,25 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   AlertCircle,
+  Tags,
+  Tag as TagIcon,
+  Package,
 } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
-import type { Category, MenuItem } from '@/types/menu'
+import type { Category, MenuItem, Tag } from '@/types/menu'
 import {
   fetchCategories,
-  createCategory,
+  reorderCategories,
   createMenuItem,
   updateMenuItem,
+  updateMenuItemStock,
   deleteMenuItem,
 } from '@/api/menu'
+import { fetchTags } from '@/api/tags'
 import { uploadImage } from '@/api/upload'
 
 const authStore = useAuthStore()
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 const maxMenuItems = computed<number | null>(() => authStore.user?.plan?.maxMenuItems ?? null)
 const isAtItemLimit = computed(() => {
   if (maxMenuItems.value === null) return true
@@ -443,16 +615,31 @@ const itemLimitMessage = computed(() => {
 
 const categories = ref<Category[]>([])
 const items = ref<MenuItem[]>([])
+const tags = ref<Tag[]>([])
 const isLoading = ref(true)
-const isSavingCategory = ref(false)
 const isSavingItem = ref(false)
 const isUploadingImage = ref(false)
+const tagManagerOpen = ref(false)
 
 const activeCategory = ref<string>('all')
+const activeTag = ref<string>('all')
+const stockFilter = ref<string>('all')
+const stockUpdating = ref<Record<string, boolean>>({})
+const draggingCategoryId = ref<string | null>(null)
+const isReorderingCategories = ref(false)
+
+function categoryDisplayName(category: Category) {
+  return locale.value.startsWith('km') ? category.nameKm?.trim() || category.name : category.name
+}
 
 const activeCategoryData = computed(() => {
-  if (activeCategory.value === 'all') return { id: 'all', name: 'All Items' }
-  return categories.value.find((c) => c.id === activeCategory.value) ?? { id: '', name: 'Menu Items' }
+  if (activeCategory.value === 'all') {
+    return { id: 'all', name: t('menu.allCategories') }
+  }
+  const category = categories.value.find((c) => c.id === activeCategory.value)
+  return category
+    ? { ...category, name: categoryDisplayName(category) }
+    : { id: '', name: t('menu.managingItems') }
 })
 
 const itemCountByCategory = computed<Record<string, number>>(() => {
@@ -468,10 +655,19 @@ const itemCountByCategory = computed<Record<string, number>>(() => {
 const totalCategories = computed(() => categories.value.length)
 
 const filteredItems = computed(() => {
-  if (activeCategory.value === 'all') return items.value
-  return items.value.filter(
-    (i) => i.category === activeCategory.value || i.categoryId === activeCategory.value,
-  )
+  return items.value.filter((item) => {
+    const matchesCategory =
+      activeCategory.value === 'all' ||
+      item.category === activeCategory.value ||
+      item.categoryId === activeCategory.value
+    const matchesTag =
+      activeTag.value === 'all' ||
+      (item.tags ?? []).some((tag) => tag.id === activeTag.value)
+    const matchesStock =
+      stockFilter.value === 'all' ||
+      (stockFilter.value === 'in' ? item.inStock : !item.inStock)
+    return matchesCategory && matchesTag && matchesStock
+  })
 })
 
 const categoryDescriptions: Record<string, string> = {
@@ -489,11 +685,13 @@ const formatKhr = (value: number) => (value || 0).toLocaleString('en-US')
 async function loadMenu() {
   isLoading.value = true
   try {
-    const [data] = await Promise.all([
+    const [data, tagData] = await Promise.all([
       fetchCategories(),
+      fetchTags().catch(() => []),
       authStore.fetchMe(true),
     ])
     categories.value = data
+    tags.value = tagData
     items.value = data.flatMap((cat) => cat.items || [])
   } catch (err: any) {
     const message = err?.response?.data?.message || 'Failed to load menu'
@@ -507,6 +705,112 @@ onMounted(() => {
   loadMenu()
 })
 
+async function persistCategoryOrder(nextCategories: Category[]) {
+  if (isReorderingCategories.value) return
+
+  const previous = categories.value
+  const optimistic = nextCategories.map((category, sortOrder) => ({
+    ...category,
+    sortOrder,
+  }))
+  categories.value = optimistic
+  isReorderingCategories.value = true
+
+  try {
+    categories.value = await reorderCategories(optimistic.map((category) => category.id))
+  } catch (error: any) {
+    categories.value = previous
+    toast.error(error?.response?.data?.message || t('menu.categoryReorderFailed'))
+  } finally {
+    isReorderingCategories.value = false
+  }
+}
+
+function startCategoryDrag(event: DragEvent, categoryId: string) {
+  if (isReorderingCategories.value) {
+    event.preventDefault()
+    return
+  }
+
+  draggingCategoryId.value = categoryId
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', categoryId)
+  }
+}
+
+function dropCategory(targetId: string) {
+  const sourceId = draggingCategoryId.value
+  draggingCategoryId.value = null
+  if (!sourceId || sourceId === targetId || isReorderingCategories.value) return
+
+  const next = [...categories.value]
+  const sourceIndex = next.findIndex((category) => category.id === sourceId)
+  const targetIndex = next.findIndex((category) => category.id === targetId)
+  if (sourceIndex === -1 || targetIndex === -1) return
+
+  const [moved] = next.splice(sourceIndex, 1)
+  next.splice(targetIndex, 0, moved)
+  void persistCategoryOrder(next)
+}
+
+function moveCategory(categoryId: string, offset: -1 | 1) {
+  const index = categories.value.findIndex((category) => category.id === categoryId)
+  const targetIndex = index + offset
+  if (index < 0 || targetIndex < 0 || targetIndex >= categories.value.length) return
+
+  const next = [...categories.value]
+  const [moved] = next.splice(index, 1)
+  next.splice(targetIndex, 0, moved)
+  void persistCategoryOrder(next)
+}
+
+// --- Stock toggles ---
+async function setStock(item: MenuItem, next: boolean) {
+  if (stockUpdating.value[item.id] || item.inStock === next) return
+
+  const previous = item.inStock
+  stockUpdating.value = { ...stockUpdating.value, [item.id]: true }
+  item.inStock = next
+
+  try {
+    const updated = await updateMenuItemStock(item.id, next)
+    Object.assign(item, updated)
+    toast.success(next ? t('menu.stockUpdatedIn') : t('menu.stockUpdatedOut'))
+  } catch (err: any) {
+    item.inStock = previous
+    const message = err?.response?.data?.message || t('menu.stockUpdateFailed')
+    toast.error(message)
+  } finally {
+    const pending = { ...stockUpdating.value }
+    delete pending[item.id]
+    stockUpdating.value = pending
+  }
+}
+
+// --- Tags ---
+function handleTagCreated(tag: Tag) {
+  if (!tags.value.some((item) => item.id === tag.id)) {
+    tags.value = [...tags.value, tag]
+  }
+}
+
+function handleTagsChanged(nextTags: Tag[]) {
+  const byId = new Map(nextTags.map((tag) => [tag.id, tag]))
+  tags.value = nextTags
+
+  items.value = items.value.map((item) => ({
+    ...item,
+    tags: (item.tags ?? [])
+      .filter((tag) => byId.has(tag.id))
+      .map((tag) => byId.get(tag.id)!),
+  }))
+
+  if (activeTag.value !== 'all' && !byId.has(activeTag.value)) {
+    activeTag.value = 'all'
+  }
+}
+
 // --- Add / Edit Item dialog ---
 const itemDialogOpen = ref(false)
 const editingItemId = ref<string | null>(null)
@@ -519,7 +823,8 @@ interface ItemFormData {
   image: string
   imagePublicId?: string
   category: string
-  tags?: string[]
+  tags: string[]
+  inStock: boolean
 }
 
 const emptyItemForm = (): ItemFormData => ({
@@ -530,6 +835,7 @@ const emptyItemForm = (): ItemFormData => ({
   imagePublicId: '',
   category: activeCategory.value === 'all' ? '' : activeCategory.value,
   tags: [],
+  inStock: true,
 })
 
 const itemForm = ref<ItemFormData>(emptyItemForm())
@@ -629,7 +935,8 @@ function openEditItem(item: MenuItem) {
     image: item.image || item.imageUrl || '',
     imagePublicId: '',
     category: item.categoryId || item.category,
-    tags: item.tags ?? [],
+    tags: (item.tags ?? []).map((tag) => tag.id).filter(Boolean),
+    inStock: item.inStock,
   }
   itemDialogOpen.value = true
 }
@@ -685,6 +992,7 @@ async function saveItem() {
 
   const priceKhr = Number(itemForm.value.priceKhr)
   const trimmedName = itemForm.value.name.trim()
+  const tagIds = itemForm.value.tags ?? []
 
   isSavingItem.value = true
   try {
@@ -695,6 +1003,8 @@ async function saveItem() {
         priceKhr,
         categoryId: itemForm.value.category,
         imageUrl: itemForm.value.image,
+        tagIds,
+        inStock: itemForm.value.inStock,
       })
       const idx = items.value.findIndex((i) => i.id === editingItemId.value)
       if (idx !== -1) {
@@ -708,6 +1018,8 @@ async function saveItem() {
         priceKhr,
         categoryId: itemForm.value.category,
         imageUrl: itemForm.value.image,
+        tagIds,
+        inStock: itemForm.value.inStock,
       })
       items.value.push(created)
       toast.success(`Added "${created.name}"`)
@@ -737,48 +1049,46 @@ async function removeItem(id: string) {
 
 // --- Add Category dialog ---
 const categoryDialogOpen = ref(false)
-const newCategoryName = ref('')
+const editingCategory = ref<Category | null>(null)
 
 function openCategoryDialogFromItem() {
   itemDialogOpen.value = false
+  editingCategory.value = null
   categoryDialogOpen.value = true
 }
 
-const categoryNameError = computed(() => {
-  const trimmed = newCategoryName.value.trim().toLowerCase()
-  if (!trimmed) return ''
-  const isDuplicate = categories.value.some(
-    (c) => c.name.trim().toLowerCase() === trimmed,
-  )
-  if (isDuplicate) {
-    return 'A category with this name already exists.'
+function openAddCategory() {
+  editingCategory.value = null
+  categoryDialogOpen.value = true
+}
+
+function openEditCategory(category: Category) {
+  editingCategory.value = category
+  categoryDialogOpen.value = true
+}
+
+function handleCategorySaved(saved: Category) {
+  const existingIndex = categories.value.findIndex((category) => category.id === saved.id)
+  const next = [...categories.value]
+
+  if (existingIndex >= 0) {
+    next[existingIndex] = saved
+  } else {
+    next.push(saved)
+    activeCategory.value = saved.id
   }
-  return ''
-})
 
-watch(categoryDialogOpen, (open) => {
-  if (!open) {
-    newCategoryName.value = ''
-  }
-})
+  categories.value = next.sort((left, right) => left.sortOrder - right.sortOrder)
+}
 
-async function addCategory() {
-  const trimmed = newCategoryName.value.trim()
-  if (!trimmed || categoryNameError.value) return
-
-  isSavingCategory.value = true
-  try {
-    const created = await createCategory({ name: trimmed })
-    categories.value.push(created)
-    newCategoryName.value = ''
-    categoryDialogOpen.value = false
-    activeCategory.value = created.id
-    toast.success(`Category "${created.name}" created`)
-  } catch (err: any) {
-    const message = err?.response?.data?.message || 'Failed to create category'
-    toast.error(message)
-  } finally {
-    isSavingCategory.value = false
+function handleCategoryDeleted(categoryId: string) {
+  categories.value = categories.value.filter((category) => category.id !== categoryId)
+  if (activeCategory.value === categoryId) {
+    activeCategory.value = 'all'
   }
 }
+
+watch(categoryDialogOpen, (open) => {
+  if (!open) editingCategory.value = null
+})
 </script>

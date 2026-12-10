@@ -6,6 +6,7 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   Req,
   UseGuards,
   ForbiddenException,
@@ -19,6 +20,8 @@ import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
 import { CreateMenuItemDto } from './dto/create-menu-item.dto.js';
 import { UpdateMenuItemDto } from './dto/update-menu-item.dto.js';
+import { UpdateMenuItemStockDto } from './dto/update-menu-item-stock.dto.js';
+import { ReorderCategoriesDto } from './dto/reorder-categories.dto.js';
 
 @Controller('menu')
 @UseGuards(JwtAuthGuard)
@@ -50,6 +53,13 @@ export class MenuController {
     return this.menuService.createCategory(restaurantId, dto);
   }
 
+  @Patch('categories/reorder')
+  @HttpCode(HttpStatus.OK)
+  async reorderCategories(@Req() req: Request, @Body() dto: ReorderCategoriesDto) {
+    const restaurantId = this.getRestaurantId(req);
+    return this.menuService.reorderCategories(restaurantId, dto.ids);
+  }
+
   @Patch('categories/:id')
   @HttpCode(HttpStatus.OK)
   async updateCategory(
@@ -68,11 +78,34 @@ export class MenuController {
     return this.menuService.deleteCategory(restaurantId, id);
   }
 
+  @Get('items')
+  async getMenuItems(@Req() req: Request, @Query('tagId') tagId?: string) {
+    const restaurantId = this.getRestaurantId(req);
+    return this.menuService.getMenuItems(restaurantId, tagId);
+  }
+
+  @Get('items/:id')
+  async getMenuItem(@Req() req: Request, @Param('id') id: string) {
+    const restaurantId = this.getRestaurantId(req);
+    return this.menuService.getMenuItem(restaurantId, id);
+  }
+
   @Post('items')
   @HttpCode(HttpStatus.CREATED)
   async createMenuItem(@Req() req: Request, @Body() dto: CreateMenuItemDto) {
     const restaurantId = this.getRestaurantId(req);
     return this.menuService.createMenuItem(restaurantId, dto);
+  }
+
+  @Patch('items/:id/stock')
+  @HttpCode(HttpStatus.OK)
+  async updateMenuItemStock(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateMenuItemStockDto,
+  ) {
+    const restaurantId = this.getRestaurantId(req);
+    return this.menuService.updateMenuItemStock(restaurantId, id, dto);
   }
 
   @Patch('items/:id')

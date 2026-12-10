@@ -103,6 +103,7 @@ export class InvoiceService {
           imageUrl: item.imageUrl ?? null,
           image: item.imageUrl || '',
           isAvailable: item.isAvailable,
+          inStock: item.inStock,
           sortOrder: item.sortOrder,
           categoryId: cat.id,
           category: cat.name, // Human readable category name for grouping & badge
@@ -167,6 +168,12 @@ export class InvoiceService {
       if (!item.isAvailable) {
         throw new BadRequestException(
           `Menu item "${item.name}" is currently unavailable.`,
+        );
+      }
+
+      if (item.inStock === false) {
+        throw new BadRequestException(
+          `Menu item "${item.name}" is out of stock.`,
         );
       }
     }

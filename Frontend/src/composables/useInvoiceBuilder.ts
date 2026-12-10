@@ -10,10 +10,12 @@ export interface MenuItem {
   category: string
   priceKhr: number
   image: string
+  inStock: boolean
 }
 export interface LineItem extends MenuItem {
   qty: number
 }
+export type ReceiptLineItem = Omit<LineItem, 'inStock'>
 export interface GeneratedInvoice {
   invoiceNo: string
   date: string
@@ -38,7 +40,7 @@ export function useInvoiceBuilder() {
   // State from server response after invoice creation
   const serverInvoice = ref<InvoiceRecord | null>(null)
   const generatedInvoice = ref<GeneratedInvoice | null>(null)
-  const receiptLineItems = ref<LineItem[]>([])
+  const receiptLineItems = ref<ReceiptLineItem[]>([])
   const receiptSubtotalKhr = ref(0)
   const receiptPayableTotal = ref(0)
   const receiptRoundingAdjustment = ref(0)
@@ -56,6 +58,7 @@ export function useInvoiceBuilder() {
         category: item.category,
         priceKhr: item.priceKhr,
         image: item.image || item.imageUrl || '',
+        inStock: item.inStock,
       }))
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'Failed to load menu catalog'
@@ -85,6 +88,10 @@ export function useInvoiceBuilder() {
   const isAdded = (id: string) => lineItems.value.some((li) => li.id === id)
 
   function addItem(item: MenuItem) {
+    if (!item.inStock) {
+      toast.error(`"${item.name}" is out of stock.`)
+      return
+    }
     const existing = lineItems.value.find((li) => li.id === item.id)
     existing ? existing.qty++ : lineItems.value.push({ ...item, qty: 1 })
   }
@@ -119,11 +126,29 @@ export function useInvoiceBuilder() {
   const payableTotal = computed(() => Math.round(totalKhr.value / 100) * 100)
   const roundingAdjustment = computed(() => payableTotal.value - totalKhr.value)
 
-  const canGenerate = computed(() => lineItems.value.length > 0)
+  // Items in the draft that are no longer in stock (e.g. catalog refreshed or
+  // stock changed after the item was added). The server rejects these too.
+  function isLineItemOutOfStock(item: LineItem) {
+    const catalogItem = menuCatalog.value.find((entry) => entry.id === item.id)
+    return catalogItem ? !catalogItem.inStock : !item.inStock
+  }
+
+  const outOfStockLineItems = computed(() =>
+    lineItems.value.filter((item) => isLineItemOutOfStock(item)),
+  )
+  const hasOutOfStockInDraft = computed(() => outOfStockLineItems.value.length > 0)
+
+  const canGenerate = computed(
+    () => lineItems.value.length > 0 && !hasOutOfStockInDraft.value,
+  )
 
   async function submitInvoice() {
     if (!canGenerate.value) {
-      toast.error('Please add at least one item to generate an invoice.')
+      if (hasOutOfStockInDraft.value) {
+        toast.error('Remove out-of-stock items before generating the invoice.')
+      } else {
+        toast.error('Please add at least one item to generate an invoice.')
+      }
       return
     }
 
@@ -225,6 +250,9 @@ export function useInvoiceBuilder() {
     totalKhr,
     payableTotal,
     roundingAdjustment,
+    outOfStockLineItems,
+    hasOutOfStockInDraft,
+    isLineItemOutOfStock,
     canGenerate,
     serverInvoice,
     generatedInvoice,

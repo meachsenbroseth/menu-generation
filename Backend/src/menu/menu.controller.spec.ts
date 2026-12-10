@@ -10,10 +10,12 @@ describe('MenuController - Access Control', () => {
     menuServiceMock = {
       getCategories: vi.fn().mockResolvedValue([]),
       createCategory: vi.fn(),
+      reorderCategories: vi.fn(),
       updateCategory: vi.fn(),
       deleteCategory: vi.fn(),
       createMenuItem: vi.fn(),
       updateMenuItem: vi.fn(),
+      updateMenuItemStock: vi.fn(),
       deleteMenuItem: vi.fn(),
     };
 
@@ -63,5 +65,44 @@ describe('MenuController - Access Control', () => {
     const result = await controller.getCategories(req);
     expect(menuServiceMock.getCategories).toHaveBeenCalledWith('rest-123');
     expect(result).toEqual([]);
+  });
+
+  it('delegates category reorder with the authenticated restaurant scope', async () => {
+    menuServiceMock.reorderCategories.mockResolvedValue([]);
+    const req = {
+      user: { id: 'user-1', role: 'USER', restaurantId: 'rest-123' },
+    } as any;
+
+    await controller.reorderCategories(req, { ids: ['cat-2', 'cat-1'] });
+
+    expect(menuServiceMock.reorderCategories).toHaveBeenCalledWith('rest-123', [
+      'cat-2',
+      'cat-1',
+    ]);
+  });
+
+  it('delegates stock updates using the owner restaurant scope', async () => {
+    menuServiceMock.updateMenuItemStock.mockResolvedValue({
+      id: 'item-1',
+      inStock: false,
+    });
+    const req = {
+      user: {
+        id: 'user-1',
+        role: 'USER',
+        restaurantId: 'rest-123',
+      },
+    } as any;
+
+    const result = await controller.updateMenuItemStock(req, 'item-1', {
+      inStock: false,
+    });
+
+    expect(menuServiceMock.updateMenuItemStock).toHaveBeenCalledWith(
+      'rest-123',
+      'item-1',
+      { inStock: false },
+    );
+    expect(result).toEqual({ id: 'item-1', inStock: false });
   });
 });

@@ -13,6 +13,7 @@ describe('MenuService', () => {
       },
       category: {
         findMany: vi.fn(),
+        findFirst: vi.fn(),
         findUnique: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
@@ -25,7 +26,23 @@ describe('MenuService', () => {
         update: vi.fn(),
         delete: vi.fn(),
       },
+      tag: {
+        findMany: vi.fn(),
+      },
+      menuItemTag: {
+        createMany: vi.fn(),
+        deleteMany: vi.fn(),
+      },
+      $transaction: vi.fn(),
     };
+
+    prismaMock.$transaction.mockImplementation(async (callback: any) =>
+      callback({
+        category: prismaMock.category,
+        menuItem: prismaMock.menuItem,
+        menuItemTag: prismaMock.menuItemTag,
+      }),
+    );
 
     service = new MenuService(prismaMock);
   });
@@ -48,9 +65,17 @@ describe('MenuService', () => {
               priceUsd: 2.0,
               imageUrl: 'https://example.com/coffee.png',
               isAvailable: true,
+              inStock: false,
               sortOrder: 0,
               categoryId: 'cat_1',
               restaurantId: 'rest_1',
+              tags: [
+                {
+                  menuItemId: 'item_1',
+                  tagId: 'tag_1',
+                  tag: { id: 'tag_1', name: 'Cold', nameKm: null, color: '#0EA5E9' },
+                },
+              ],
               createdAt: new Date(),
               updatedAt: new Date(),
             },
@@ -62,13 +87,72 @@ describe('MenuService', () => {
       expect(prismaMock.category.findMany).toHaveBeenCalledWith({
         where: { restaurantId: 'rest_1' },
         orderBy: { sortOrder: 'asc' },
-        include: { items: { orderBy: { sortOrder: 'asc' } } },
+        include: {
+          items: {
+            orderBy: { sortOrder: 'asc' },
+            include: { tags: { include: { tag: true } } },
+          },
+        },
       });
       expect(result).toHaveLength(1);
       expect(result[0].items[0].priceUsd).toBe(2.0);
       expect(result[0].items[0].priceKhr).toBe(8000);
       expect(result[0].items[0].image).toBe('https://example.com/coffee.png');
       expect(result[0].items[0].category).toBe('cat_1');
+      expect(result[0].items[0].inStock).toBe(false);
+      expect(result[0].items[0].tags).toEqual([
+        { id: 'tag_1', name: 'Cold', nameKm: null, color: '#0EA5E9' },
+      ]);
+    });
+  });
+
+  describe('getMenuItems', () => {
+    it('filters by tag and serializes tag data', async () => {
+      prismaMock.menuItem.findMany.mockResolvedValue([
+        {
+          id: 'item_1',
+          name: 'Spicy Noodles',
+          description: null,
+          priceUsd: 4,
+          imageUrl: null,
+          isAvailable: true,
+          sortOrder: 0,
+          categoryId: 'cat_1',
+          restaurantId: 'rest_1',
+          tags: [
+            {
+              tag: { id: 'tag_1', name: 'Spicy', nameKm: 'ហឹរ', color: '#DC2626' },
+            },
+          ],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]);
+
+      const result = await service.getMenuItems('rest_1', 'tag_1');
+
+      expect(prismaMock.menuItem.findMany).toHaveBeenCalledWith({
+        where: {
+          restaurantId: 'rest_1',
+          tags: { some: { tagId: 'tag_1' } },
+        },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        include: { tags: { include: { tag: true } } },
+      });
+      expect(result[0].tags).toEqual([
+        { id: 'tag_1', name: 'Spicy', nameKm: 'ហឹរ', color: '#DC2626' },
+      ]);
+    });
+  });
+
+  describe('getMenuItem', () => {
+    it('throws NotFoundException when the item is not owned by the restaurant', async () => {
+      prismaMock.menuItem.findUnique.mockResolvedValue({
+        id: 'item_1',
+        restaurantId: 'other_rest',
+      });
+
+      await expect(service.getMenuItem('rest_1', 'item_1')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -135,6 +219,41 @@ describe('MenuService', () => {
       expect(result.name).toBe('Special Food');
       expect(result.sortOrder).toBe(2);
     });
+
+    it('rejects a case-insensitive duplicate name owned by the same restaurant', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({
+        id: 'cat_1',
+        name: 'Food',
+        restaurantId: 'rest_1',
+        items: [],
+      });
+      prismaMock.category.findFirst.mockResolvedValue({ id: 'cat_2' });
+
+      await expect(
+        service.updateCategory('rest_1', 'cat_1', { name: ' FOOD ' }),
+      ).rejects.toThrow(ConflictException);
+      expect(prismaMock.category.findFirst).toHaveBeenCalledWith({
+        where: {
+          restaurantId: 'rest_1',
+          name: { equals: 'FOOD', mode: 'insensitive' },
+          id: { not: 'cat_1' },
+        },
+        select: { id: true },
+      });
+    });
+
+    it('rejects an empty name after trimming', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({
+        id: 'cat_1',
+        name: 'Food',
+        restaurantId: 'rest_1',
+        items: [],
+      });
+
+      await expect(
+        service.updateCategory('rest_1', 'cat_1', { name: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('deleteCategory', () => {
@@ -142,6 +261,8 @@ describe('MenuService', () => {
       prismaMock.category.findUnique.mockResolvedValue({
         id: 'cat_1',
         restaurantId: 'rest_1',
+        name: 'Empty',
+        _count: { items: 0 },
       });
       prismaMock.category.delete.mockResolvedValue({});
 
@@ -152,6 +273,54 @@ describe('MenuService', () => {
     it('throws NotFoundException if category does not belong to restaurant', async () => {
       prismaMock.category.findUnique.mockResolvedValue(null);
       await expect(service.deleteCategory('rest_1', 'cat_1')).rejects.toThrow(NotFoundException);
+    });
+
+    it('does not delete categories that contain items', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({
+        id: 'cat_1',
+        restaurantId: 'rest_1',
+        name: 'Food',
+        _count: { items: 2 },
+      });
+
+      await expect(service.deleteCategory('rest_1', 'cat_1')).rejects.toThrow(
+        ConflictException,
+      );
+      expect(prismaMock.category.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reorderCategories', () => {
+    it('updates every category position in one transaction', async () => {
+      prismaMock.category.findMany
+        .mockResolvedValueOnce([{ id: 'cat_1' }, { id: 'cat_2' }])
+        .mockResolvedValueOnce([
+          { id: 'cat_2', name: 'Drinks', sortOrder: 0, restaurantId: 'rest_1', items: [] },
+          { id: 'cat_1', name: 'Food', sortOrder: 1, restaurantId: 'rest_1', items: [] },
+        ]);
+      prismaMock.category.update.mockResolvedValue({});
+
+      const result = await service.reorderCategories('rest_1', ['cat_2', 'cat_1']);
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+      expect(prismaMock.category.update).toHaveBeenNthCalledWith(1, {
+        where: { id: 'cat_2' },
+        data: { sortOrder: 0 },
+      });
+      expect(prismaMock.category.update).toHaveBeenNthCalledWith(2, {
+        where: { id: 'cat_1' },
+        data: { sortOrder: 1 },
+      });
+      expect(result.map((category) => category.id)).toEqual(['cat_2', 'cat_1']);
+    });
+
+    it('returns 404 when reorder contains a category outside the owner scope', async () => {
+      prismaMock.category.findMany.mockResolvedValue([{ id: 'cat_1' }]);
+
+      await expect(
+        service.reorderCategories('rest_1', ['cat_1', 'cat_other']),
+      ).rejects.toThrow(NotFoundException);
+      expect(prismaMock.category.update).not.toHaveBeenCalled();
     });
   });
 
@@ -183,6 +352,7 @@ describe('MenuService', () => {
         sortOrder: 0,
         categoryId: 'cat_1',
         restaurantId: 'rest_1',
+        tags: [],
         createdAt: new Date(),
         updatedAt: new Date(),
       });
@@ -198,6 +368,74 @@ describe('MenuService', () => {
       expect(result.priceUsd).toBe(5.5);
       expect(result.priceKhr).toBe(22000);
       expect(result.category).toBe('cat_1');
+      expect(result.tags).toEqual([]);
+    });
+
+    it('rejects tag ids that do not belong to the restaurant', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({
+        id: 'cat_1',
+        restaurantId: 'rest_1',
+      });
+      prismaMock.tag.findMany.mockResolvedValue([{ id: 'tag_1' }]);
+
+      await expect(
+        service.createMenuItem('rest_1', {
+          name: 'Burger',
+          priceUsd: 5.5,
+          categoryId: 'cat_1',
+          tagIds: ['tag_1', 'tag_from_other_restaurant'],
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(prismaMock.menuItem.create).not.toHaveBeenCalled();
+    });
+
+    it('creates the item and its tag links in a transaction', async () => {
+      prismaMock.category.findUnique.mockResolvedValue({
+        id: 'cat_1',
+        restaurantId: 'rest_1',
+      });
+      prismaMock.tag.findMany.mockResolvedValue([{ id: 'tag_1' }, { id: 'tag_2' }]);
+      prismaMock.menuItem.create.mockResolvedValue({
+        id: 'item_1',
+        name: 'Burger',
+        priceUsd: 5.5,
+        categoryId: 'cat_1',
+        restaurantId: 'rest_1',
+      });
+      prismaMock.menuItem.findUnique.mockResolvedValue({
+        id: 'item_1',
+        name: 'Burger',
+        description: null,
+        priceUsd: 5.5,
+        imageUrl: null,
+        isAvailable: true,
+        sortOrder: 0,
+        categoryId: 'cat_1',
+        restaurantId: 'rest_1',
+        tags: [
+          { tag: { id: 'tag_1', name: 'Spicy', nameKm: 'ហឹរ', color: '#DC2626' } },
+          { tag: { id: 'tag_2', name: 'Best Seller', nameKm: null, color: null } },
+        ],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const result = await service.createMenuItem('rest_1', {
+        name: 'Burger',
+        priceUsd: 5.5,
+        categoryId: 'cat_1',
+        tagIds: ['tag_1', 'tag_2'],
+      });
+
+      expect(prismaMock.$transaction).toHaveBeenCalled();
+      expect(prismaMock.menuItemTag.createMany).toHaveBeenCalledWith({
+        data: [
+          { menuItemId: 'item_1', tagId: 'tag_1' },
+          { menuItemId: 'item_1', tagId: 'tag_2' },
+        ],
+      });
+      expect(result.tags.map((tag: any) => tag.name)).toEqual(['Best Seller', 'Spicy']);
     });
 
     it('throws ForbiddenException if plan maxMenuItems limit is reached', async () => {
@@ -247,6 +485,95 @@ describe('MenuService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('rejects tag ids that do not belong to the restaurant', async () => {
+      prismaMock.menuItem.findUnique.mockResolvedValue({
+        id: 'item_1',
+        categoryId: 'cat_1',
+        restaurantId: 'rest_1',
+      });
+      prismaMock.tag.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.updateMenuItem('rest_1', 'item_1', { tagIds: ['tag_other'] }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(prismaMock.menuItem.update).not.toHaveBeenCalled();
+    });
+
+    it('replaces the tag set inside a transaction', async () => {
+      prismaMock.menuItem.findUnique
+        .mockResolvedValueOnce({
+          id: 'item_1',
+          categoryId: 'cat_1',
+          restaurantId: 'rest_1',
+        })
+        .mockResolvedValueOnce({
+          id: 'item_1',
+          name: 'Burger',
+          description: null,
+          priceUsd: 5.5,
+          imageUrl: null,
+          isAvailable: true,
+          sortOrder: 0,
+          categoryId: 'cat_1',
+          restaurantId: 'rest_1',
+          tags: [
+            { tag: { id: 'tag_2', name: 'Vegetarian', nameKm: 'បួស', color: '#16A34A' } },
+          ],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      prismaMock.tag.findMany.mockResolvedValue([{ id: 'tag_2' }]);
+      prismaMock.menuItem.update.mockResolvedValue({});
+
+      const result = await service.updateMenuItem('rest_1', 'item_1', {
+        tagIds: ['tag_2'],
+      });
+
+      expect(prismaMock.menuItemTag.deleteMany).toHaveBeenCalledWith({
+        where: { menuItemId: 'item_1' },
+      });
+      expect(prismaMock.menuItemTag.createMany).toHaveBeenCalledWith({
+        data: [{ menuItemId: 'item_1', tagId: 'tag_2' }],
+      });
+      expect(result.tags).toEqual([
+        { id: 'tag_2', name: 'Vegetarian', nameKm: 'បួស', color: '#16A34A' },
+      ]);
+    });
+
+    it('clears all tags when tagIds is an empty array', async () => {
+      prismaMock.menuItem.findUnique
+        .mockResolvedValueOnce({
+          id: 'item_1',
+          categoryId: 'cat_1',
+          restaurantId: 'rest_1',
+        })
+        .mockResolvedValueOnce({
+          id: 'item_1',
+          name: 'Burger',
+          description: null,
+          priceUsd: 5.5,
+          imageUrl: null,
+          isAvailable: true,
+          sortOrder: 0,
+          categoryId: 'cat_1',
+          restaurantId: 'rest_1',
+          tags: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      prismaMock.menuItem.update.mockResolvedValue({});
+
+      const result = await service.updateMenuItem('rest_1', 'item_1', { tagIds: [] });
+
+      expect(prismaMock.tag.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.menuItemTag.deleteMany).toHaveBeenCalledWith({
+        where: { menuItemId: 'item_1' },
+      });
+      expect(prismaMock.menuItemTag.createMany).not.toHaveBeenCalled();
+      expect(result.tags).toEqual([]);
+    });
+
     it('updates item successfully', async () => {
       prismaMock.menuItem.findUnique.mockResolvedValue({
         id: 'item_1',
@@ -263,6 +590,7 @@ describe('MenuService', () => {
         sortOrder: 1,
         categoryId: 'cat_1',
         restaurantId: 'rest_1',
+        tags: [],
         createdAt: new Date(),
         updatedAt: new Date(),
       });
@@ -274,6 +602,54 @@ describe('MenuService', () => {
       expect(result.name).toBe('Updated Burger');
       expect(result.priceUsd).toBe(6.0);
       expect(result.priceKhr).toBe(24000);
+    });
+  });
+
+  describe('updateMenuItemStock', () => {
+    it('throws NotFoundException when the item belongs to another restaurant', async () => {
+      prismaMock.menuItem.findUnique.mockResolvedValue({
+        id: 'item_1',
+        restaurantId: 'other_rest',
+      });
+
+      await expect(
+        service.updateMenuItemStock('rest_1', 'item_1', { inStock: false }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prismaMock.menuItem.update).not.toHaveBeenCalled();
+    });
+
+    it('updates the stock flag and returns the serialized item', async () => {
+      prismaMock.menuItem.findUnique.mockResolvedValue({
+        id: 'item_1',
+        restaurantId: 'rest_1',
+      });
+      prismaMock.menuItem.update.mockResolvedValue({
+        id: 'item_1',
+        name: 'Burger',
+        description: null,
+        priceUsd: 5.5,
+        imageUrl: null,
+        isAvailable: true,
+        inStock: false,
+        sortOrder: 0,
+        categoryId: 'cat_1',
+        restaurantId: 'rest_1',
+        tags: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const result = await service.updateMenuItemStock('rest_1', 'item_1', {
+        inStock: false,
+      });
+
+      expect(prismaMock.menuItem.update).toHaveBeenCalledWith({
+        where: { id: 'item_1' },
+        data: { inStock: false },
+        include: { tags: { include: { tag: true } } },
+      });
+      expect(result.inStock).toBe(false);
+      expect(result.id).toBe('item_1');
     });
   });
 
@@ -345,9 +721,21 @@ describe('MenuService', () => {
                 priceUsd: 3.5,
                 imageUrl: 'https://cloudinary.com/item.png',
                 isAvailable: true,
+                inStock: false,
                 sortOrder: 0,
                 categoryId: 'cat_1',
                 restaurantId: 'rest_123',
+                tags: [
+                  {
+                    tag: {
+                      id: 'tag_1',
+                      name: 'Vegetarian',
+                      nameKm: 'បួស',
+                      color: '#16A34A',
+                      restaurantId: 'rest_123',
+                    },
+                  },
+                ],
                 createdAt: new Date(),
                 updatedAt: new Date(),
               },
@@ -374,6 +762,7 @@ describe('MenuService', () => {
               items: {
                 where: { isAvailable: true },
                 orderBy: { sortOrder: 'asc' },
+                include: { tags: { include: { tag: true } } },
               },
             },
           },
@@ -419,6 +808,13 @@ describe('MenuService', () => {
       expect(result.categories[0].items[0].name).toBe('Spring Rolls');
       expect(result.categories[0].items[0].priceUsd).toBe(3.5);
       expect(result.categories[0].items[0].priceKhr).toBe(14000);
+      expect(result.categories[0].items[0].inStock).toBe(false);
+      expect(result.categories[0].items[0].tags).toEqual([
+        { id: 'tag_1', name: 'Vegetarian', nameKm: 'បួស', color: '#16A34A' },
+      ]);
+      expect((result.categories[0].items[0] as any).restaurantId).toBeUndefined();
+      expect((result.categories[0].items[0] as any).createdAt).toBeUndefined();
+      expect((result.categories[0].items[0] as any).updatedAt).toBeUndefined();
     });
   });
 });

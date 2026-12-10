@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { MailerModule } from './mailer/mailer.module.js';
 import { AccountModule } from './account/account.module.js';
 import { MenuModule } from './menu/menu.module.js';
+import { TagsModule } from './tags/tags.module.js';
 import { UploadModule } from './upload/upload.module.js';
 import { BannerModule } from './banner/banner.module.js';
 import { InvoiceModule } from './invoice/invoice.module.js';
@@ -25,6 +26,7 @@ import { PlanModule } from './plan/plan.module.js';
     AuthModule,
     AccountModule,
     MenuModule,
+    TagsModule,
     UploadModule,
     BannerModule,
     InvoiceModule,

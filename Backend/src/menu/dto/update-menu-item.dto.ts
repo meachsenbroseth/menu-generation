@@ -1,4 +1,7 @@
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsNotEmpty,
   IsString,
   IsOptional,
@@ -38,8 +41,19 @@ export class UpdateMenuItemDto {
   @IsOptional()
   isAvailable?: boolean;
 
+  @IsBoolean()
+  @IsOptional()
+  inStock?: boolean;
+
   @IsInt()
   @IsOptional()
   @Type(() => Number)
   sortOrder?: number;
+
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @IsOptional()
+  tagIds?: string[];
 }
