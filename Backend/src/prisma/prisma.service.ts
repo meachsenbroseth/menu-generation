@@ -26,6 +26,8 @@ export class PrismaService implements OnModuleInit {
   get restaurant() { return this.client.restaurant; }
   get category() { return this.client.category; }
   get menuItem() { return this.client.menuItem; }
+  get tag() { return this.client.tag; }
+  get menuItemTag() { return this.client.menuItemTag; }
   get bannerSlide() { return this.client.bannerSlide; }
   get refreshToken() { return this.client.refreshToken; }
   get passwordResetToken() { return this.client.passwordResetToken; }

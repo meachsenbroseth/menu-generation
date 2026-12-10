@@ -157,6 +157,31 @@ describe('InvoiceService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('throws BadRequestException if an item is out of stock', async () => {
+      prismaMock.restaurant.findUnique.mockResolvedValue({
+        id: 'rest_1',
+        invoicePrefix: 'POS',
+      });
+      prismaMock.menuItem.findMany.mockResolvedValue([
+        {
+          id: 'item_1',
+          name: 'Sold Out Dish',
+          priceUsd: 3.5,
+          isAvailable: true,
+          inStock: false,
+          restaurantId: 'rest_1',
+        },
+      ]);
+
+      await expect(
+        service.createInvoice('rest_1', {
+          items: [{ menuItemId: 'item_1', quantity: 1 }],
+          paymentMethod: 'cash',
+        }),
+      ).rejects.toThrow('Menu item "Sold Out Dish" is out of stock.');
+      expect(prismaMock.invoice.create).not.toHaveBeenCalled();
+    });
+
     it('calculates totals without tax, generates invoiceNumber POS-0001, and creates invoice', async () => {
       prismaMock.restaurant.findUnique.mockResolvedValue({
         id: 'rest_1',

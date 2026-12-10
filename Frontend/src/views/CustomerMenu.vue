@@ -120,6 +120,41 @@
             </button>
           </nav>
         </div>
+
+        <!-- Tag Filter Chips (only rendered when the menu uses tags) -->
+        <div v-if="tagTabs.length > 0" class="mx-auto max-w-xl px-4">
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar border-t border-border/30 pb-2 pt-2">
+            <span class="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              {{ $t('menu.tags') }}
+            </span>
+            <button
+              type="button"
+              class="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide transition-colors"
+              :class="
+                activeTag === 'all'
+                  ? 'border-primary bg-primary/10 text-primary'
+                  : 'border-border bg-card text-muted-foreground hover:text-foreground'
+              "
+              @click="activeTag = 'all'"
+            >
+              {{ $t('menu.allTags') }}
+            </button>
+            <button
+              v-for="tag in tagTabs"
+              :key="tag.id"
+              type="button"
+              class="shrink-0 rounded-full transition-all"
+              :class="
+                activeTag === tag.id
+                  ? 'ring-2 ring-primary ring-offset-1 ring-offset-background'
+                  : 'opacity-80 hover:opacity-100'
+              "
+              @click="activeTag = activeTag === tag.id ? 'all' : tag.id"
+            >
+              <TagBadge :tag="tag" />
+            </button>
+          </div>
+        </div>
       </header>
 
       <!-- Hero Banner Slider (Rendered AFTER the sticky header, scrolls normally below it) -->
@@ -219,12 +254,31 @@
             <article
               v-for="item in catGroup.items"
               :key="item.id"
-              v-memo="[item.id, item.name, item.priceKhr, item.priceUsd, item.image, item.description]"
+              v-memo="[item.id, item.name, item.priceKhr, item.priceUsd, item.image, item.description, item.inStock, item.tags, locale]"
               class="group relative rounded-3xl border border-border/60 bg-card overflow-hidden shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:scale-[1.01] hover:border-primary/40 hover:shadow-2xl hover:shadow-primary/10 flex flex-col justify-between cursor-pointer"
+              :class="{ 'opacity-80': !item.inStock }"
+              role="button"
+              tabindex="0"
               @click="openDetail(item)"
+              @keydown.enter.prevent="openDetail(item)"
+              @keydown.space.prevent="openDetail(item)"
             >
               <!-- Top: Full-Width Square Image (rounded top corners matching card) -->
               <div class="aspect-[4/3] lg:aspect-[5/4] w-full overflow-hidden bg-muted/60 relative">
+                <div class="absolute left-3 top-3 z-10 flex flex-wrap gap-1.5">
+                  <span
+                    v-if="item.inStock"
+                    class="rounded-full bg-[#0A400C] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-md"
+                  >
+                    {{ $t('menu.inStock') }}
+                  </span>
+                  <span
+                    v-else
+                    class="rounded-full bg-red-700/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-md"
+                  >
+                    {{ $t('menu.soldOut') }}
+                  </span>
+                </div>
                 <img
                   v-if="item.image"
                   :src="item.image"
@@ -234,8 +288,9 @@
                   width="300"
                   height="225"
                   class="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
+                  :class="{ 'grayscale': !item.inStock }"
                 />
-                <div v-else class="flex size-full items-center justify-center bg-gradient-to-br from-muted/80 to-muted/40 text-muted-foreground/35">
+                <div v-else class="flex size-full items-center justify-center bg-gradient-to-br from-muted/80 to-muted/40 text-muted-foreground/35" :class="{ 'opacity-60': !item.inStock }">
                   <Utensils class="size-8" />
                 </div>
                 <!-- Subtle image gradient for depth -->
@@ -266,16 +321,9 @@
                     {{ item.description }}
                   </p>
 
-                  <!-- Badge Row -->
-                  <div v-if="getItemBadges(item).length > 0" class="flex flex-wrap gap-1 mt-2">
-                    <span
-                      v-for="b in getItemBadges(item)"
-                      :key="b"
-                      class="rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase border"
-                      :class="getBadgeClass(b)"
-                    >
-                      {{ b }}
-                    </span>
+                  <!-- Tag Badges -->
+                  <div v-if="getItemTags(item).length > 0" class="flex flex-wrap gap-1 mt-2">
+                    <TagBadge v-for="tag in getItemTags(item)" :key="tag.id" :tag="tag" />
                   </div>
                 </div>
 
@@ -410,6 +458,20 @@
 
               <!-- Hero image -->
               <div v-if="selectedItem.image" class="relative aspect-[16/9] w-full overflow-hidden bg-muted">
+                <div class="absolute left-3 top-3 z-10 flex flex-wrap gap-1.5">
+                  <span
+                    v-if="selectedItem.inStock"
+                    class="rounded-full bg-[#0A400C] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-md"
+                  >
+                    {{ $t('menu.inStock') }}
+                  </span>
+                  <span
+                    v-else
+                    class="rounded-full bg-red-700/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-md"
+                  >
+                    {{ $t('menu.soldOut') }}
+                  </span>
+                </div>
                 <img
                   :src="selectedItem.image"
                   :alt="selectedItem.name"
@@ -418,15 +480,25 @@
                   width="500"
                   height="281"
                   class="size-full object-cover"
+                  :class="{ 'grayscale opacity-70': !selectedItem.inStock }"
                 />
                 <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/25 to-transparent pointer-events-none" />
               </div>
 
               <div class="p-5 space-y-4">
                 <div class="space-y-1">
-                  <h2 class="text-lg font-bold text-foreground">
-                    {{ parseBilingualName(selectedItem.name).primary }}
-                  </h2>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-lg font-bold text-foreground">
+                      {{ parseBilingualName(selectedItem.name).primary }}
+                    </h2>
+                    <span
+                      v-if="!selectedItem.image"
+                      class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white"
+                      :class="selectedItem.inStock ? 'bg-[#0A400C]' : 'bg-red-700/80'"
+                    >
+                      {{ selectedItem.inStock ? $t('menu.inStock') : $t('menu.soldOut') }}
+                    </span>
+                  </div>
                   <p
                     v-if="parseBilingualName(selectedItem.name).secondary"
                     class="text-sm font-medium text-foreground/70"
@@ -435,15 +507,13 @@
                   </p>
                 </div>
 
-                <div v-if="getItemBadges(selectedItem).length > 0" class="flex flex-wrap gap-1.5">
-                  <span
-                    v-for="b in getItemBadges(selectedItem)"
-                    :key="b"
-                    class="rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide uppercase border"
-                    :class="getBadgeClass(b)"
-                  >
-                    {{ b }}
-                  </span>
+                <div v-if="getItemTags(selectedItem).length > 0" class="flex flex-wrap gap-1.5">
+                  <TagBadge
+                    v-for="tag in getItemTags(selectedItem)"
+                    :key="tag.id"
+                    :tag="tag"
+                    size="md"
+                  />
                 </div>
 
                 <p
@@ -482,8 +552,9 @@ import { useI18n } from 'vue-i18n'
 import { Utensils, X, Store, Phone, MapPin } from '@lucide/vue'
 import SocialIcon from '@/components/SocialIcon.vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import { TagBadge } from '@/components/shared'
 import { fetchPublicMenu, type PublicRestaurant, type PublicBannerSlide } from '@/api/menu'
-import type { MenuItem } from '@/types/menu'
+import type { Category, MenuItem, Tag } from '@/types/menu'
 import {
   trackMenuItemView,
   trackCategoryFilter,
@@ -504,6 +575,7 @@ interface CategoryGroup {
 const route = useRoute()
 const slug = computed(() => (route.params.restaurantSlug as string) || '')
 const tableNumber = computed(() => (route.query.table as string) || '')
+const { locale, t } = useI18n()
 
 const isLoading = ref(true)
 const isNotFound = ref(false)
@@ -687,9 +759,30 @@ function stopSlideTimer() {
 }
 
 // Categories & Items
-const categoryTabs = ref<TabCategory[]>([{ id: 'all', name: 'All' }])
+const publicCategories = ref<Category[]>([])
+const categoryTabs = computed<TabCategory[]>(() => [
+  { id: 'all', name: t('menu.allCategories') },
+  ...publicCategories.value.map((category) => ({
+    id: category.id,
+    name: localizedCategoryName(category),
+  })),
+])
 const activeCategory = ref<string>('all')
-const categoriesWithItems = ref<CategoryGroup[]>([])
+const activeTag = ref<string>('all')
+const categoriesWithItems = computed<CategoryGroup[]>(() =>
+  publicCategories.value.flatMap((category) => {
+    if (!Array.isArray(category.items) || category.items.length === 0) return []
+    const name = localizedCategoryName(category)
+    const items = category.items
+      .map((item) => ({ ...item, categoryId: category.id, category: name }))
+      .sort((a, b) => Number(b.inStock) - Number(a.inStock))
+    return [{ id: category.id, name, items }]
+  }),
+)
+
+function localizedCategoryName(category: Category) {
+  return locale.value.startsWith('km') ? category.nameKm?.trim() || category.name : category.name
+}
 
 async function loadMenu() {
   if (!slug.value) {
@@ -707,34 +800,8 @@ async function loadMenu() {
     banners.value = data.banners || []
     currentSlide.value = 0
 
-    const tabs: TabCategory[] = [{ id: 'all', name: 'All' }]
-    const groups: CategoryGroup[] = []
-
-    for (const cat of data.categories) {
-      tabs.push({ id: cat.id, name: cat.name })
-      const catItems: MenuItem[] = []
-
-      if (Array.isArray(cat.items)) {
-        for (const item of cat.items) {
-          catItems.push({
-            ...item,
-            categoryId: cat.id,
-            category: cat.name,
-          })
-        }
-      }
-
-      if (catItems.length > 0) {
-        groups.push({
-          id: cat.id,
-          name: cat.name,
-          items: catItems,
-        })
-      }
-    }
-
-    categoryTabs.value = tabs
-    categoriesWithItems.value = groups
+    publicCategories.value = data.categories
+    activeTag.value = 'all'
 
     startSlideTimer()
   } catch (err: any) {
@@ -864,8 +931,6 @@ useHead({
   ],
 })
 
-const { locale } = useI18n()
-
 watch(slug, () => {
   loadMenu()
 })
@@ -889,10 +954,36 @@ onUnmounted(() => {
 
 // Displayed categories for Card-Grid layout
 const displayedCategories = computed(() => {
-  if (activeCategory.value === 'all') {
-    return categoriesWithItems.value
+  let groups = categoriesWithItems.value
+
+  if (activeCategory.value !== 'all') {
+    groups = groups.filter((g) => g.id === activeCategory.value)
   }
-  return categoriesWithItems.value.filter((g) => g.id === activeCategory.value)
+
+  if (activeTag.value !== 'all') {
+    groups = groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) =>
+          (item.tags ?? []).some((tag) => tag.id === activeTag.value),
+        ),
+      }))
+      .filter((group) => group.items.length > 0)
+  }
+
+  return groups
+})
+
+const tagTabs = computed<Tag[]>(() => {
+  const map = new Map<string, Tag>()
+  for (const group of categoriesWithItems.value) {
+    for (const item of group.items) {
+      for (const tag of item.tags ?? []) {
+        if (!map.has(tag.id)) map.set(tag.id, tag)
+      }
+    }
+  }
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name))
 })
 
 // Helper: Bilingual item name parser
@@ -913,26 +1004,12 @@ function parseBilingualName(name: string) {
   return { primary: name.trim(), secondary: '' }
 }
 
-// Helper: Item badges/tags
-function getItemBadges(item: MenuItem): string[] {
+// Helper: Item tags
+function getItemTags(item: MenuItem): Tag[] {
   if (Array.isArray(item.tags) && item.tags.length > 0) {
-    return item.tags.filter(Boolean)
+    return item.tags.filter((tag) => Boolean(tag?.id && tag?.name))
   }
   return []
-}
-
-function getBadgeClass(badge: string) {
-  const b = badge.toLowerCase()
-  if (b.includes('best') || b.includes('popular')) {
-    return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-  }
-  if (b.includes('spicy') || b.includes('hot')) {
-    return 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-  }
-  if (b.includes('chef') || b.includes('special')) {
-    return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
-  }
-  return 'bg-muted text-muted-foreground border-border'
 }
 
 // Item detail dialog state

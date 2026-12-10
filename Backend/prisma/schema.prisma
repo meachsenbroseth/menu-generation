@@ -88,6 +88,7 @@ model Restaurant {
   users User[] @relation("UserRestaurant")
   categories Category[]
   menuItems  MenuItem[]
+  tags       Tag[]
   bannerSlides BannerSlide[]
   invoices   Invoice[]
   upgradeRequests UpgradeRequest[]
@@ -114,6 +115,7 @@ model BannerSlide {
 model Category {
   id           String     @id @default(cuid())
   name         String
+  nameKm       String?
   sortOrder    Int        @default(0)
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -132,15 +134,43 @@ model MenuItem {
   priceUsd     Decimal
   imageUrl     String?
   isAvailable  Boolean    @default(true)
+  inStock      Boolean    @default(true)
   sortOrder    Int        @default(0)
   categoryId   String
-  category     Category   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  category     Category   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   restaurantId String
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  tags         MenuItemTag[]
   invoiceItems InvoiceItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model Tag {
+  id           String        @id @default(cuid())
+  name         String
+  nameKm       String?
+  color        String?
+  restaurantId String
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  menuItems    MenuItemTag[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([restaurantId, name])
+  @@index([restaurantId])
+}
+
+model MenuItemTag {
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  tagId      String
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, tagId])
+  @@index([tagId])
 }
 
 model RefreshToken {

@@ -48,25 +48,46 @@
             v-for="item in b.filteredCatalog.value"
             :key="item.id"
             class="flex shrink-0 items-center justify-between rounded-lg border p-3 text-left text-sm transition-all hover:bg-accent/50 hover:shadow-sm"
-            :class="{ 'border-primary bg-accent/30 ring-1 ring-primary/30': b.isAdded(item.id) }"
+            :class="{
+              'border-primary bg-accent/30 ring-1 ring-primary/30': b.isAdded(item.id),
+              'cursor-not-allowed opacity-50 hover:bg-transparent hover:shadow-none': !item.inStock,
+            }"
+            :disabled="!item.inStock"
             @click="b.addItem(item)"
           >
             <div class="flex min-w-0 items-center gap-3">
-              <img v-if="item.image" :src="item.image" :alt="item.name" class="size-12 shrink-0 rounded-md object-cover" />
-              <div v-else class="flex size-12 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground">
+              <img
+                v-if="item.image"
+                :src="item.image"
+                :alt="item.name"
+                class="size-12 shrink-0 rounded-md object-cover"
+                :class="{ 'grayscale': !item.inStock }"
+              />
+              <div v-else class="flex size-12 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground" :class="{ 'opacity-60': !item.inStock }">
                 <Utensils class="size-5" />
               </div>
               <div class="min-w-0">
-                <p class="truncate font-medium text-foreground">{{ item.name }}</p>
-                <Badge variant="outline" class="mt-1 text-xs font-normal text-muted-foreground capitalize">
-                  {{ item.category }}
-                </Badge>
+                <p class="truncate font-medium text-foreground" :class="{ 'line-through text-muted-foreground': !item.inStock }">
+                  {{ item.name }}
+                </p>
+                <div class="mt-1 flex flex-wrap items-center gap-1">
+                  <Badge variant="outline" class="text-xs font-normal text-muted-foreground capitalize">
+                    {{ item.category }}
+                  </Badge>
+                  <Badge v-if="!item.inStock" variant="destructive" class="text-[10px] font-semibold">
+                    {{ $t('invoice.outOfStock') }}
+                  </Badge>
+                </div>
               </div>
             </div>
             <div class="flex shrink-0 items-center gap-3">
               <span class="font-semibold tabular-nums text-foreground">{{ b.formatKhr(item.priceKhr) }}</span>
-              <div class="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-95">
-                <Plus v-if="!b.isAdded(item.id)" class="size-4" />
+              <div
+                class="flex size-7 items-center justify-center rounded-full transition-transform active:scale-95"
+                :class="item.inStock ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'"
+              >
+                <Ban v-if="!item.inStock" class="size-4" />
+                <Plus v-else-if="!b.isAdded(item.id)" class="size-4" />
                 <Check v-else class="size-4" />
               </div>
             </div>
@@ -113,15 +134,35 @@
           </div>
         </div>
 
+        <!-- Out-of-stock warning for items already in the draft -->
+        <div
+          v-if="b.hasOutOfStockInDraft.value"
+          class="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+        >
+          <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
+          <div class="space-y-0.5">
+            <p class="font-semibold">{{ $t('invoice.outOfStock') }}</p>
+            <p>{{ $t('invoice.outOfStockWarning') }}</p>
+          </div>
+        </div>
+
         <Separator />
 
         <!-- Fixed region: both branches fill the same flex space so the
              card doesn't resize between empty / items / scrollable states. -->
         <div v-if="b.lineItems.value.length" class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
-          <div v-for="item in b.lineItems.value" :key="item.id" class="flex shrink-0 items-center gap-2 rounded-md border p-2 text-sm">
+          <div
+            v-for="item in b.lineItems.value"
+            :key="item.id"
+            class="flex shrink-0 items-center gap-2 rounded-md border p-2 text-sm"
+            :class="{ 'border-destructive/40 bg-destructive/5': b.isLineItemOutOfStock(item) }"
+          >
             <div class="min-w-0 flex-1">
               <p class="truncate font-medium">{{ item.name }}</p>
               <p class="text-xs text-muted-foreground">{{ b.formatKhr(item.priceKhr) }} {{ $t('common.each') }}</p>
+              <p v-if="b.isLineItemOutOfStock(item)" class="text-xs font-semibold text-destructive">
+                {{ $t('invoice.outOfStock') }}
+              </p>
             </div>
             <div class="flex items-center gap-1">
               <Button variant="outline" size="icon" class="size-6" aria-label="Decrease quantity" @click="b.decrementQty(item.id)">
@@ -179,7 +220,19 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Plus, Minus, Trash2, Search, SearchX, Check, FileText, Loader2, Utensils } from '@lucide/vue'
+import {
+  Plus,
+  Minus,
+  Trash2,
+  Search,
+  SearchX,
+  Check,
+  FileText,
+  Loader2,
+  Utensils,
+  Ban,
+  AlertTriangle,
+} from '@lucide/vue'
 import { useInvoiceBuilder } from '@/composables/useInvoiceBuilder'
 
 const props = defineProps<{ builder: ReturnType<typeof useInvoiceBuilder> }>()

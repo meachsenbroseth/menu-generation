@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "MenuItem" ADD COLUMN "inStock" BOOLEAN NOT NULL DEFAULT true;

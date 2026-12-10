@@ -2,6 +2,7 @@ import client from './client'
 import type {
   Category,
   MenuItem,
+  Tag,
   CreateCategoryPayload,
   UpdateCategoryPayload,
   CreateMenuItemPayload,
@@ -40,9 +41,31 @@ export interface PublicMenuResponse {
   categories: Category[]
 }
 
-function normalizeMenuItem(item: any): MenuItem {
+export function normalizeTag(tag: any): Tag {
+  if (typeof tag === 'string') {
+    return { id: tag, name: tag, nameKm: null, color: null, itemCount: 0 }
+  }
+
+  return {
+    id: tag?.id ?? '',
+    name: tag?.name ?? '',
+    nameKm: tag?.nameKm ?? null,
+    color: tag?.color ?? null,
+    itemCount: tag?.itemCount ?? 0,
+  }
+}
+
+export function normalizeMenuItem(item: any): MenuItem {
   const priceUsd = Number(item.priceUsd ?? 0)
   const priceKhr = item.priceKhr ?? Math.round(priceUsd * 4000)
+  // Every menu endpoint is contractually required to return a boolean `inStock`.
+  // Never fall back to "in stock": a missing value is a server bug, and guessing
+  // here is what made the toggle and the badge disagree.
+  if (typeof item.inStock !== 'boolean') {
+    throw new TypeError(
+      `[menu] Item ${item?.id ?? '<unknown>'} is missing a boolean "inStock" field from the API`,
+    )
+  }
   return {
     ...item,
     priceUsd,
@@ -52,13 +75,16 @@ function normalizeMenuItem(item: any): MenuItem {
     categoryId: item.categoryId ?? item.category ?? '',
     category: item.category ?? item.categoryId ?? '',
     isAvailable: item.isAvailable ?? true,
+    inStock: item.inStock,
     sortOrder: item.sortOrder ?? 0,
+    tags: Array.isArray(item.tags) ? item.tags.map(normalizeTag) : [],
   }
 }
 
 function normalizeCategory(cat: any): Category {
   return {
     ...cat,
+    nameKm: cat.nameKm ?? null,
     sortOrder: cat.sortOrder ?? 0,
     items: Array.isArray(cat.items) ? cat.items.map(normalizeMenuItem) : [],
   }
@@ -67,6 +93,13 @@ function normalizeCategory(cat: any): Category {
 export async function fetchCategories(): Promise<Category[]> {
   const { data } = await client.get<Category[]>('/menu/categories')
   return data.map(normalizeCategory)
+}
+
+export async function fetchMenuItems(tagId?: string): Promise<MenuItem[]> {
+  const { data } = await client.get<MenuItem[]>('/menu/items', {
+    params: tagId ? { tagId } : undefined,
+  })
+  return (Array.isArray(data) ? data : []).map(normalizeMenuItem)
 }
 
 export async function createCategory(payload: CreateCategoryPayload): Promise<Category> {
@@ -86,6 +119,11 @@ export async function deleteCategory(id: string): Promise<void> {
   await client.delete(`/menu/categories/${id}`)
 }
 
+export async function reorderCategories(ids: string[]): Promise<Category[]> {
+  const { data } = await client.patch<Category[]>('/menu/categories/reorder', { ids })
+  return data.map(normalizeCategory)
+}
+
 export async function createMenuItem(payload: CreateMenuItemPayload): Promise<MenuItem> {
   const categoryId = payload.categoryId ?? payload.category
   const imageUrl = payload.imageUrl ?? payload.image
@@ -103,7 +141,9 @@ export async function createMenuItem(payload: CreateMenuItemPayload): Promise<Me
     categoryId,
     imageUrl,
     isAvailable: payload.isAvailable,
+    inStock: payload.inStock,
     sortOrder: payload.sortOrder,
+    tagIds: payload.tagIds,
   }
 
   const { data } = await client.post<MenuItem>('/menu/items', body)
@@ -128,9 +168,16 @@ export async function updateMenuItem(
   if (categoryId !== undefined) body.categoryId = categoryId
   if (imageUrl !== undefined) body.imageUrl = imageUrl
   if (payload.isAvailable !== undefined) body.isAvailable = payload.isAvailable
+  if (payload.inStock !== undefined) body.inStock = payload.inStock
   if (payload.sortOrder !== undefined) body.sortOrder = payload.sortOrder
+  if (payload.tagIds !== undefined) body.tagIds = payload.tagIds
 
   const { data } = await client.patch<MenuItem>(`/menu/items/${id}`, body)
+  return normalizeMenuItem(data)
+}
+
+export async function updateMenuItemStock(id: string, inStock: boolean): Promise<MenuItem> {
+  const { data } = await client.patch<MenuItem>(`/menu/items/${id}/stock`, { inStock })
   return normalizeMenuItem(data)
 }
 

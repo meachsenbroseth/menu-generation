@@ -141,11 +141,11 @@
 import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Printer, Download, ReceiptText } from '@lucide/vue'
-import type { LineItem, GeneratedInvoice } from '@/composables/useInvoiceBuilder'
+import type { ReceiptLineItem, GeneratedInvoice } from '@/composables/useInvoiceBuilder'
 
 const props = defineProps<{
   invoice: GeneratedInvoice
-  lineItems: LineItem[]
+  lineItems: ReceiptLineItem[]
   tableNumber?: string
   serverName?: string
   paymentMethod: string
