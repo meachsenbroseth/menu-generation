@@ -277,9 +277,12 @@
             />
           </div>
 
-          <div v-if="categories.length > 0" class="grid gap-2">
-            <Label for="item-category">{{ $t('menu.categories') }}</Label>
+          <div class="grid gap-2">
+            <Label :for="categories.length > 0 ? 'item-category' : undefined">
+              {{ $t('menu.categories') }}
+            </Label>
             <Select
+              v-if="categories.length > 0"
               v-model="itemForm.category"
               @update:model-value="itemTouched.category = true"
             >
@@ -292,7 +295,20 @@
                 </SelectItem>
               </SelectContent>
             </Select>
-            <p v-if="(itemTouched.category || itemSubmitted) && categoryError" class="text-xs text-destructive">
+            <Button
+              v-else
+              type="button"
+              variant="outline"
+              class="justify-start"
+              @click="openCategoryDialogFromItem"
+            >
+              <FolderPlus class="size-4" />
+              {{ $t('menu.addCategory') }}
+            </Button>
+            <p
+              v-if="categoryError && (categories.length === 0 || itemTouched.category || itemSubmitted)"
+              class="text-xs text-destructive"
+            >
               {{ categoryError }}
             </p>
           </div>
@@ -545,7 +561,10 @@ const priceError = computed(() => {
 })
 
 const categoryError = computed(() => {
-  if (categories.value.length > 0 && !itemForm.value.category) {
+  if (categories.value.length === 0) {
+    return 'Create a category first before adding menu items.'
+  }
+  if (!itemForm.value.category) {
     return 'Please choose a category.'
   }
   return ''
@@ -561,6 +580,7 @@ const isAnyItemFieldTouched = computed(() => {
 
 const canSubmitItem = computed(() => {
   if (isSavingItem.value || isUploadingImage.value) return false
+  if (categories.value.length === 0) return false
   if (hasItemErrors.value && (isAnyItemFieldTouched.value || itemSubmitted.value)) {
     return false
   }
@@ -652,12 +672,12 @@ async function handleImageUpload(event: Event) {
 }
 
 async function saveItem() {
+  itemSubmitted.value = true
+
   if (categories.value.length === 0) {
     toast.error('Please add a category first before creating menu items')
     return
   }
-
-  itemSubmitted.value = true
 
   if (hasItemErrors.value) {
     return
@@ -718,6 +738,11 @@ async function removeItem(id: string) {
 // --- Add Category dialog ---
 const categoryDialogOpen = ref(false)
 const newCategoryName = ref('')
+
+function openCategoryDialogFromItem() {
+  itemDialogOpen.value = false
+  categoryDialogOpen.value = true
+}
 
 const categoryNameError = computed(() => {
   const trimmed = newCategoryName.value.trim().toLowerCase()
